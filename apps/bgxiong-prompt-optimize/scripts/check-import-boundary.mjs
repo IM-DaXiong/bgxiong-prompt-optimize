@@ -34,7 +34,13 @@ const forbidden = [
   "@tauri-apps/api",
 ];
 
-const allowedTauri = ["@tauri-apps/api/core", "@tauri-apps/api/event", "@tauri-apps/plugin-clipboard-manager", "@tauri-apps/plugin-dialog"];
+const allowedTauri = [
+  "@tauri-apps/api/core",
+  "@tauri-apps/api/event",
+  "@tauri-apps/api/window",
+  "@tauri-apps/plugin-clipboard-manager",
+  "@tauri-apps/plugin-dialog",
+];
 
 const importRe = /(?:from|import)\s*["']([^"']+)["']/g;
 

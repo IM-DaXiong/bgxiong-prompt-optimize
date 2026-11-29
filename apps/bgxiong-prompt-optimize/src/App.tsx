@@ -82,6 +82,17 @@ export default function App() {
     return () => { void unlisten.then(dispose => dispose()); };
   }, []);
 
+  useEffect(() => {
+    if (!showOptions || !legacyHost || legacyMethods !== null) return;
+    let active = true;
+    void api.listSkills(legacyHost).then(methods => {
+      if (active) setLegacyMethods(methods);
+    }).catch(err => {
+      if (active) setError(api.errorMessage(err));
+    });
+    return () => { active = false; };
+  }, [showOptions, legacyHost, legacyMethods]);
+
   async function saveSettings() {
     if (!settings) return;
     setError(null);
@@ -154,15 +165,6 @@ export default function App() {
     }
   }
 
-  async function showLegacyMethods() {
-    if (!legacyHost) return;
-    try {
-      setLegacyMethods(await api.listSkills(legacyHost));
-    } catch (err) {
-      setError(api.errorMessage(err));
-    }
-  }
-
   async function chooseImages() {
     try {
       setImages(await api.pickImages());
@@ -222,10 +224,7 @@ export default function App() {
         <div className="prompt-options">
           <Btn type="button" variant="ghost" size="compact"
             aria-expanded={showOptions} aria-controls="prompt-options-fields"
-            onClick={() => {
-              setShowOptions(!showOptions);
-              if (!showOptions && legacyMethods === null) void showLegacyMethods();
-            }}>
+            onClick={() => setShowOptions(open => !open)}>
             其他选项
             <span aria-hidden className="prompt-options-chevron" />
           </Btn>
