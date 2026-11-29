@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Canvas generation prompt optimization",
+  "$ref": "#/$defs/submissionOptions",
+  "$defs": {
+    "submissionOptions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "skillRef", "ruleProfileId"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "saveHistory": { "type": "boolean", "default": false },
+        "skillRef": { "$ref": "#/$defs/skillRef" },
+        "ruleProfileId": { "type": "string", "minLength": 1 },
+        "optimizeTextServiceOverride": { "type": "object" }
+      }
+    },
+    "skillRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stableId", "packageDigest"],
+      "properties": {
+        "stableId": { "type": "string", "minLength": 1 },
+        "packageDigest": { "type": "string", "minLength": 1 }
+      }
+    },
+    "formatStatus": { "enum": ["match", "suggest", "unknown"] },
+    "adoption": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["promptDigest", "targetContextDigest"],
+      "properties": {
+        "promptDigest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "targetContextDigest": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    }
+  }
+}

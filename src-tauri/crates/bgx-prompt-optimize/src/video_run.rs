@@ -4,7 +4,9 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::Value;
+#[cfg(test)]
+use serde_json::json;
 
 use bgx_video_prompt_contract::author_normalize::{
     normalize_author_reply, partition_author_outcome,
@@ -12,32 +14,27 @@ use bgx_video_prompt_contract::author_normalize::{
 use bgx_video_prompt_contract::document::DocumentDraftV1;
 use bgx_video_prompt_contract::identity::IdentityLockLine;
 use bgx_video_prompt_contract::projection::{
-    VideoPromptExpansionPolicy, VideoPromptFrozenMethod, VideoPromptProjectionDraft,
+    VideoPromptExpansionPolicy, VideoPromptFrozenMethod,
     VideoPromptTargetSnapshot,
 };
 use bgx_video_prompt_contract::inventory::ReferenceMediaInventoryItem;
 use bgx_video_prompt_contract::FrozenNegativeContext;
-use bgx_video_prompt_contract::ProjectionClosedSet;
 
 use crate::error::{error_codes, OptimizeError};
-use crate::ReferenceNumbers;
-use crate::projectors::port::{ProjectionCompileInput, ProjectionSpanOrigin, ReviewedMother};
 use crate::projectors::{compiler_registry, production_registry};
 use crate::run::is_provider_output_truncated;
 use crate::skill_material::FrozenSkillBytes;
 use crate::template::{render_request, unpack_rules};
 use crate::text_port::{no_cancel, TextCall, TextCompleter, TextMessage, TextReply};
 use crate::video_job::{
-    expression_compile_document, inventory_item, map_draft_references, numbered_expression_payload,
-    reference_items_for_frozen_target, reference_numbers, review_schema_for,
-    run_numbered_video_expression, semantic_fingerprint, target_from_request,
+    reference_items_for_frozen_target, reference_numbers, run_numbered_video_expression,
     VideoExpressionRejected, VideoExpressionRequest, VideoExpressionResult,
 };
 
 #[path = "stage_schema.rs"]
 mod stage_schema;
 
-pub use stage_schema::{author_batch_envelope, bind_mother_source_scopes};
+pub use stage_schema::{author_batch_envelope, bind_mother_source_scopes, mother_review_schema};
 
 /// Stage ids stay: video-source-understanding, video-reference-semantics,
 /// video-content-optimize, video-content-review, video-expression
@@ -202,7 +199,8 @@ impl From<VideoExpressionResult> for VideoOptimizeResult {
             source_map: value.source_map,
             diagnostics: value.diagnostics,
             mother_review_raw: None,
-            expression_review_raw: None,            expression_review_resolved: None,
+            expression_review_raw: None,
+            expression_review_resolved: None,
         }
     }
 }
@@ -217,7 +215,8 @@ fn expression_result(mother: DocumentDraftV1, value: VideoExpressionResult) -> V
         source_map: value.source_map,
         diagnostics: value.diagnostics,
         mother_review_raw: None,
-        expression_review_raw: None,        expression_review_resolved: None,
+        expression_review_raw: None,
+        expression_review_resolved: None,
     }
 }
 
@@ -446,102 +445,6 @@ fn expression_language_wire(
     }
 }
 
-fn compiled_review_preview(
-    request: &VideoExpressionRequest,
-    draft: &VideoPromptProjectionDraft,
-) -> Result<Value, OptimizeError> {
-    let target = target_from_request(request)?;
-    let (document, fingerprint) = expression_compile_document(
-        &request.mother,
-        draft,
-        request.expansion_policy.as_ref(),
-    )?;
-    let references = request
-        .references
-        .iter()
-        .map(inventory_item)
-        .collect::<Result<Vec<_>, _>>()?;
-    let candidate = compiler_registry()
-        .map_err(|error| OptimizeError::new(error.code(), error.to_string()))?
-        .projector(&request.profile_id, request.profile_version)
-        .ok_or_else(|| {
-            OptimizeError::new(
-                error_codes::VIDEO_PROMPT_PROJECTOR_MISSING,
-                format!(
-                    "没有 {}@{} 的生产投影器，不会改用通用档案。",
-                    request.profile_id, request.profile_version
-                ),
-            )
-        })?
-        .compile(&ProjectionCompileInput {
-            mother: ReviewedMother {
-                document: &document,
-                canonical_fingerprint: &fingerprint,
-            },
-            references: &references,
-            identity_locks: &request.identity_locks,
-            target: &target,
-            method: request.method.as_ref(),
-            expression: Some(draft),
-        })
-        .map_err(|error| OptimizeError::new(error.code(), error.to_string()))?;
-    let spans = candidate
-        .source_map
-        .iter()
-        .filter_map(|span| match &span.origin {
-            ProjectionSpanOrigin::ExpressionLine {
-                line_index,
-                shot_id,
-                fact_ids,
-            } => Some(json!({
-                "kind": "expressionLine",
-                "lineIndex": line_index,
-                "shotId": shot_id,
-                "factIds": fact_ids,
-                "startByte": span.start,
-                "endByte": span.end,
-            })),
-            ProjectionSpanOrigin::Quote { shot_id, quote_id } => Some(json!({
-                "kind": "quote",
-                "shotId": shot_id,
-                "quoteId": quote_id,
-                "startByte": span.start,
-                "endByte": span.end,
-            })),
-            _ => None,
-        })
-        .collect::<Vec<_>>();
-    Ok(json!({"text": candidate.text, "sourceMap": spans}))
-}
-
-fn format_review_prepare_error(error: OptimizeError) -> OptimizeError {
-    OptimizeError::new(
-        error_codes::VIDEO_PROMPT_FORMAT_REVIEW_PREPARE_FAILED,
-        "格式稿已经拿到，但准备审阅请求失败，审阅没有开始。",
-    )
-    .with_raw_reply(format!("{}: {}", error.code, error.message))
-}
-
-/// Leave finding shape and semantic checks to the canonical review validator.
-fn resolve_review_references(raw: &str, numbers: &ReferenceNumbers) -> Result<String, String> {
-    let mut value: Value = serde_json::from_str(raw).map_err(|error| error.to_string())?;
-    if let Some(findings) = value.get_mut("findings").and_then(Value::as_array_mut) {
-        for (index, finding) in findings.iter_mut().enumerate() {
-            if let Some(ids) = finding.get_mut("referenceUseIds").and_then(Value::as_array_mut) {
-                for (position, id) in ids.iter_mut().enumerate() {
-                    if let Some(number) = id.as_str() {
-                        let resolved = numbers.resolve(number).ok_or_else(|| {
-                            format!("findings[{index}].referenceUseIds[{position}]: unknown reference number {number}")
-                        })?;
-                        *id = json!(resolved);
-                    }
-                }
-            }
-        }
-    }
-    Ok(value.to_string())
-}
-
 /// Shared optimize entry. Hosts must not call this for `compress_only`.
 pub fn run_video_optimize<C: TextCompleter>(
     request: VideoOptimizeRequest,
@@ -559,7 +462,6 @@ pub fn run_video_optimize<C: TextCompleter>(
 
     // 2. Author from the complete draft, including speech at the point of action.
     // The legacy source/lyric templates can remain installed while this lane is paused.
-    let mut mother_review_raw = None;
     let mother = if let Some(existing) = request.existing_mother.clone() {
         existing
     } else {
@@ -637,48 +539,15 @@ pub fn run_video_optimize<C: TextCompleter>(
             source_map: Vec::new(),
             diagnostics: Vec::new(),
             mother_review_raw: None,
-            expression_review_raw: None,            expression_review_resolved: None,
+            expression_review_raw: None,
+            expression_review_resolved: None,
             });
         }
-        let mother = DocumentDraftV1 {
+        DocumentDraftV1 {
             shots: parts.into_iter().filter_map(|part| part.draft).collect(),
-        };
-        // 3. optional mother review. The official draft is the authored mother;
-        // review output is not a DocumentDraftV1 and must not replace it.
-        if request.templates.contains_key(STAGE_CONTENT_REVIEW) {
-            let authored = serde_json::to_value(&mother).map_err(|error| {
-                OptimizeError::new(
-                    "VIDEO_PROMPT_MOTHER_JSON_INVALID",
-                    format!("authored mother cannot be encoded: {error}"),
-                )
-            })?;
-            let mut input = request
-                .mother_review_base
-                .clone()
-                .unwrap_or_else(|| json!({}));
-            if let Some(object) = input.as_object_mut() {
-                object.insert("sourceText".into(), json!(&request.source_text));
-                object.insert("draft".into(), authored);
-                if let Some(change) = &request.change_request {
-                    object
-                        .entry("changeRequest".to_owned())
-                        .or_insert(json!(change));
-                }
-            }
-            let review_schema = stage_schema::mother_review_schema(&input)?;
-            let messages = render_stage(
-                &request.templates,
-                STAGE_CONTENT_REVIEW,
-                input,
-                &review_schema,
-            )?;
-            mother_review_raw = Some(
-                complete_stage(completer, STAGE_CONTENT_REVIEW, messages, &review_schema)?.content,
-            );
         }
-        mother
     };
-    // 4. expression + compile. Review uses the same frozen target and inventory.
+    // Express and compile the authored mother using the frozen target and inventory.
     // Missing or conflicting rows stop here, before the format model call.
     let references = reference_items_for_frozen_target(&target, &request.reference_inventory)?;
     let numbers = reference_numbers(&references);
@@ -716,85 +585,7 @@ pub fn run_video_optimize<C: TextCompleter>(
         Some((&request.source_text, request.change_request.as_deref())),
         completer,
     )?;
-    let review: Result<Option<String>, OptimizeError> = (|| {
-        if request.templates.contains_key(STAGE_EXPRESSION_REVIEW) {
-            if let Some(draft) = result.draft.as_ref() {
-                let review_request = &expression_request;
-                let closed = ProjectionClosedSet::new(&review_request.mother, &target)
-                    .with_expansion_policy(review_request.expansion_policy.clone())
-                    .with_negative_context(review_request.negative_context.clone());
-                let schema = review_schema_for(&numbers.model_closed_set(&closed), draft.lines.len());
-                let fingerprint = semantic_fingerprint(&review_request.mother);
-                let mut payload = match numbered_expression_payload(review_request, &target, &fingerprint, &numbers) {
-                    Ok(payload) => payload,
-                    Err(error) => return Err(format_review_prepare_error(error)),
-                };
-                if let Some(object) = payload.as_object_mut() {
-                    object.insert("sourceText".into(), json!(&request.source_text));
-                    object.insert("changeRequest".into(), json!(&request.change_request));
-                    let mut model_draft = draft.clone();
-                    map_draft_references(&mut model_draft, |id, path| {
-                        *id = numbers.number(id).ok_or_else(|| {
-                            OptimizeError::new(error_codes::INTERNAL_PROMPT_CONFIG, path)
-                        })?.to_owned();
-                        Ok(())
-                    }).map_err(format_review_prepare_error)?;
-                    let lines: Vec<Value> = model_draft
-                        .lines
-                        .iter()
-                        .enumerate()
-                        .map(|(index, line)| {
-                            json!({
-                                "lineIndex": index,
-                                "shotId": line.shot_id,
-                                "factIds": line.fact_ids,
-                                "quoteIds": line.quote_ids,
-                                "referenceUseIds": line.reference_use_ids,
-                                "text": line.text,
-                            })
-                        })
-                        .collect();
-                    object.insert("lines".into(), Value::Array(lines));
-                    object.insert("proposedFacts".into(), json!(draft.proposed_facts));
-                    object.insert("negative".into(), json!(draft.negative));
-                    object.insert(
-                        "speakerVoiceBindings".into(),
-                        json!(model_draft.speaker_voice_bindings),
-                    );
-                    let preview = match compiled_review_preview(review_request, draft) {
-                        Ok(preview) => preview,
-                        Err(error) => return Err(format_review_prepare_error(error)),
-                    };
-                    object.insert("compiledPreview".into(), preview);
-                }
-                let messages = match render_stage(
-                    &request.templates,
-                    STAGE_EXPRESSION_REVIEW,
-                    payload,
-                    &schema,
-                ) {
-                    Ok(messages) => messages,
-                    Err(error) => return Err(format_review_prepare_error(error)),
-                };
-                return complete_stage(completer, STAGE_EXPRESSION_REVIEW, messages, &schema)
-                    .map(|reply| Some(reply.content));
-            }
-        }
-        Ok(None)
-    })();
-    let expression_review_raw = match review {
-        Ok(raw) => raw,
-        Err(mut error) => {
-            error.compiled_video_candidate = result.final_prompt;
-            return Err(error);
-        }
-    };
-    let mut optimize = expression_result(mother, result);
-    optimize.mother_review_raw = mother_review_raw;
-    optimize.expression_review_resolved = expression_review_raw.as_deref()
-        .map(|raw| resolve_review_references(raw, &numbers));
-    optimize.expression_review_raw = expression_review_raw;
-    Ok(optimize)
+    Ok(expression_result(mother, result))
 }
 
 #[cfg(test)]

@@ -194,7 +194,10 @@ pub fn run_image<C: TextCompleter>(
         image_count_policy: crate::text_port::TextImageCountPolicy::from_vision_channel(request.channel),
     })?;
     completer.check_cancel()?;
-    match parse_optimized_prompt(&reply.content) {
+    let body = parse_optimized_prompt(&reply.content).or_else(|error| {
+        crate::submission_optimize::extract_prompt_body(&reply.content).ok_or(error)
+    });
+    match body {
         Ok(optimized_prompt) => Ok(ImageOptimizeResult {
             optimized_prompt,
             raw_reply: reply.content,

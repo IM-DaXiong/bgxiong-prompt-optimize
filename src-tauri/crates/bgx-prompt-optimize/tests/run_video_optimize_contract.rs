@@ -157,6 +157,10 @@ fn stage_templates() -> BTreeMap<String, FrozenSkillBytes> {
     templates.insert(STAGE_CONTENT.to_owned(), content_template());
     templates.insert(STAGE_EXPRESSION.to_owned(), expression_template());
     templates.insert(
+        bgx_prompt_optimize::video_run::STAGE_CONTENT_REVIEW.to_owned(),
+        content_template(),
+    );
+    templates.insert(
         bgx_prompt_optimize::video_run::STAGE_EXPRESSION_REVIEW.to_owned(),
         common::expression_review_template(),
     );
@@ -261,12 +265,10 @@ fn reference_identity(rows: &[serde_json::Value]) -> Vec<(String, u64)> {
         .collect()
 }
 
-const REVIEW_FINDING: &str = r#"{"findings":[{"code":"STYLE_NOTE","severity":"minor","detail":"tight"}]}"#;
 
 #[test]
-fn frozen_reference_rows_are_shared_by_expression_and_review() {
+fn expression_preserves_frozen_reference_rows_without_automatic_review() {
     use bgx_prompt_optimize::projectors::port::ProjectionSpanOrigin;
-    use bgx_prompt_optimize::video_run::STAGE_EXPRESSION_REVIEW;
 
     let inventory = vec![
         image_row("img-c", 3),
@@ -275,11 +277,9 @@ fn frozen_reference_rows_are_shared_by_expression_and_review() {
     ];
     let frozen_order = ["img-c", "img-a", "img-b"];
     let model_order = ["image3", "image1", "image2"];
-    let review_reply = r#"{"findings":[{"code":"STYLE_NOTE","severity":"minor","referenceUseIds":["image3"],"detail":"image3"}]}"#;
     let mut completer = RecordingCompleter::new(vec![
         ok_reply(MOTHER_AUTHOR_REPLY, "stop"),
         ok_reply(&citing_reply(&model_order), "stop"),
-        ok_reply(review_reply, "stop"),
     ]);
     let result = run_video_optimize(
         optimize_case(
@@ -294,10 +294,9 @@ fn frozen_reference_rows_are_shared_by_expression_and_review() {
     .expect("seedance three-image optimize");
     assert_eq!(
         completer.calls.iter().map(|call| call.step_label.as_str()).collect::<Vec<_>>(),
-        vec![STAGE_CONTENT, STAGE_EXPRESSION, STAGE_EXPRESSION_REVIEW]
+        vec![STAGE_CONTENT, STAGE_EXPRESSION]
     );
     let expression = &completer.calls[1];
-    let review = &completer.calls[2];
     let schema_ids = schema_reference_ids(expression.schema.as_ref().unwrap());
     assert_eq!(schema_ids.len(), 3);
     for id in &model_order {
@@ -308,14 +307,12 @@ fn frozen_reference_rows_are_shared_by_expression_and_review() {
         serde_json::json!(0)
     );
     let expression_rows = payload_references(expression);
-    let review_rows = payload_references(review);
     let expected = vec![
         ("image3".into(), 3u64),
         ("image1".into(), 1),
         ("image2".into(), 2),
     ];
     assert_eq!(reference_identity(&expression_rows), expected);
-    assert_eq!(reference_identity(&review_rows), expected);
     assert!(result.rejected.is_none());
     let prompt = result.final_prompt.expect("compiled");
     let projector = compiler_registry().unwrap().projector("seedance", 1).unwrap();
@@ -332,32 +329,27 @@ fn frozen_reference_rows_are_shared_by_expression_and_review() {
         })
         .collect();
     assert_eq!(mapped, frozen_order);
-    assert_eq!(result.expression_review_raw.as_deref(), Some(review_reply));
-    let resolved: serde_json::Value = serde_json::from_str(
-        &result.expression_review_resolved.unwrap().unwrap()
-    ).unwrap();
-    assert_eq!(resolved["findings"][0]["referenceUseIds"], serde_json::json!(["img-c"]));
-    assert_eq!(resolved["findings"][0]["detail"], "image3");
+    assert!(result.mother_review_raw.is_none());
+    assert!(result.expression_review_raw.is_none());
+    assert!(result.expression_review_resolved.is_none());
 
     let mut generic = RecordingCompleter::new(vec![
         ok_reply(MOTHER_AUTHOR_REPLY, "stop"),
         ok_reply(&citing_reply(&["image1"]), "stop"),
-        ok_reply(REVIEW_FINDING, "stop"),
     ]);
     let generic_result = run_video_optimize(
         optimize_case("generic", 1, "multi_image_to_video", &["img-a"], vec![image_row("img-a", 1)]),
         &mut generic,
     )
     .expect("generic single image");
-    assert_eq!(generic.calls.len(), 3);
+    assert_eq!(generic.calls.len(), 2);
     assert!(schema_reference_ids(generic.calls[1].schema.as_ref().unwrap()).contains(&"image1".to_string()));
     assert!(generic_result.final_prompt.is_some());
-    assert!(generic_result.expression_review_raw.is_some());
+    assert!(generic_result.expression_review_raw.is_none());
 
     let mut h3 = RecordingCompleter::new(vec![
         ok_reply(MOTHER_AUTHOR_REPLY, "stop"),
         ok_reply(&citing_reply(&["image1"]), "stop"),
-        ok_reply(REVIEW_FINDING, "stop"),
     ]);
     let h3_result = run_video_optimize(
         optimize_case("h3", 1, "multi_image_to_video", &["img-a"], vec![image_row("img-a", 1)]),
@@ -367,32 +359,28 @@ fn frozen_reference_rows_are_shared_by_expression_and_review() {
     let h3_projector = compiler_registry().unwrap().projector("h3", 1).unwrap();
     let h3_token = h3_projector.reference_token("reference_image", 1).unwrap();
     assert!(h3_result.final_prompt.unwrap().contains(&h3_token));
-    assert_eq!(h3.calls.len(), 3);
+    assert_eq!(h3.calls.len(), 2);
 }
 
 #[test]
-fn empty_line_references_still_keep_the_frozen_rows_for_review() {
-    use bgx_prompt_optimize::video_run::STAGE_EXPRESSION_REVIEW;
+fn empty_line_references_still_keep_the_frozen_rows_in_expression() {
     let mut completer = RecordingCompleter::new(vec![
         ok_reply(MOTHER_AUTHOR_REPLY, "stop"),
         ok_reply(VALID_EXPRESSION_REPLY, "stop"),
-        ok_reply(r#"{"findings":[]}"#, "stop"),
     ]);
     let result = run_video_optimize(
         optimize_case("generic", 1, "multi_image_to_video", &["img-a"], vec![image_row("img-a", 1)]),
         &mut completer,
     )
     .expect("omitted line reference is legal");
-    assert_eq!(completer.calls.last().unwrap().step_label, STAGE_EXPRESSION_REVIEW);
+    assert_eq!(completer.calls.last().unwrap().step_label, STAGE_EXPRESSION);
     assert_eq!(reference_identity(&payload_references(&completer.calls[1])), vec![("image1".into(), 1)]);
-    assert_eq!(reference_identity(&payload_references(&completer.calls[2])), vec![("image1".into(), 1)]);
     assert!(result.final_prompt.is_some());
-    assert!(result.expression_review_raw.is_some());
+    assert!(result.expression_review_raw.is_none());
 
     let mut plain = RecordingCompleter::new(vec![
         ok_reply(MOTHER_AUTHOR_REPLY, "stop"),
         ok_reply(VALID_EXPRESSION_REPLY, "stop"),
-        ok_reply(r#"{"findings":[]}"#, "stop"),
     ]);
     run_video_optimize(
         optimize_case("generic", 1, "text_to_video", &[], Vec::new()),
@@ -412,7 +400,6 @@ fn unknown_reference_and_missing_row_stop_before_format_review() {
     let mut unknown = RecordingCompleter::new(vec![
         ok_reply(MOTHER_AUTHOR_REPLY, "stop"),
         ok_reply(&citing_reply(&["not-frozen"]), "stop"),
-        ok_reply(REVIEW_FINDING, "stop"),
     ]);
     let rejected = run_video_optimize(
         optimize_case("generic", 1, "multi_image_to_video", &["img-a"], vec![image_row("img-a", 1)]),
@@ -427,7 +414,6 @@ fn unknown_reference_and_missing_row_stop_before_format_review() {
     let mut missing = RecordingCompleter::new(vec![
         ok_reply(MOTHER_AUTHOR_REPLY, "stop"),
         ok_reply(&citing_reply(&["image1"]), "stop"),
-        ok_reply(REVIEW_FINDING, "stop"),
     ]);
     let err = run_video_optimize(
         optimize_case("generic", 1, "multi_image_to_video", &["img-a"], Vec::new()),
@@ -533,7 +519,6 @@ fn all_registered_profiles_use_the_same_reference_number_contract() {
         let mut completer = RecordingCompleter::new(vec![
             ok_reply(MOTHER_AUTHOR_REPLY, "stop"),
             ok_reply(&citing_reply(&[number]), "stop"),
-            ok_reply(REVIEW_FINDING, "stop"),
         ]);
         let result = run_video_optimize(
             optimize_case(profile.profile_id, profile.profile_version, mode.id, &[id], vec![row]),
@@ -565,7 +550,6 @@ fn seven_picture_h3_replay_rejects_unknown_numbers_and_old_ids() {
             let mut completer = RecordingCompleter::new(vec![
                 ok_reply(MOTHER_AUTHOR_REPLY, "stop"),
                 ok_reply(&expression_reply, "stop"),
-                ok_reply(r#"{"findings":[{"referenceUseIds":["image8"]}]}"#, "stop"),
             ]);
             let rows = ids.iter().enumerate().map(|(i, id)| {
                 let mut row = image_row(id, i as u32 + 1);
@@ -581,8 +565,8 @@ fn seven_picture_h3_replay_rejects_unknown_numbers_and_old_ids() {
             if first == "image1" {
                 assert_eq!(result.draft.unwrap().lines[0].reference_use_ids, ids);
                 assert!(result.final_prompt.is_some());
-                let error = result.expression_review_resolved.unwrap().unwrap_err();
-                assert!(error.contains("findings[0].referenceUseIds[0]"));
+                assert!(result.expression_review_resolved.is_none());
+                assert_eq!(completer.calls.len(), 2);
             } else {
                 let rejected = result.rejected.unwrap();
                 assert_eq!(rejected.code, error_codes::VIDEO_PROMPT_MODEL_REFERENCE_INVALID);
@@ -622,7 +606,6 @@ fn standalone_keeps_frozen_numbers_without_reference_analysis() {
     let mut completer = RecordingCompleter::new(vec![
         ok_reply(MOTHER_AUTHOR_REPLY, "stop"),
         ok_reply(&citing_reply(&["image1", "image3"]), "stop"),
-        ok_reply(REVIEW_FINDING, "stop"),
     ]);
     let result = run_video_optimize(request, &mut completer).unwrap();
     assert!(completer.calls.iter().all(|call| call.step_label != STAGE_REFERENCE));
@@ -667,7 +650,6 @@ fn generic_keeps_voice_timbre_references_in_prose_with_no_structured_binding_off
     let mut completer = RecordingCompleter::new(vec![
         ok_reply(MOTHER_AUTHOR_REPLY, "stop"),
         ok_reply(&draft.to_string(), "stop"),
-        ok_reply(REVIEW_FINDING, "stop"),
     ]);
     let result = run_video_optimize(request, &mut completer).unwrap();
     let expression = &completer.calls[1];

@@ -1,7 +1,7 @@
 {
-  "sourceCommit": "2c3e6f20e0016335994e973fe6c7adfa0dbf8c4b",
+  "sourceCommit": "547a3ee89cac51545b4be32d66dd9b5b9076214a",
   "hostVersion": "0.6.1201",
-  "treeSha256": "6facd33eae326d3dc9ac104f4372c7f99571747dec4df3b4bf80df1a5084c9cb",
+  "treeSha256": "496a204434281460f1ab2d39917dcd91e240150f28a017d3bec9eecd07475df1",
   "files": {
     "packages/app-contracts/v1/adapter-v2-installation.schema.json": "6f55b49cf0025edc0a2de121925a9af9288055cd1f8020dc88db3056d12fd132",
     "packages/app-contracts/v1/agent-skill-display-name.json": "b45006cba71c3212bebafa6f245b74f5965f322294f6f1bc026a4b4795009675",
@@ -161,6 +161,7 @@
     "packages/app-contracts/v1/fc-text-extract-progress.json": "088c8f2ee20681eb9f44be00d984d8ca9a26f609df7df1512aafa9331177ab39",
     "packages/app-contracts/v1/generation-policy-official-default.json": "94c01bb3b89af39d7ce35760dfd64ecbc1affba0f2a1347c3b936752bfcc2ac0",
     "packages/app-contracts/v1/generation-policy.json": "7fafaa9a8e0d52a33e28b799d93f9944d6adb712f11d16aeb6a9a0063cdf3858",
+    "packages/app-contracts/v1/generation-prompt-optimization.schema.json": "a32e98115121c2fa20dd441ca17351feff505a8f43c5fead667f5467d5c0cd9b",
     "packages/app-contracts/v1/generation-unit-v1.json": "7e1bc4866051ca80eb09b466b10667c7607a3299cb53e4368376eb2f11af7a63",
     "packages/app-contracts/v1/generative-video-edit-v1.schema.json": "01a11391caeaa3f1daa44805f05095ec97b31a3ba31361db7319dd1d393f0935",
     "packages/app-contracts/v1/h3-reference-audio-usage.json": "d14930f3ad62e49bde79466190a9fd2bf7985f00948a576899cf27ef0f9c5d2b",

@@ -493,9 +493,7 @@ fn run_video_job(
     let mut template_set = BTreeMap::new();
     for task in [
         skills::TEMPLATE_VIDEO_CONTENT,
-        skills::TEMPLATE_VIDEO_CONTENT_REVIEW,
         skills::TEMPLATE_VIDEO_EXPRESSION,
-        skills::TEMPLATE_VIDEO_EXPRESSION_REVIEW,
     ] {
         let language = if input.target.expression_language == "en" { "en" } else { "zh" };
         if let Ok(frozen) = skills::freeze_internal_task(&templates, task, language) {
