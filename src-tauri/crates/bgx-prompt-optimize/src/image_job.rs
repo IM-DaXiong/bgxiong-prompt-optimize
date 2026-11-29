@@ -426,6 +426,28 @@ mod tests {
     }
 
     #[test]
+    fn source_rule_reaches_custom_new_and_unselected_methods() {
+        let files = authored_files();
+        let rule = files["shared/source-fidelity.md"].trim();
+        for language in [Language::En, Language::Zh] {
+            for id in [None, Some("user-method"), Some("newly-authored-method")] {
+                let mut req = request(language, "The brim shadows his eyes.", id);
+                if let (Some(id), Some(method)) = (id, &mut req.method) {
+                    method.stable_id = id.to_string();
+                }
+                let messages = assemble_messages(&req, &facts(0, vec![], false)).unwrap();
+                let text = messages.iter().map(|msg| msg.content.as_str().unwrap())
+                    .collect::<Vec<_>>().join("\n");
+                assert_eq!(text.matches(rule).count(), 1);
+                assert!(text.contains(&req.user_text));
+                if let Some(id) = id {
+                    assert!(text.contains(id));
+                }
+            }
+        }
+    }
+
+    #[test]
     fn text_mode_states_unread_references_and_keeps_the_selected_method() {
         let source = "图1 的人物换成红衣，背景保留图2\n她说：\"不要替换\"【原句】";
         let mut req = request(Language::Zh, source, Some("用户选定的摄影方法。"));
