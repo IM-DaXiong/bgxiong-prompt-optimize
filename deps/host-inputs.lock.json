@@ -1,7 +1,7 @@
 {
-  "sourceCommit": "ed777e77547b742f92a7d3142c53a6fa60868b87",
+  "sourceCommit": "2c3e6f20e0016335994e973fe6c7adfa0dbf8c4b",
   "hostVersion": "0.6.1201",
-  "treeSha256": "281388736afc494073734431037bd62358d63d453a293b6f0241368f1f0d94d1",
+  "treeSha256": "6facd33eae326d3dc9ac104f4372c7f99571747dec4df3b4bf80df1a5084c9cb",
   "files": {
     "packages/app-contracts/v1/adapter-v2-installation.schema.json": "6f55b49cf0025edc0a2de121925a9af9288055cd1f8020dc88db3056d12fd132",
     "packages/app-contracts/v1/agent-skill-display-name.json": "b45006cba71c3212bebafa6f245b74f5965f322294f6f1bc026a4b4795009675",
@@ -336,7 +336,7 @@
     "src-tauri/crates/bgx-internal-prompts/resources/internal-prompt-skills/shared/output-heading.zh.md": "3b8e3ef345d255671ea34891a9e3c268c83896780aafdd08850aa8027705e93e",
     "src-tauri/crates/bgx-internal-prompts/resources/internal-prompt-skills/shared/request-guidance.en.md": "c7e5e2e7cadb9194cb79dcb83b3c4d8d9b93fecaf2bafdaf73262a3fbba2fad1",
     "src-tauri/crates/bgx-internal-prompts/resources/internal-prompt-skills/shared/request-guidance.zh.md": "1a707d75132481b72eb1e7cdadae94ed41d1608b3d06039c75d5f7a8e3047638",
-    "src-tauri/crates/bgx-internal-prompts/resources/internal-prompt-skills/shared/source-fidelity.md": "e095102a8ae7934a381f3a09633979cab7f1e9d9021c7ddb7a1ada845e664d44",
+    "src-tauri/crates/bgx-internal-prompts/resources/internal-prompt-skills/shared/source-fidelity.md": "116e4ae6dbd506a4898e38a5a47c43bef06def0d7527b0040b9279fc4255cda3",
     "src-tauri/crates/bgx-internal-prompts/resources/internal-prompt-skills/shared/visual-reference-guidance.en.md": "87145fb5f62d18185368dc4faf915da66b9f03abec78c67f19b957024f7edd77",
     "src-tauri/crates/bgx-internal-prompts/resources/internal-prompt-skills/shared/visual-reference-guidance.zh.md": "20b5b925dfd68fa76159580caf2ef5be15217ec86840315682ecbf7e56d01d47",
     "src-tauri/crates/bgx-internal-prompts/resources/internal-prompt-skills/text-prompt-optimize/SKILL.md": "e0b2ccece49a842416bc94a2ac4bbe8d98fbfe8fcd3e96d6f2ceb581f6b11afe",
