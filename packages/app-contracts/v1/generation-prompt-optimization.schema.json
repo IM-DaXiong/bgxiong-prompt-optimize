@@ -12,6 +12,7 @@
         "saveHistory": { "type": "boolean", "default": false },
         "skillRef": { "$ref": "#/$defs/skillRef" },
         "ruleProfileId": { "type": "string", "minLength": 1 },
+        "targetContextDigest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
         "optimizeTextServiceOverride": { "type": "object" }
       }
     },
