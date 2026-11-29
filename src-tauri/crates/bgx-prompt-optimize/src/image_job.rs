@@ -71,16 +71,6 @@ pub struct ImageOptimizeResult {
     pub input_mode: String,
 }
 
-pub fn output_schema() -> Result<Value, OptimizeError> {
-    let contract: Value = serde_json::from_str(CONTRACT).map_err(|err| {
-        OptimizeError::new(
-            error_codes::INTERNAL_PROMPT_CONFIG,
-            format!("IMAGE_PROMPT_CONTRACT_INVALID: {err}"),
-        )
-    })?;
-    Ok(contract["outputSchema"].clone())
-}
-
 pub fn method_resource_max_chars() -> Result<u64, OptimizeError> {
     let contract: Value = serde_json::from_str(CONTRACT).map_err(|err| {
         OptimizeError::new(
@@ -94,87 +84,6 @@ pub fn method_resource_max_chars() -> Result<u64, OptimizeError> {
             "IMAGE_PROMPT_CONTRACT_INVALID",
         )
     })
-}
-
-pub fn parse_optimized_prompt(raw: &str) -> Result<String, OptimizeError> {
-    let value: Value = serde_json::from_str(raw).map_err(|err| {
-        OptimizeError::new(
-            error_codes::IMAGE_PROMPT_OUTPUT_INVALID,
-            format!("IMAGE_PROMPT_OUTPUT_INVALID: {err}"),
-        )
-        .with_raw_reply(raw.to_owned())
-    })?;
-    let schema = output_schema().map_err(|err| {
-        OptimizeError::new(error_codes::IMAGE_PROMPT_OUTPUT_INVALID, err.message)
-            .with_raw_reply(raw.to_owned())
-    })?;
-    validate_output_schema(&schema, &value).map_err(|err| {
-        OptimizeError::new(
-            error_codes::IMAGE_PROMPT_OUTPUT_INVALID,
-            format!("IMAGE_PROMPT_OUTPUT_INVALID: {err}"),
-        )
-        .with_raw_reply(raw.to_owned())
-    })?;
-    value["optimizedPrompt"]
-        .as_str()
-        .map(str::to_owned)
-        .ok_or_else(|| {
-            OptimizeError::new(
-                error_codes::IMAGE_PROMPT_OUTPUT_INVALID,
-                "IMAGE_PROMPT_OUTPUT_INVALID: optimizedPrompt must be a string",
-            )
-            .with_raw_reply(raw.to_owned())
-        })
-}
-
-fn validate_output_schema(schema: &Value, value: &Value) -> Result<(), String> {
-    match schema["type"].as_str() {
-        Some("object") => {
-            let obj = value
-                .as_object()
-                .ok_or_else(|| "expected a JSON object".to_string())?;
-            if schema["additionalProperties"] == false {
-                let allowed: Vec<&str> = schema["properties"]
-                    .as_object()
-                    .map(|props| props.keys().map(String::as_str).collect())
-                    .unwrap_or_default();
-                for key in obj.keys() {
-                    if !allowed.contains(&key.as_str()) {
-                        return Err(format!("additional property {key} is not allowed"));
-                    }
-                }
-            }
-            if let Some(required) = schema["required"].as_array() {
-                for key in required {
-                    let name = key.as_str().ok_or_else(|| "required key must be a string".to_string())?;
-                    if !obj.contains_key(name) {
-                        return Err(format!("missing required property {name}"));
-                    }
-                }
-            }
-            if let Some(props) = schema["properties"].as_object() {
-                for (name, prop_schema) in props {
-                    if let Some(item) = obj.get(name) {
-                        validate_output_schema(prop_schema, item)?;
-                    }
-                }
-            }
-            Ok(())
-        }
-        Some("string") => {
-            let text = value
-                .as_str()
-                .ok_or_else(|| "expected a string".to_string())?;
-            if let Some(min) = schema["minLength"].as_u64() {
-                if (text.chars().count() as u64) < min {
-                    return Err(format!("string shorter than minLength {min}"));
-                }
-            }
-            Ok(())
-        }
-        Some(other) => Err(format!("unsupported schema type {other}")),
-        None => Err("schema type is required".into()),
-    }
 }
 
 /// Compose the selectedMethod string from a frozen skill. Resource text is appended, never truncated.
@@ -258,7 +167,7 @@ pub fn assemble_messages(
             "IMAGE_PROMPT_USER_INPUT_REQUIRED",
         ));
     }
-    let schema = output_schema()?;
+    let schema = crate::optimization::response_schema();
     let selected = match &request.method {
         Some(method) => Value::String(compose_selected_method(method)?),
         None => Value::Null,
@@ -395,26 +304,10 @@ mod tests {
 
     #[test]
     fn single_object_contract_is_shared_by_prompt_and_acceptance() {
-        let valid = r#"{"optimizedPrompt":"A red umbrella beside a quiet bus stop."}"#;
-        assert_eq!(
-            parse_optimized_prompt(valid).unwrap(),
-            "A red umbrella beside a quiet bus stop."
-        );
-        for invalid in [
-            r#"{}"#,
-            r#"{"optimizedPrompt":""}"#,
-            r#"{"optimizedPrompt":12}"#,
-            r#"{"optimizedPrompt":"x","aspect_ratio":"1:1"}"#,
-            r#"["x"]"#,
-        ] {
-            let err = parse_optimized_prompt(invalid).unwrap_err();
-            assert_eq!(err.code, error_codes::IMAGE_PROMPT_OUTPUT_INVALID);
-            assert_eq!(err.raw_reply.as_deref(), Some(invalid));
-        }
         let req = request(Language::En, "A red umbrella", Some("Write a complete image prompt."));
         let messages = assemble_messages(&req, &facts(0, vec![], false)).unwrap();
         assert_eq!(messages.len(), 2);
-        let schema = output_schema().unwrap();
+        let schema = crate::optimization::response_schema();
         let user = messages[1].content.as_str().unwrap();
         assert!(user.contains(&crate::template::stable_json(&schema).unwrap()));
         assert!(messages[0]

@@ -116,6 +116,16 @@ impl TextCompleter for ShellTextCompleter {
     }
 
     fn complete(&mut self, call: TextCall) -> Result<TextReply, OptimizeError> {
+        self.complete_with(call, &ReqwestPoster)
+    }
+
+    fn complete_once(&mut self, call: TextCall) -> Result<TextReply, OptimizeError> {
+        self.complete_with(call, &SingleRequestPoster::default())
+    }
+}
+
+impl ShellTextCompleter {
+    fn complete_with(&self, call: TextCall, poster: &dyn TextHttpPoster) -> Result<TextReply, OptimizeError> {
         (call.check_cancel)()?;
         self.reject_unsupported_video()?;
         tracing::info!(
@@ -138,7 +148,6 @@ impl TextCompleter for ShellTextCompleter {
         let thinking = text_thinking::thinking_for_call(&self.config, json_mode);
         let max_tokens = text_caps::resolve_max_tokens(&self.config)?;
         let kind = self.config.provider_kind.as_str();
-        let poster = ReqwestPoster;
         let reply = dispatch(
             kind,
             &self.config,
@@ -149,10 +158,47 @@ impl TextCompleter for ShellTextCompleter {
             thinking,
             max_tokens,
             policy,
-            &poster,
+            poster,
             call.check_cancel,
         )?;
         Ok(reply)
+    }
+}
+
+#[derive(Default)]
+struct SingleRequestPoster(std::sync::atomic::AtomicBool);
+
+impl TextHttpPoster for SingleRequestPoster {
+    fn post_json(
+        &self,
+        request: bgx_text_http::PreparedJsonPost,
+        timeout_secs: Option<u64>,
+    ) -> bgx_text_http::openai::shared::PostFuture {
+        let already_sent = self.0.swap(true, std::sync::atomic::Ordering::Relaxed);
+        Box::pin(async move {
+            use bgx_text_http::openai::outbound_http::{self, SendOpts};
+            use bgx_text_http::openai::shared::{read_response_text_limited, MAX_TEXT_RESPONSE_SIZE};
+
+            if already_sent {
+                return Err("提示词优化每轮只能发送一次文本请求".into());
+            }
+            let endpoint = request.url.parse().map_err(|error| format!("无效的请求地址: {error}"))?;
+            let mut opts = SendOpts::fail_fast_post().with_timeout_secs(timeout_secs);
+            opts.client = opts.client.for_destination_url(&endpoint);
+            if opts.client.bypass_proxy {
+                opts.client.http1_only = true;
+            }
+            let response = outbound_http::send(opts, |client| {
+                let mut builder = client.post(&request.url);
+                for (name, value) in &request.headers {
+                    builder = builder.header(name.as_str(), value.as_str());
+                }
+                builder.json(&request.body)
+            }).await.map_err(|error| error.to_string())?;
+            let status = response.status().as_u16();
+            let body = read_response_text_limited(response, MAX_TEXT_RESPONSE_SIZE).await?;
+            Ok(bgx_text_http::HttpTextResponse { status, body })
+        })
     }
 }
 

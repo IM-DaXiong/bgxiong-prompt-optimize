@@ -5,7 +5,6 @@
 mod common;
 
 use bgx_prompt_optimize::error::error_codes;
-use bgx_prompt_optimize::image_job::output_schema;
 use bgx_prompt_optimize::text_port::TextImageCountPolicy;
 use bgx_prompt_optimize::vision::{encode_original_image_bytes, MAX_IPC_RELS};
 use bgx_prompt_optimize::{run_image, ImageOptimizeRequest, TextVisionCaps, VisionChannel};
@@ -29,27 +28,26 @@ fn image_request() -> ImageOptimizeRequest {
 
 fn prompt_reply(
 ) -> Result<bgx_prompt_optimize::text_port::TextReply, bgx_prompt_optimize::error::OptimizeError> {
-    ok_reply(r#"{"optimizedPrompt":"红衣人物站在原背景前"}"#, "stop")
+    ok_reply(r#"{"body":"红衣人物站在原背景前"}"#, "stop")
 }
 
 #[test]
 fn as_submitted_zero_images_is_text_only_and_sends_output_schema() {
     let request = image_request();
-    let expected_schema = output_schema().expect("image output schema");
     let mut completer = RecordingCompleter::new(vec![prompt_reply()]);
     let result = run_image(request, &mut completer).expect("zero images is allowed");
     assert_eq!(completer.calls.len(), 1);
     let call = &completer.calls[0];
     assert!(call.image_urls.is_empty());
     assert_eq!(call.image_count_policy, TextImageCountPolicy::AsSubmitted);
-    assert_eq!(call.schema.as_ref(), Some(&expected_schema));
+    assert_eq!(call.schema.as_ref().unwrap()["properties"]["body"]["type"], "string");
     assert_eq!(result.input_mode, "text");
     assert_eq!(result.attached_image_count, 0);
     assert!(!result.vision_truncated);
     assert_eq!(result.optimized_prompt, "红衣人物站在原背景前");
     assert_eq!(
         result.raw_reply,
-        r#"{"optimizedPrompt":"红衣人物站在原背景前"}"#
+        r#"{"body":"红衣人物站在原背景前"}"#
     );
     assert_eq!(result.finish_reason.as_deref(), Some("stop"));
 }
@@ -142,7 +140,7 @@ fn ordinary_optimization_keeps_four_reference_ordinals_and_never_encodes_images(
         declared_order: 1,
     }];
     let mut completer = RecordingCompleter::new(vec![ok_reply(
-        r#"{"optimizedPrompt":"人物按图 1，赤脚。图 2 是环境，图 3 是道具，图 4 是光线。"}"#,
+        r#"{"body":"人物按图 1，赤脚。图 2 是环境，图 3 是道具，图 4 是光线。"}"#,
         "stop",
     )]);
     let result = run_image(request, &mut completer).unwrap();

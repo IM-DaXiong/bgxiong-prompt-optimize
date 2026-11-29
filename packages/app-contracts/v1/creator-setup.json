@@ -253,6 +253,13 @@
     "atomicReplace": true,
     "schemaValidateOnLoad": true
   },
+  "firstSetupPublicConfig": {
+    "schemaVersion": 2,
+    "readCommand": "first_setup_public_config_get",
+    "refreshCommand": "first_setup_public_config_refresh",
+    "publication": "latest-per-locale-platform-channel",
+    "incompatibleCandidate": "keep-last-accepted-or-bundled"
+  },
   "installerPortsOnly": [
     "offline_pack",
     "offline_bundle"

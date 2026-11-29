@@ -75,9 +75,7 @@ pub fn run_literary<C: crate::text_port::TextCompleter>(
     if !request.language.is_empty() {
         inputs.insert("language".into(), Value::String(request.language.clone()));
     }
-    if let Some(contract) = &request.output_contract {
-        inputs.insert("outputContract".into(), contract.clone());
-    }
+    inputs.insert("outputContract".into(), crate::optimization::response_schema());
     let rendered = render_request(&snapshot, LITERARY_TASK, &inputs)?;
     let mut messages: Vec<TextMessage> = rendered
         .into_iter()
@@ -89,40 +87,28 @@ pub fn run_literary<C: crate::text_port::TextCompleter>(
     if !request.image_data_urls.is_empty() {
         messages = crate::run::splice_last_user_image_parts(messages, &request.image_data_urls)?;
     }
-    completer.check_cancel()?;
-    let reply = completer.complete(TextCall {
-        messages,
-        json_mode: true,
-        schema: request.output_contract,
-        step_label: if request.task_id.is_empty() {
-            LITERARY_TASK.to_owned()
-        } else {
-            request.task_id.clone()
+    let result = crate::optimization::execute(
+        TextCall {
+            messages,
+            json_mode: true,
+            schema: None,
+            step_label: if request.task_id.is_empty() {
+                LITERARY_TASK.to_owned()
+            } else {
+                request.task_id.clone()
+            },
+            check_cancel: no_cancel,
+            image_count_policy: crate::text_port::TextImageCountPolicy::ModelCapability,
         },
-        check_cancel: no_cancel,
-        image_count_policy: crate::text_port::TextImageCountPolicy::ModelCapability,
-    })?;
-    completer.check_cancel()?;
-    let output_incomplete = is_provider_output_truncated(reply.finish_reason.as_deref());
-    let value: Value = serde_json::from_str(reply.content.trim()).map_err(|error| {
-        OptimizeError::new("LITERARY_JSON_INVALID", format!("LITERARY_JSON_INVALID: {error}"))
-            .with_raw_reply(reply.content.clone())
-    })?;
-    let prompt = value
-        .get("prompt")
-        .and_then(Value::as_str)
-        .ok_or_else(|| {
-            OptimizeError::new(
-                "LITERARY_JSON_INVALID",
-                "literary reply must contain a string field prompt, not optimizedPrompt",
-            )
-            .with_raw_reply(reply.content.clone())
-        })?;
+        request.creative_method.as_ref(),
+        completer,
+    )?;
+    let reply = result.reply;
     Ok(LiteraryOptimizeResult {
-        prompt: prompt.to_string(),
+        prompt: result.body,
         raw_reply: reply.content,
+        output_incomplete: is_provider_output_truncated(reply.finish_reason.as_deref()),
         finish_reason: reply.finish_reason,
-        output_incomplete,
     })
 }
 
@@ -160,7 +146,7 @@ mod tests {
             image_data_urls: Vec::new(),
         };
         let mut completer = OnceCompleter(TextReply {
-            content: r#"{"prompt":"成稿一句","optimizedPrompt":"must-not-win"}"#.into(),
+            content: r#"{"body":"成稿一句","passed":true,"continue":false,"feedback":""}"#.into(),
             finish_reason: Some("stop".into()),
             raw_json: None,
         });

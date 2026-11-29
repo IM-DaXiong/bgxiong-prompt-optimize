@@ -535,19 +535,28 @@ pub(crate) fn map_draft_references<E>(
     Ok(())
 }
 
+pub(crate) fn unbound_expression_schema() -> serde_json::Value {
+    expression_schema::resolved_draft_schema().clone()
+}
+
 pub fn run_video_expression<C: TextCompleter>(
     request: VideoExpressionRequest,
     completer: &mut C,
 ) -> Result<VideoExpressionResult, OptimizeError> {
     let numbers = reference_numbers(&request.references);
-    run_numbered_video_expression(&request, &numbers, None, completer)
+    run_numbered_video_expression(&request, &numbers, None, |call| {
+        completer.check_cancel()?;
+        let reply = completer.complete(call)?;
+        completer.check_cancel()?;
+        Ok(reply)
+    })
 }
 
-pub(crate) fn run_numbered_video_expression<C: TextCompleter>(
+pub(crate) fn run_numbered_video_expression(
     request: &VideoExpressionRequest,
     numbers: &ReferenceNumbers,
     source: Option<(&str, Option<&str>)>,
-    completer: &mut C,
+    complete: impl FnOnce(TextCall) -> Result<crate::text_port::TextReply, OptimizeError>,
 ) -> Result<VideoExpressionResult, OptimizeError> {
     production_registry()?.require(&request.profile_id, request.profile_version)?;
     if !production_registry()?.supports_input_mode(
@@ -617,8 +626,7 @@ pub(crate) fn run_numbered_video_expression<C: TextCompleter>(
         })
         .collect();
     crate::reference_guidance::apply(&mut messages, snapshot.language);
-    completer.check_cancel()?;
-    let reply = completer.complete(TextCall {
+    let reply = complete(TextCall {
         messages,
         json_mode: true,
         schema: Some(schema),
@@ -626,7 +634,6 @@ pub(crate) fn run_numbered_video_expression<C: TextCompleter>(
         check_cancel: no_cancel,
         image_count_policy: crate::text_port::TextImageCountPolicy::ModelCapability,
     })?;
-    completer.check_cancel()?;
     match parse_numbered_expression_reply(&reply.content, &closed, Some(numbers)) {
         Err(rejected) => Ok(VideoExpressionResult {
             draft: None,

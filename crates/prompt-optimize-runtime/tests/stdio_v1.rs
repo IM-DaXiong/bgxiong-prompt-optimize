@@ -79,7 +79,7 @@ fn callback_optimize_and_cancel_work_without_a_host() {
         if id == "complete" {
             session.send(
                 json!({"v":1,"id":id,"op":"text.reply","callId":request["callId"],
-                "reply":{"content":json!({"optimizedPrompt":"红色公交车的倒影"}).to_string()}}),
+                "reply":{"content":json!({"body":"红色公交车的倒影"}).to_string()}}),
             );
             let result = session.read();
             assert_eq!(
@@ -102,14 +102,14 @@ fn callback_optimize_and_cancel_work_without_a_host() {
     let literary = session.read();
     assert_eq!(literary["event"], "text.request", "{literary}");
     let schema = &literary["call"]["schema"];
-    assert_eq!(schema["required"], json!(["prompt"]));
+    assert_eq!(schema["required"], json!(["body", "passed", "continue", "feedback"]));
     let rule = std::fs::read_to_string(templates.join("shared/source-fidelity.md")).unwrap();
     let messages = literary["call"]["messages"].as_array().unwrap().iter()
         .filter_map(|msg| msg["content"].as_str()).collect::<Vec<_>>().join("\n");
     assert_eq!(messages.matches(rule.trim()).count(), 1);
     assert!(messages.contains("The brim shadows his eyes."));
     session.send(json!({"v":1,"id":"literary","op":"text.reply","callId":literary["callId"],
-        "reply":{"content":"{\"prompt\":\"双眼落在帽檐的阴影中。\"}"}}));
+        "reply":{"content":"{\"body\":\"双眼落在帽檐的阴影中。\"}"}}));
     assert_eq!(session.read()["result"]["optimizedPrompt"], "双眼落在帽檐的阴影中。");
     session.send(json!({"v":2,"id":"foreign","op":"targets.list"}));
     assert_eq!(
@@ -133,34 +133,24 @@ fn callback_optimize_and_cancel_work_without_a_host() {
         session.send(json!({"v":1,"id":request_id,"op":"optimize","args":{
             "targetId":"video/kling.omni@2","sourcePrompt":"[Shot 3] 她步行。","textMode":"callback"
         }}));
-        let stages = [
-            (
-                "video-content-optimize",
-                json!({"shots":[{"shotId":"shot-1","facts":[{
-            "factId":"f1","kind":"action","text":"她步行。","semanticSlot":"action_interaction",
-            "polarity":"positive","entityRefIds":[],"sourceUnitIds":[]
-        }],"quotes":[]}]}),
-            ),
-            ("video-expression", expression),
-        ];
-        for (stage, response) in stages {
-            let frame = session.read();
-            if stage == "video-expression" {
-                assert!(frame["call"]["messages"]
-                    .as_array()
-                    .unwrap()
-                    .iter()
-                    .any(|message| message["content"]
-                        .as_str()
-                        .is_some_and(|text| text.contains("[Shot 3]"))));
+        let frame = session.read();
+        assert_eq!(frame["event"], "text.request", "{frame}");
+        assert_eq!(frame["call"]["stepLabel"], "video-optimize");
+        assert!(frame["call"]["messages"].as_array().unwrap().iter()
+            .any(|message| message["content"].as_str()
+                .is_some_and(|text| text.contains("[Shot 3]"))));
+        let response = json!({
+            "body": expected, "passed": false, "continue": false, "feedback": "",
+            "artifacts": {
+                "mother": {"shots":[{"shotId":"shot-1","facts":[{
+                    "factId":"f1","kind":"action","text":"她步行。","semanticSlot":"action_interaction",
+                    "polarity":"positive","entityRefIds":[],"sourceUnitIds":[]
+                }],"quotes":[]}]},
+                "expression": expression
             }
-            assert_eq!(frame["event"], "text.request", "{frame}");
-            assert_eq!(frame["call"]["stepLabel"], stage);
-            session.send(
-                json!({"v":1,"id":request_id,"op":"text.reply","callId":frame["callId"],
-            "reply":{"content":response.to_string(),"finishReason":"stop"}}),
-            );
-        }
+        });
+        session.send(json!({"v":1,"id":request_id,"op":"text.reply","callId":frame["callId"],
+            "reply":{"content":response.to_string(),"finishReason":"stop"}}));
         let result = session.read();
         assert_eq!(result["result"]["optimizedPrompt"], expected, "{result}");
         assert_eq!(

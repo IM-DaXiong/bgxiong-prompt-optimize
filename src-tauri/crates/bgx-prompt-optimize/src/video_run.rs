@@ -5,7 +5,6 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-#[cfg(test)]
 use serde_json::json;
 
 use bgx_video_prompt_contract::author_normalize::{
@@ -189,31 +188,8 @@ pub struct VideoOptimizeResult {
 }
 
 impl VideoOptimizeResult {
-    /// Prefer the compiled body. The user-facing optimizer can still return text
-    /// when the expression response could not be compiled as a structured document.
     pub fn readable_prompt(&self) -> Option<String> {
         self.final_prompt.as_ref().filter(|text| !text.trim().is_empty()).cloned()
-            .or_else(|| {
-                let raw = self.rejected.as_ref()?.raw_reply.as_deref()?;
-                crate::submission_optimize::extract_prompt_body(raw)
-            })
-    }
-}
-
-impl From<VideoExpressionResult> for VideoOptimizeResult {
-    fn from(value: VideoExpressionResult) -> Self {
-        Self {
-            draft: value.draft,
-            rejected: value.rejected,
-            final_prompt: value.final_prompt,
-            mother: None,
-            pending: None,
-            source_map: value.source_map,
-            diagnostics: value.diagnostics,
-            mother_review_raw: None,
-            expression_review_raw: None,
-            expression_review_resolved: None,
-        }
     }
 }
 
@@ -398,25 +374,6 @@ fn render_stage(
     Ok(messages)
 }
 
-fn complete_stage<C: TextCompleter>(
-    completer: &mut C,
-    stage: &str,
-    messages: Vec<TextMessage>,
-    schema: &Value,
-) -> Result<TextReply, OptimizeError> {
-    completer.check_cancel()?;
-    let reply = completer.complete(TextCall {
-        messages,
-        json_mode: true,
-        schema: Some(schema.clone()),
-        step_label: stage.to_string(),
-        check_cancel: no_cancel,
-        image_count_policy: crate::text_port::TextImageCountPolicy::ModelCapability,
-    })?;
-    completer.check_cancel()?;
-    Ok(reply)
-}
-
 fn ensure_registered_projector(target: &VideoPromptTargetSnapshot) -> Result<(), OptimizeError> {
     production_registry()?.require(&target.profile_id, target.profile_version)?;
     if !production_registry()?.supports_input_mode(
@@ -472,48 +429,116 @@ pub fn run_video_optimize<C: TextCompleter>(
     // Refuse an unregistered or unsupported projector before any model call.
     ensure_registered_projector(&target)?;
 
-    // 2. Author from the complete draft, including speech at the point of action.
-    // The legacy source/lyric templates can remain installed while this lane is paused.
-    let mother = if let Some(existing) = request.existing_mother.clone() {
-        existing
-    } else {
-        if !request.templates.contains_key(STAGE_CONTENT) {
-            return Err(OptimizeError::new(
-                error_codes::INTERNAL_PROMPT_CONFIG,
-                "run_video_optimize requires a video-content-optimize template to author the mother",
-            ));
-        }
-        let mother_author = request.mother_author.as_ref().ok_or_else(|| {
+    let mother_context = if request.existing_mother.is_none() {
+        let bind = request.mother_author.as_ref().ok_or_else(|| {
             OptimizeError::new(
                 error_codes::INTERNAL_PROMPT_CONFIG,
-                "run_video_optimize requires official mother author bind inputs (projected taskContext and expected shot IDs)",
+                "缺少生成提示词母版所需的冻结分镜输入",
             )
         })?;
-        let mut mother_schema = stage_schema::mother_run_schema(
-            &mother_author.expected_shot_ids,
-            &mother_author.source_unit_ids,
-            &mother_author.quote_candidates,
+        let mut schema = stage_schema::mother_run_schema(
+            &bind.expected_shot_ids, &bind.source_unit_ids, &bind.quote_candidates,
         )?;
-        if let Some(source) = &mother_author.source_scope {
-            stage_schema::bind_mother_source_scopes(&mut mother_schema, source);
+        if let Some(source) = &bind.source_scope {
+            stage_schema::bind_mother_source_scopes(&mut schema, source);
         }
-        // Prompt embeds the full machine contract; multi-shot transport uses the
-        // official batch envelope. Official per-shot Ready partitioning is shared.
-        let transport_schema = if mother_author.expected_shot_ids.len() > 1 {
-            stage_schema::author_batch_envelope(&mother_schema)
+        Some((bind, schema))
+    } else {
+        None
+    };
+    let references = reference_items_for_frozen_target(&target, &request.reference_inventory)?;
+    let numbers = reference_numbers(&references);
+    let mut artifact_schema = json!({
+        "type": "object",
+        "properties": {"expression": crate::video_job::unbound_expression_schema()},
+        "additionalProperties": false
+    });
+    let reference_schema = &mut artifact_schema["properties"]["expression"]["properties"]["lines"]["items"]["properties"]["referenceUseIds"];
+    if references.is_empty() {
+        reference_schema["maxItems"] = json!(0);
+    } else {
+        reference_schema["items"]["enum"] = json!(references.iter().filter_map(|item| numbers.number(&item.item_id)).collect::<Vec<_>>());
+    }
+    let compiler = compiler_registry().map_err(|error| OptimizeError::new(error.code(), error.to_string()))?;
+    let projector = compiler.projector(&target.profile_id, target.profile_version)
+        .ok_or_else(|| OptimizeError::new(error_codes::VIDEO_PROMPT_PROJECTOR_MISSING, "视频目标缺少投影器"))?;
+    let inventory = references.iter().map(crate::video_job::inventory_item).collect::<Result<Vec<_>, _>>()?;
+    let voice_ids = projector.speaker_voice_reference_use_ids(&target, &inventory);
+    let subject_ids = request.identity_locks.iter().filter(|lock| !lock.token.is_empty())
+        .map(|lock| lock.subject_id.clone()).collect();
+    let empty_mother = DocumentDraftV1 { shots: Vec::new() };
+    let voice_offer = numbers.model_closed_set(
+        &bgx_video_prompt_contract::ProjectionClosedSet::new(
+            request.existing_mother.as_ref().unwrap_or(&empty_mother), &target,
+        ).with_speaker_voice_binding(voice_ids, subject_ids)
+    ).speaker_voice_binding_offer();
+    if voice_offer.is_null() {
+        artifact_schema["properties"]["expression"]["properties"]["speakerVoiceBindings"]["maxItems"] = json!(0);
+    }
+    if let Some((bind, schema)) = &mother_context {
+        artifact_schema["properties"]["mother"] = if bind.expected_shot_ids.len() > 1 {
+            stage_schema::author_batch_envelope(schema)
         } else {
-            mother_schema.clone()
+            schema.clone()
         };
-        let author_messages = render_stage(
-            &request.templates,
-            STAGE_CONTENT,
-            bgx_video_prompt_contract::project_mother_input(&mother_author.task_context),
-            &mother_schema,
-        )?;
-        let author_reply = complete_stage(completer, STAGE_CONTENT, author_messages, &transport_schema)?;
+    }
+    let response_schema = crate::optimization::response_schema_with_artifacts(Some(&artifact_schema));
+    let mut messages = Vec::new();
+    if let Some((bind, _)) = &mother_context {
+        messages.extend(render_stage(
+            &request.templates, STAGE_CONTENT,
+            bgx_video_prompt_contract::project_mother_input(&bind.task_context),
+            &response_schema,
+        )?);
+    }
+    let expression_context = json!({
+        "sourceText": request.source_text,
+        "speakerVoiceBinding": voice_offer,
+        "changeRequest": request.change_request,
+        "target": { "profileId": target.profile_id, "profileVersion": target.profile_version, "inputMode": target.input_mode, "durationSeconds": target.duration_seconds, "expressionLanguage": expression_language_wire(&target.expression_language) },
+        "references": references.iter().map(|item| json!({
+            "referenceUseId": numbers.number(&item.item_id),
+            "mediaKind": item.media_kind,
+            "ordinalWithinKind": item.ordinal_within_kind,
+            "label": item.label,
+            "audioUsage": item.audio_usage,
+        })).collect::<Vec<_>>(),
+        "formatMethod": crate::image_job::compose_selected_method(&request.format_method)?,
+        "contentMethod": request.content_method.as_ref().map(|skill| &skill.body),
+        "existingMother": request.existing_mother,
+        "identityLocks": request.identity_locks.iter().map(|lock| json!({"shotId":lock.shot_id, "subjectId":lock.subject_id, "text":lock.text, "token":lock.token})).collect::<Vec<_>>(),
+        "expansionPolicy": request.expansion_policy,
+        "negativeContext": request.negative_context,
+    });
+    messages.extend(render_stage(
+        &request.templates, STAGE_EXPRESSION, expression_context,
+        &response_schema,
+    )?);
+    messages.push(TextMessage {
+        role: "system".into(),
+        content: json!("在同一轮提供目标格式的完整正文 body 和结构化 artifacts。若提供了已有母版，只表达该母版，否则同时生成 artifacts.mother。表达对象写入 artifacts.expression，引用同一母版的事实与引文 ID，素材引用用输入给出的编号。按格式 Skill 对正文自评。"),
+    });
+    let round = crate::optimization::execute(
+        TextCall {
+            messages,
+            json_mode: true,
+            schema: Some(artifact_schema),
+            step_label: "video-optimize".into(),
+            check_cancel: no_cancel,
+            image_count_policy: crate::text_port::TextImageCountPolicy::ModelCapability,
+        },
+        std::iter::once(&request.format_method).chain(request.content_method.as_ref()),
+        completer,
+    )?;
+    let raw: Value = serde_json::from_str(&round.reply.content)
+        .map_err(|error| OptimizeError::new(error_codes::IMAGE_PROMPT_OUTPUT_INVALID, error.to_string()))?;
+    let mother = if let Some(existing) = request.existing_mother.clone() {
+        existing
+    } else if let Some((mother_author, mother_schema)) = &mother_context {
+        let author_reply = raw["artifacts"]["mother"].to_string();
         let shot_item_schema = mother_schema.get("properties").and_then(|value| value.get("shots")).and_then(|value| value.get("items"));
         let (draft, issues) = normalize_author_reply(
-            author_reply.content.trim(),
+            &author_reply,
             &mother_author.expected_shot_ids,
             if mother_author.source_mode.is_empty() {
                 "optimize_existing"
@@ -525,44 +550,18 @@ pub fn run_video_optimize<C: TextCompleter>(
             &mother_author.source_unit_ids,
             shot_item_schema,
         );
-        let parts = partition_author_outcome(&mother_author.expected_shot_ids, &draft, &issues)
-            .map_err(|error| {
-                OptimizeError::new("VIDEO_PROMPT_AUTHOR_OWNERSHIP", error)
-                    .with_raw_reply(author_reply.content.clone())
-            })?;
-        if let Some(pending) = parts.iter().find(|part| part.pending_reason.is_some()) {
-            return Ok(VideoOptimizeResult {
-                draft: None,
-                rejected: None,
-                final_prompt: None,
-                mother: Some(DocumentDraftV1 {
-                    shots: parts.iter().filter_map(|part| part.draft.clone()).collect(),
-                }),
-                pending: Some(VideoOptimizePending {
-                    reason: pending
-                        .pending_reason
-                        .clone()
-                        .unwrap_or_else(|| "MODEL_OUTPUT_UNREADABLE".into()),
-                    issue_codes: parts
-                        .iter()
-                        .flat_map(|part| part.issues.iter().map(|issue| issue.code.clone()))
-                        .collect(),
-                }),
-            source_map: Vec::new(),
-            diagnostics: Vec::new(),
-            mother_review_raw: None,
-            expression_review_raw: None,
-            expression_review_resolved: None,
-            });
+        let Ok(parts) = partition_author_outcome(&mother_author.expected_shot_ids, &draft, &issues) else {
+            return Ok(body_only_video_result(round.body));
+        };
+        if parts.iter().any(|part| part.pending_reason.is_some()) {
+            return Ok(body_only_video_result(round.body));
         }
         DocumentDraftV1 {
             shots: parts.into_iter().filter_map(|part| part.draft).collect(),
         }
+    } else {
+        return Ok(body_only_video_result(round.body));
     };
-    // Express and compile the authored mother using the frozen target and inventory.
-    // Missing or conflicting rows stop here, before the format model call.
-    let references = reference_items_for_frozen_target(&target, &request.reference_inventory)?;
-    let numbers = reference_numbers(&references);
     let expression_template = request
         .templates
         .get(STAGE_EXPRESSION)
@@ -595,9 +594,28 @@ pub fn run_video_optimize<C: TextCompleter>(
         &expression_request,
         &numbers,
         Some((&request.source_text, request.change_request.as_deref())),
-        completer,
-    )?;
-    Ok(expression_result(mother, result))
+        |_| Ok(TextReply { content: raw["artifacts"]["expression"].to_string(),
+            finish_reason: round.reply.finish_reason.clone(), raw_json: None }),
+    );
+    match result {
+        Ok(result) if result.final_prompt.is_some() => Ok(expression_result(mother, result)),
+        _ => Ok(body_only_video_result(round.body)),
+    }
+}
+
+fn body_only_video_result(body: String) -> VideoOptimizeResult {
+    VideoOptimizeResult {
+        draft: None,
+        rejected: None,
+        final_prompt: Some(body),
+        mother: None,
+        pending: None,
+        source_map: Vec::new(),
+        diagnostics: Vec::new(),
+        mother_review_raw: None,
+        expression_review_raw: None,
+        expression_review_resolved: None,
+    }
 }
 
 #[cfg(test)]

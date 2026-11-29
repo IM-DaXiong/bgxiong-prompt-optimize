@@ -58,6 +58,11 @@ pub struct TextReply {
 pub trait TextCompleter {
     fn complete(&mut self, call: TextCall) -> Result<TextReply, OptimizeError>;
 
+    /// One optimization round consumes one actual model request.
+    fn complete_once(&mut self, call: TextCall) -> Result<TextReply, OptimizeError> {
+        self.complete(call)
+    }
+
     /// Frozen `run_*` signatures no longer take a cancel callback.
     /// Hosts should override this so pre/post `complete` checks still work.
     /// `TextCall.check_cancel` remains available inside `complete`.

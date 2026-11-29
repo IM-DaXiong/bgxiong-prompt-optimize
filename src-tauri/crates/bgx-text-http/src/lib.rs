@@ -55,7 +55,7 @@ pub async fn minimax_m3_messages_completion_prepared(
     thinking: Option<ThinkingRequest>,
     max_tokens: Option<u32>,
     response_format_json: bool,
-    on_audit: Option<&dyn Fn(&str)>,
+    on_audit: Option<&(dyn Fn(&str) + Sync)>,
 ) -> Result<ChatCompletionOutput, String> {
     messages_completion_prepared(
         service,

@@ -1,24 +1,12 @@
 //! Official non-expression output schemas for `run_video_optimize`.
 //!
-//! Binders are ports of the host true-source functions (document, reference
-//! evidence, source normalize, lyric spans, mother review). They only restrict
-//! official contracts with this run's closed IDs; they do not invent a looser
-//! schema when bind inputs are missing.
+//! Binds the official mother and review schemas to frozen IDs.
 
 use serde_json::{json, Value};
 
 use bgx_video_prompt_contract::document::{contract, DocumentDraftV1};
 
 use crate::error::{error_codes, OptimizeError};
-
-/// Official quote-role enum from `H3QuoteRole::ALL` (host source-normalize types).
-const SOURCE_QUOTE_ROLES: &[&str] = &[
-    "vocalized_dialogue",
-    "vocalized_voiceover",
-    "vocalized_singing",
-    "visible_text",
-    "non_vocal_quote",
-];
 
 const REVIEW_SEVERITY_VALUES: [&str; 2] = ["blocking", "minor"];
 const REVIEW_SOURCE_CHECK_RESULTS: [&str; 4] = ["preserved", "omitted", "altered", "not_required"];
@@ -42,50 +30,6 @@ fn closed_array(schema: &mut Value, ids: &[String]) {
     }
 }
 
-/// Official `video_source_normalize::output_schema`, then bind unit IDs as the host `run_schema`.
-pub fn source_run_schema(source_text: &str) -> Result<(Value, Value), OptimizeError> {
-    let units = source_units(source_text);
-    if units.is_empty() {
-        return Err(OptimizeError::new(
-            "SOURCE_NORMALIZE_EMPTY",
-            "原稿为空，无法理解。",
-        ));
-    }
-    let mut schema = source_output_schema();
-    let ids: Vec<&str> = units.iter().map(|(id, _)| id.as_str()).collect();
-    schema["properties"]["facts"]["items"]["properties"]["id"]["enum"] = json!(ids);
-    schema["properties"]["quotes"]["items"]["properties"]["sourceUnitId"]["enum"] = json!(ids);
-    let catalog = json!({
-        "sourceCatalog": {
-            "sourceUnits": units.iter().map(|(id, text)| json!({"id": id, "exactText": text})).collect::<Vec<_>>()
-        }
-    });
-    Ok((catalog, schema))
-}
-
-/// Official lyric spans schema bound to the same F{n} source unit IDs.
-pub fn lyric_run_schema(source_text: &str) -> Result<(Value, Value), OptimizeError> {
-    let units = source_units(source_text);
-    let mut schema = json!({
-        "type":"object","additionalProperties":false,"required":["sungSpans"],
-        "properties":{"sungSpans":{"type":"array","items":{"type":"object","additionalProperties":false,
-            "required":["sourceUnitId","exactText"],"properties":{
-                "sourceUnitId":{"type":"string","minLength":1},"exactText":{"type":"string","minLength":1}
-            }}}}
-    });
-    if units.is_empty() {
-        schema["properties"]["sungSpans"]["maxItems"] = json!(0);
-    } else {
-        schema["properties"]["sungSpans"]["items"]["properties"]["sourceUnitId"]["enum"] =
-            json!(units.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>());
-    }
-    let catalog = json!({
-        "sourceUnits": units.iter().map(|(id, text)| json!({"sourceUnitId": id, "exactText": text})).collect::<Vec<_>>()
-    });
-    Ok((catalog, schema))
-}
-
-/// Official reference evidence schema bound to frozen item IDs.
 /// Official `mother_run_output_schema`. Empty shot set is an error, not an unbound schema.
 pub fn mother_run_schema(
     expected_shot_ids: &[String],
@@ -234,43 +178,6 @@ pub fn mother_review_schema(input: &Value) -> Result<Value, OptimizeError> {
         closed_array(&mut finding[field], ids);
     }
     Ok(schema)
-}
-
-/// Official source-unit IDs: `F{n}` over `split_inclusive('\\n')`.
-pub fn source_units(source: &str) -> Vec<(String, String)> {
-    source
-        .split_inclusive('\n')
-        .enumerate()
-        .map(|(index, text)| (format!("F{}", index + 1), text.to_owned()))
-        .collect()
-}
-
-fn source_output_schema() -> Value {
-    json!({
-        "type":"object", "additionalProperties":false,
-        "properties":{
-            "facts":{"type":"array","items":{
-                "type":"object","additionalProperties":true,
-                "required":["id"],
-                "properties":{
-                    "id":{"type":"string","minLength":1},
-                    "semanticKind":{"type":"string"},
-                    "polarity":{"type":"string"}
-                }
-            }},
-            "quotes":{"type":"array","items":{
-                "type":"object","additionalProperties":false,
-                "required":["sourceUnitId","exactText","role"],
-                "properties":{
-                    "sourceUnitId":{"type":"string","minLength":1},
-                    "exactText":{"type":"string","minLength":1},
-                    "role":{"type":"string","enum":SOURCE_QUOTE_ROLES},
-                    "speakerIndex":{"type":"integer","minimum":0,"description":"1-based speaker number in first-speaking order; the same speaker reuses it and different speakers differ; omit when the source does not identify the speaker."},
-                    "timeline":{"type":"string","enum":["none","scenetrans","cutoff"]}
-                }
-            }}
-        }
-    })
 }
 
 fn mother_output_schema() -> Value {

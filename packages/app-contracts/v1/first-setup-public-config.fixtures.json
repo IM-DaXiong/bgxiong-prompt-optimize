@@ -1,0 +1,430 @@
+[
+  {
+    "name": "shared link and optional descriptions",
+    "valid": true,
+    "edition": {
+      "schemaVersion": 2,
+      "revision": 1,
+      "locale": "zh-CN",
+      "platform": "windows",
+      "channel": "stable",
+      "minClientVersion": "0.0.0",
+      "maxClientVersion": "0.999.999",
+      "publishedAt": "2026-11-29T00:00:00Z",
+      "downloads": {
+        "program": [
+          {
+            "url": "https://pan.quark.cn/s/544afe5c6f1e?pwd=4vCC"
+          }
+        ],
+        "model": [
+          {
+            "url": "https://pan.quark.cn/s/544afe5c6f1e?pwd=4vCC",
+            "description": "Qwen-Image-2.1\nMiniMax-H3-Image\nMiniMax-H3"
+          },
+          {
+            "url": "https://pan.quark.cn/s/1fd8f65ae367?pwd=n7yL",
+            "description": "Llama"
+          }
+        ]
+      },
+      "recommendations": {
+        "image": [
+          "qwen-image-2-1",
+          "minimax-h3-image"
+        ],
+        "video": [
+          "minimax-h3-video"
+        ]
+      },
+      "contentDigest": "34c93a69c3053588e1c2e440be36f99d1922f07e5886572880c7bc1db5bd4c68"
+    }
+  },
+  {
+    "name": "future family and changed order",
+    "valid": true,
+    "edition": {
+      "schemaVersion": 2,
+      "revision": 1,
+      "locale": "zh-CN",
+      "platform": "windows",
+      "channel": "stable",
+      "minClientVersion": "0.0.0",
+      "maxClientVersion": "0.999.999",
+      "publishedAt": "2026-11-29T00:00:00Z",
+      "downloads": {
+        "program": [
+          {
+            "url": "https://pan.quark.cn/s/544afe5c6f1e?pwd=4vCC"
+          }
+        ],
+        "model": [
+          {
+            "url": "https://pan.quark.cn/s/544afe5c6f1e?pwd=4vCC",
+            "description": "Qwen-Image-2.1\nMiniMax-H3-Image\nMiniMax-H3"
+          },
+          {
+            "url": "https://pan.quark.cn/s/1fd8f65ae367?pwd=n7yL",
+            "description": "Llama"
+          }
+        ]
+      },
+      "recommendations": {
+        "image": [
+          "minimax-h3-image",
+          "new-image",
+          "qwen-image-2-1"
+        ],
+        "video": [
+          "minimax-h3-video"
+        ]
+      },
+      "contentDigest": "4cdd26bd8c13dea1304b9dbe7ad8c134fccd142b44f8d8eea2859487d45bd830"
+    }
+  },
+  {
+    "name": "unsafe scheme",
+    "valid": false,
+    "edition": {
+      "schemaVersion": 2,
+      "revision": 1,
+      "locale": "zh-CN",
+      "platform": "windows",
+      "channel": "stable",
+      "minClientVersion": "0.0.0",
+      "maxClientVersion": "0.999.999",
+      "publishedAt": "2026-11-29T00:00:00Z",
+      "downloads": {
+        "program": [
+          {
+            "url": "file:///tmp"
+          }
+        ],
+        "model": [
+          {
+            "url": "https://pan.quark.cn/s/544afe5c6f1e?pwd=4vCC",
+            "description": "Qwen-Image-2.1\nMiniMax-H3-Image\nMiniMax-H3"
+          },
+          {
+            "url": "https://pan.quark.cn/s/1fd8f65ae367?pwd=n7yL",
+            "description": "Llama"
+          }
+        ]
+      },
+      "recommendations": {
+        "image": [
+          "qwen-image-2-1",
+          "minimax-h3-image"
+        ],
+        "video": [
+          "minimax-h3-video"
+        ]
+      },
+      "contentDigest": "9353261def8af61e24920de8810332b6b2842de0ab018730e228e09df41115d1"
+    }
+  },
+  {
+    "name": "empty group",
+    "valid": false,
+    "edition": {
+      "schemaVersion": 2,
+      "revision": 1,
+      "locale": "zh-CN",
+      "platform": "windows",
+      "channel": "stable",
+      "minClientVersion": "0.0.0",
+      "maxClientVersion": "0.999.999",
+      "publishedAt": "2026-11-29T00:00:00Z",
+      "downloads": {
+        "program": [],
+        "model": [
+          {
+            "url": "https://pan.quark.cn/s/544afe5c6f1e?pwd=4vCC",
+            "description": "Qwen-Image-2.1\nMiniMax-H3-Image\nMiniMax-H3"
+          },
+          {
+            "url": "https://pan.quark.cn/s/1fd8f65ae367?pwd=n7yL",
+            "description": "Llama"
+          }
+        ]
+      },
+      "recommendations": {
+        "image": [
+          "qwen-image-2-1",
+          "minimax-h3-image"
+        ],
+        "video": [
+          "minimax-h3-video"
+        ]
+      },
+      "contentDigest": "3ca0dc61815f0d30c31d38e7285ff52b42e60fc67a46ab7ec3236b36b3664bcc"
+    }
+  },
+  {
+    "name": "unknown field",
+    "valid": false,
+    "edition": {
+      "schemaVersion": 2,
+      "revision": 1,
+      "locale": "zh-CN",
+      "platform": "windows",
+      "channel": "stable",
+      "minClientVersion": "0.0.0",
+      "maxClientVersion": "0.999.999",
+      "publishedAt": "2026-11-29T00:00:00Z",
+      "downloads": {
+        "program": [
+          {
+            "url": "https://pan.quark.cn/s/544afe5c6f1e?pwd=4vCC"
+          }
+        ],
+        "model": [
+          {
+            "url": "https://pan.quark.cn/s/544afe5c6f1e?pwd=4vCC",
+            "description": "Qwen-Image-2.1\nMiniMax-H3-Image\nMiniMax-H3"
+          },
+          {
+            "url": "https://pan.quark.cn/s/1fd8f65ae367?pwd=n7yL",
+            "description": "Llama"
+          }
+        ]
+      },
+      "recommendations": {
+        "image": [
+          "qwen-image-2-1",
+          "minimax-h3-image"
+        ],
+        "video": [
+          "minimax-h3-video"
+        ]
+      },
+      "extra": true,
+      "contentDigest": "f6116c10390586b3674c33bd00ab675868b5e37af478677b6c57e291ef13c813"
+    }
+  },
+  {
+    "name": "unknown format",
+    "valid": false,
+    "edition": {
+      "schemaVersion": 3,
+      "revision": 1,
+      "locale": "zh-CN",
+      "platform": "windows",
+      "channel": "stable",
+      "minClientVersion": "0.0.0",
+      "maxClientVersion": "0.999.999",
+      "publishedAt": "2026-11-29T00:00:00Z",
+      "downloads": {
+        "program": [
+          {
+            "url": "https://pan.quark.cn/s/544afe5c6f1e?pwd=4vCC"
+          }
+        ],
+        "model": [
+          {
+            "url": "https://pan.quark.cn/s/544afe5c6f1e?pwd=4vCC",
+            "description": "Qwen-Image-2.1\nMiniMax-H3-Image\nMiniMax-H3"
+          },
+          {
+            "url": "https://pan.quark.cn/s/1fd8f65ae367?pwd=n7yL",
+            "description": "Llama"
+          }
+        ]
+      },
+      "recommendations": {
+        "image": [
+          "qwen-image-2-1",
+          "minimax-h3-image"
+        ],
+        "video": [
+          "minimax-h3-video"
+        ]
+      },
+      "contentDigest": "e4bb186aff9cbc3c4d732b24d0a0f40045d06d00c0769b401761d3a2091a91e9"
+    }
+  },
+  {
+    "name": "modelOnline editable sources",
+    "valid": true,
+    "edition": {
+      "schemaVersion": 2,
+      "revision": 1,
+      "locale": "zh-CN",
+      "platform": "windows",
+      "channel": "stable",
+      "minClientVersion": "0.0.0",
+      "maxClientVersion": "0.999.999",
+      "publishedAt": "2026-11-29T00:00:00Z",
+      "downloads": {
+        "program": [
+          {
+            "url": "https://pan.quark.cn/s/544afe5c6f1e?pwd=4vCC"
+          }
+        ],
+        "model": [
+          {
+            "url": "https://pan.quark.cn/s/544afe5c6f1e?pwd=4vCC",
+            "description": "Qwen-Image-2.1\nMiniMax-H3-Image\nMiniMax-H3"
+          },
+          {
+            "url": "https://pan.quark.cn/s/1fd8f65ae367?pwd=n7yL",
+            "description": "Llama"
+          }
+        ]
+      },
+      "recommendations": {
+        "image": [
+          "qwen-image-2-1",
+          "minimax-h3-image"
+        ],
+        "video": [
+          "minimax-h3-video"
+        ]
+      },
+      "modelOnline": {
+        "sources": {
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": [
+            {
+              "url": "https://weights.example.org/model.safetensors",
+              "kind": "official"
+            }
+          ]
+        },
+        "mainlandOrder": [
+          "mirror",
+          "official",
+          "custom"
+        ],
+        "defaultOrder": [
+          "official",
+          "mirror",
+          "custom"
+        ]
+      },
+      "contentDigest": "b20992158936883e0ff2b0a78f01bb8f3c7f215d05127b051759737383204008"
+    }
+  },
+  {
+    "name": "modelOnline duplicate kind",
+    "valid": false,
+    "edition": {
+      "schemaVersion": 2,
+      "revision": 1,
+      "locale": "zh-CN",
+      "platform": "windows",
+      "channel": "stable",
+      "minClientVersion": "0.0.0",
+      "maxClientVersion": "0.999.999",
+      "publishedAt": "2026-11-29T00:00:00Z",
+      "downloads": {
+        "program": [
+          {
+            "url": "https://pan.quark.cn/s/544afe5c6f1e?pwd=4vCC"
+          }
+        ],
+        "model": [
+          {
+            "url": "https://pan.quark.cn/s/544afe5c6f1e?pwd=4vCC",
+            "description": "Qwen-Image-2.1\nMiniMax-H3-Image\nMiniMax-H3"
+          },
+          {
+            "url": "https://pan.quark.cn/s/1fd8f65ae367?pwd=n7yL",
+            "description": "Llama"
+          }
+        ]
+      },
+      "recommendations": {
+        "image": [
+          "qwen-image-2-1",
+          "minimax-h3-image"
+        ],
+        "video": [
+          "minimax-h3-video"
+        ]
+      },
+      "modelOnline": {
+        "sources": {
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": [
+            {
+              "url": "https://weights.example.org/model.safetensors",
+              "kind": "official"
+            }
+          ]
+        },
+        "mainlandOrder": [
+          "mirror",
+          "official",
+          "custom"
+        ],
+        "defaultOrder": [
+          "official",
+          "mirror",
+          "custom",
+          "mirror"
+        ]
+      },
+      "contentDigest": "d41fcbe68e73732e78651fb5dbc17b108a098d5ce17fbced2ebdfbbf697f84d6"
+    }
+  },
+  {
+    "name": "modelOnline fragment",
+    "valid": false,
+    "edition": {
+      "schemaVersion": 2,
+      "revision": 1,
+      "locale": "zh-CN",
+      "platform": "windows",
+      "channel": "stable",
+      "minClientVersion": "0.0.0",
+      "maxClientVersion": "0.999.999",
+      "publishedAt": "2026-11-29T00:00:00Z",
+      "downloads": {
+        "program": [
+          {
+            "url": "https://pan.quark.cn/s/544afe5c6f1e?pwd=4vCC"
+          }
+        ],
+        "model": [
+          {
+            "url": "https://pan.quark.cn/s/544afe5c6f1e?pwd=4vCC",
+            "description": "Qwen-Image-2.1\nMiniMax-H3-Image\nMiniMax-H3"
+          },
+          {
+            "url": "https://pan.quark.cn/s/1fd8f65ae367?pwd=n7yL",
+            "description": "Llama"
+          }
+        ]
+      },
+      "recommendations": {
+        "image": [
+          "qwen-image-2-1",
+          "minimax-h3-image"
+        ],
+        "video": [
+          "minimax-h3-video"
+        ]
+      },
+      "modelOnline": {
+        "sources": {
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": [
+            {
+              "url": "https://weights.example.org/model.safetensors#bad",
+              "kind": "official"
+            }
+          ]
+        },
+        "mainlandOrder": [
+          "mirror",
+          "official",
+          "custom"
+        ],
+        "defaultOrder": [
+          "official",
+          "mirror",
+          "custom"
+        ]
+      },
+      "contentDigest": "28d16d92c5c076e6c3ca161ef8a7df064120573d71db8eb2c1e3112b4cebb5ec"
+    }
+  }
+]

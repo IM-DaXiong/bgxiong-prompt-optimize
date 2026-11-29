@@ -309,7 +309,7 @@ pub async fn messages_completion_prepared(
     thinking: Option<ThinkingRequest>,
     max_tokens: Option<u32>,
     response_format_json: bool,
-    on_audit: Option<&dyn Fn(&str)>,
+    on_audit: Option<&(dyn Fn(&str) + Sync)>,
 ) -> Result<crate::openai::ChatCompletionOutput, String> {
     messages_completion_prepared_on(
         service,
@@ -333,7 +333,7 @@ pub async fn messages_completion_prepared_on(
     thinking: Option<ThinkingRequest>,
     max_tokens: Option<u32>,
     response_format_json: bool,
-    on_audit: Option<&dyn Fn(&str)>,
+    on_audit: Option<&(dyn Fn(&str) + Sync)>,
     output_schema: Option<&Value>,
     poster: &dyn TextHttpPoster,
     error_mapper: Option<&crate::types::TextHttpErrorMapper>,

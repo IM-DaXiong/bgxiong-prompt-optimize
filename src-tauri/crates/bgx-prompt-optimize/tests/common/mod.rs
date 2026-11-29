@@ -129,7 +129,7 @@ pub fn content_template() -> FrozenSkillBytes {
 }
 
 pub fn format_method() -> FrozenSkillBytes {
-    let body = "generic-video-prompt-writing";
+    let body = "---\nname: generic-video-prompt-writing\ndescription: Test video optimization\nmetadata:\n  bgx-max-model-requests: \"3\"\n---\nReview the references.";
     let files: [(&str, &[u8]); 1] = [("SKILL.md", body.as_bytes())];
     FrozenSkillBytes {
         stable_id: "generic-video-prompt-writing".into(),

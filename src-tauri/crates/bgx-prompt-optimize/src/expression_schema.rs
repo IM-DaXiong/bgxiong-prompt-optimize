@@ -249,7 +249,7 @@ fn resolve_definition(definition: &str) -> Value {
     .unwrap_or_else(|err| panic!("projection contract {definition} does not resolve: {err}"))
 }
 
-fn resolved_draft_schema() -> &'static Value {
+pub(crate) fn resolved_draft_schema() -> &'static Value {
     static SCHEMA: OnceLock<Value> = OnceLock::new();
     SCHEMA.get_or_init(|| resolve_definition("projectionDraft"))
 }

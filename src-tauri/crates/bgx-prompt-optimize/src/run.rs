@@ -4,7 +4,7 @@ use serde_json::{json, Value};
 
 use crate::error::{error_codes, OptimizeError};
 use crate::image_job::{
-    assemble_messages, load_template, output_schema, parse_optimized_prompt, AssembleVisionFacts,
+    assemble_messages, load_template, AssembleVisionFacts,
     ImageOptimizeRequest, ImageOptimizeResult, VisionChannel,
 };
 use crate::text_port::{TextCall, TextCompleter, TextMessage};
@@ -179,46 +179,33 @@ pub fn run_image<C: TextCompleter>(
     };
     let messages = assemble_messages(&request, &facts)?;
     let messages = splice_last_user_image_parts(messages, &prepared.data_urls)?;
-    let schema = output_schema()?;
-    completer.check_cancel()?;
-    let reply = completer.complete(TextCall {
-        messages,
-        json_mode: true,
-        schema: Some(schema),
-        step_label: if request.task_id.is_empty() {
-            IMAGE_STEP.to_owned()
-        } else {
-            request.task_id.clone()
-        },
-        check_cancel: crate::text_port::no_cancel,
-        image_count_policy: crate::text_port::TextImageCountPolicy::from_vision_channel(request.channel),
-    })?;
-    completer.check_cancel()?;
-    let body = parse_optimized_prompt(&reply.content).or_else(|error| {
-        crate::submission_optimize::extract_prompt_body(&reply.content).ok_or(error)
-    });
-    match body {
-        Ok(optimized_prompt) => Ok(ImageOptimizeResult {
-            optimized_prompt,
-            raw_reply: reply.content,
-            finish_reason: reply.finish_reason.clone(),
-            output_incomplete: is_provider_output_truncated(reply.finish_reason.as_deref()),
-            attached_image_count: prepared.attached_image_count,
-            vision_truncated: prepared.vision_truncated,
-            vision_skip_reason: prepared.vision_skip_reason,
-            input_mode: if prepared.attached_image_count > 0 {
-                "vision".into()
+    let result = crate::optimization::execute(
+        TextCall {
+            messages,
+            json_mode: true,
+            schema: None,
+            step_label: if request.task_id.is_empty() {
+                IMAGE_STEP.to_owned()
             } else {
-                "text".into()
+                request.task_id.clone()
             },
-        }),
-        Err(mut err) => {
-            if err.raw_reply.is_none() {
-                err.raw_reply = Some(reply.content.clone());
-            }
-            Err(err)
-        }
-    }
+            check_cancel: crate::text_port::no_cancel,
+            image_count_policy: crate::text_port::TextImageCountPolicy::from_vision_channel(request.channel),
+        },
+        request.method.as_ref(),
+        completer,
+    )?;
+    let reply = result.reply;
+    Ok(ImageOptimizeResult {
+        optimized_prompt: result.body,
+        raw_reply: reply.content,
+        output_incomplete: is_provider_output_truncated(reply.finish_reason.as_deref()),
+        finish_reason: reply.finish_reason,
+        attached_image_count: prepared.attached_image_count,
+        vision_truncated: prepared.vision_truncated,
+        vision_skip_reason: prepared.vision_skip_reason,
+        input_mode: if prepared.attached_image_count > 0 { "vision".into() } else { "text".into() },
+    })
 }
 
 pub use crate::literary_job::run_literary;
@@ -228,7 +215,6 @@ pub use crate::video_job::run_video_expression;
 mod tests {
     use super::*;
     use crate::image_job::{SubmittedImage, TextVisionCaps, VisionChannel};
-    use crate::skill_material::FrozenSkillBytes;
     use crate::template::{freeze_from_files, pack_rules, Language};
     use crate::text_port::{cancelled_error, no_cancel, TextReply};
     use crate::vision::{MAX_IPC_RELS, VISION_SKIP_NO_VISION};
@@ -343,7 +329,7 @@ mod tests {
     fn run_image_truncated_complete_json_is_usable() {
         let mut completer = ScriptCompleter {
             called: AtomicBool::new(false),
-            reply: ok_reply(r#"{"optimizedPrompt":"红衣人物站在原背景前"}"#, "length"),
+            reply: ok_reply(r#"{"body":"红衣人物站在原背景前"}"#, "length"),
             saw_images: AtomicBool::new(false),
             hook: no_cancel,
         };
@@ -357,7 +343,7 @@ mod tests {
 
     #[test]
     fn run_image_truncated_incomplete_json_keeps_raw() {
-        let raw = r#"{"optimizedPrompt":"未写完"#;
+        let raw = r#"{"body":"未写完"#;
         let mut completer = ScriptCompleter {
             called: AtomicBool::new(false),
             reply: ok_reply(raw, "max_tokens"),
@@ -377,7 +363,7 @@ mod tests {
     fn run_image_cancel_before_complete_does_not_read_reply() {
         let mut completer = ScriptCompleter {
             called: AtomicBool::new(false),
-            reply: ok_reply(r#"{"optimizedPrompt":"MUST_NOT_BE_READ"}"#, "stop"),
+            reply: ok_reply(r#"{"body":"MUST_NOT_BE_READ"}"#, "stop"),
             saw_images: AtomicBool::new(false),
             hook: cancel_now,
         };
@@ -401,7 +387,7 @@ mod tests {
         CANCEL_AFTER_COMPLETE.store(0, Ordering::SeqCst);
         let mut completer = ScriptCompleter {
             called: AtomicBool::new(false),
-            reply: ok_reply(r#"{"optimizedPrompt":"不该交给调用方"}"#, "stop"),
+            reply: ok_reply(r#"{"body":"不该交给调用方"}"#, "stop"),
             saw_images: AtomicBool::new(false),
             hook: cancel_after_first_ok,
         };
@@ -420,7 +406,7 @@ mod tests {
         }];
         let mut completer = ScriptCompleter {
             called: AtomicBool::new(false),
-            reply: ok_reply(r#"{"optimizedPrompt":"看图成稿"}"#, "stop"),
+            reply: ok_reply(r#"{"body":"看图成稿"}"#, "stop"),
             saw_images: AtomicBool::new(false),
             hook: no_cancel,
         };
@@ -447,7 +433,7 @@ mod tests {
             .collect();
         let mut completer = ScriptCompleter {
             called: AtomicBool::new(false),
-            reply: ok_reply(r#"{"optimizedPrompt":"纯文本成稿"}"#, "stop"),
+            reply: ok_reply(r#"{"body":"纯文本成稿"}"#, "stop"),
             saw_images: AtomicBool::new(false),
             hook: no_cancel,
         };
@@ -469,7 +455,7 @@ mod tests {
             .collect();
         let mut completer = ScriptCompleter {
             called: AtomicBool::new(false),
-            reply: ok_reply(r#"{"optimizedPrompt":"x"}"#, "stop"),
+            reply: ok_reply(r#"{"body":"x"}"#, "stop"),
             saw_images: AtomicBool::new(false),
             hook: no_cancel,
         };
