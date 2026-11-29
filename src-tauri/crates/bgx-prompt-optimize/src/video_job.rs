@@ -540,12 +540,13 @@ pub fn run_video_expression<C: TextCompleter>(
     completer: &mut C,
 ) -> Result<VideoExpressionResult, OptimizeError> {
     let numbers = reference_numbers(&request.references);
-    run_numbered_video_expression(&request, &numbers, completer)
+    run_numbered_video_expression(&request, &numbers, None, completer)
 }
 
 pub(crate) fn run_numbered_video_expression<C: TextCompleter>(
     request: &VideoExpressionRequest,
     numbers: &ReferenceNumbers,
+    source: Option<(&str, Option<&str>)>,
     completer: &mut C,
 ) -> Result<VideoExpressionResult, OptimizeError> {
     production_registry()?.require(&request.profile_id, request.profile_version)?;
@@ -579,6 +580,10 @@ pub(crate) fn run_numbered_video_expression<C: TextCompleter>(
     let target = target_from_request(request)?;
     let fingerprint = semantic_fingerprint(&request.mother);
     let mut payload = numbered_expression_payload(request, &target, &fingerprint, numbers)?;
+    if let Some((text, change)) = source {
+        payload["sourceText"] = json!(text);
+        payload["changeRequest"] = json!(change);
+    }
     let references = request.references.iter().map(inventory_item).collect::<Result<Vec<_>, _>>()?;
     let voice_reference_ids = projector.speaker_voice_reference_use_ids(&target, &references);
     let subject_ids = request.identity_locks.iter()

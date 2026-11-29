@@ -118,7 +118,7 @@ fn callback_optimize_and_cancel_work_without_a_host() {
     );
 
     session.send(json!({"v":1,"id":"video","op":"optimize","args":{
-        "targetId":"video/kling.omni@2","sourcePrompt":"她步行。","textMode":"callback"
+        "targetId":"video/kling.omni@2","sourcePrompt":"[Shot 3] 她步行。","textMode":"callback"
     }}));
     let stages = [
         (
@@ -138,6 +138,10 @@ fn callback_optimize_and_cancel_work_without_a_host() {
     ];
     for (stage, response) in stages {
         let frame = session.read();
+        if stage == "video-expression" || stage.ends_with("review") {
+            assert!(frame["call"]["messages"].as_array().unwrap().iter()
+                .any(|message| message["content"].as_str().is_some_and(|text| text.contains("[Shot 3]"))));
+        }
         assert_eq!(frame["event"], "text.request", "{frame}");
         assert_eq!(frame["call"]["stepLabel"], stage);
         session.send(

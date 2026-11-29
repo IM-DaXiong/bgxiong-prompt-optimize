@@ -710,7 +710,12 @@ pub fn run_video_optimize<C: TextCompleter>(
         method: Some(request.method.clone()),
         identity_locks: request.identity_locks.clone(),
     };
-    let result = run_numbered_video_expression(&expression_request, &numbers, completer)?;
+    let result = run_numbered_video_expression(
+        &expression_request,
+        &numbers,
+        Some((&request.source_text, request.change_request.as_deref())),
+        completer,
+    )?;
     let review: Result<Option<String>, OptimizeError> = (|| {
         if request.templates.contains_key(STAGE_EXPRESSION_REVIEW) {
             if let Some(draft) = result.draft.as_ref() {
