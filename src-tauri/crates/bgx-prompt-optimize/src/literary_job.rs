@@ -35,6 +35,17 @@ pub struct LiteraryOptimizeResult {
 
 const LITERARY_TASK: &str = "text-prompt-optimize";
 
+/// The standalone window and SDK use the same named contract as the host.
+pub fn literary_output_contract() -> Result<Value, crate::OptimizeError> {
+    let document: Value = serde_json::from_str(include_str!(
+        "../../../../packages/app-contracts/v1/content-authoring-stages-v1.schema.json"
+    )).map_err(|error| crate::OptimizeError::new("INTERNAL_PROMPT_CONFIG", error.to_string()))?;
+    document.pointer("/definitions/LiteraryPromptOpen")
+        .filter(|schema| schema.is_object())
+        .cloned()
+        .ok_or_else(|| crate::OptimizeError::new("INTERNAL_PROMPT_CONFIG", "missing LiteraryPromptOpen schema"))
+}
+
 /// Synchronous literary / storyboard optimize. Host fills `open` / taskContext.
 pub fn run_literary<C: crate::text_port::TextCompleter>(
     request: LiteraryOptimizeRequest,
@@ -64,8 +75,8 @@ pub fn run_literary<C: crate::text_port::TextCompleter>(
     if !request.language.is_empty() {
         inputs.insert("language".into(), Value::String(request.language.clone()));
     }
-    if let Some(contract) = request.output_contract {
-        inputs.insert("outputContract".into(), contract);
+    if let Some(contract) = &request.output_contract {
+        inputs.insert("outputContract".into(), contract.clone());
     }
     let rendered = render_request(&snapshot, LITERARY_TASK, &inputs)?;
     let mut messages: Vec<TextMessage> = rendered
@@ -82,7 +93,7 @@ pub fn run_literary<C: crate::text_port::TextCompleter>(
     let reply = completer.complete(TextCall {
         messages,
         json_mode: true,
-        schema: None,
+        schema: request.output_contract,
         step_label: if request.task_id.is_empty() {
             LITERARY_TASK.to_owned()
         } else {

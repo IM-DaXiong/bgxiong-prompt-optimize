@@ -166,7 +166,7 @@ pub fn optimize(
             template: materials.template("text-prompt-optimize")?,
             creative_method: method,
             language: language.into(),
-            output_contract: None,
+            output_contract: Some(crate::literary_job::literary_output_contract()?),
             image_data_urls: Vec::new(),
         }),
         TargetKind::Video => FrozenOptimize::Video(Box::new(video_request(

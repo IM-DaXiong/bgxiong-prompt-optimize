@@ -45,7 +45,7 @@ fn callback_optimize_and_cancel_work_without_a_host() {
         .arg("--stdio")
         .current_dir(data_dir.path())
         .env("BGX_PROMPT_OPTIMIZE_DATA_DIR", data_dir.path())
-        .env("BGXIONG_INTERNAL_PROMPT_ROOT", templates)
+        .env("BGXIONG_INTERNAL_PROMPT_ROOT", &templates)
         .env("BGX_PROMPT_OPTIMIZE_RESOURCE_DIR", resources)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -96,6 +96,21 @@ fn callback_optimize_and_cancel_work_without_a_host() {
             assert_eq!(session.read()["error"]["code"], "OPTIMIZE_CANCELLED");
         }
     }
+    session.send(json!({"v":1,"id":"literary","op":"optimize","args":{
+        "targetId":"literary/general","sourcePrompt":"The brim shadows his eyes.","textMode":"callback"
+    }}));
+    let literary = session.read();
+    assert_eq!(literary["event"], "text.request", "{literary}");
+    let schema = &literary["call"]["schema"];
+    assert_eq!(schema["required"], json!(["prompt"]));
+    let rule = std::fs::read_to_string(templates.join("shared/source-fidelity.md")).unwrap();
+    let messages = literary["call"]["messages"].as_array().unwrap().iter()
+        .filter_map(|msg| msg["content"].as_str()).collect::<Vec<_>>().join("\n");
+    assert_eq!(messages.matches(rule.trim()).count(), 1);
+    assert!(messages.contains("The brim shadows his eyes."));
+    session.send(json!({"v":1,"id":"literary","op":"text.reply","callId":literary["callId"],
+        "reply":{"content":"{\"prompt\":\"双眼落在帽檐的阴影中。\"}"}}));
+    assert_eq!(session.read()["result"]["optimizedPrompt"], "双眼落在帽檐的阴影中。");
     session.send(json!({"v":2,"id":"foreign","op":"targets.list"}));
     assert_eq!(
         session.read()["error"]["code"],

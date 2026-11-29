@@ -719,7 +719,7 @@ fn run_literary_job(
         template,
         creative_method,
         language,
-        output_contract: None,
+        output_contract: Some(bgx_prompt_optimize::literary_job::literary_output_contract()?),
         image_data_urls: Vec::new(),
     };
     let mut completer = ShellTextCompleter::new(cfg.clone(), false)?;
