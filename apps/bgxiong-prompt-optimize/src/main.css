@@ -42,6 +42,12 @@ body {
   max-width: 100%;
 }
 
+.prompt-options > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .prompt-options-chevron {
   width: 6px;
   height: 6px;

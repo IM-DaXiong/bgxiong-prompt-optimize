@@ -4,7 +4,7 @@ import * as api from "./api";
 import SettingsDialog from "./SettingsDialog";
 import { IMAGE_HOST, LITERARY_HOST, type OptimizeTarget, type ShellConfigInput,
   type ShellConfigPublic, type SkillListItem, type TextChannel } from "./types";
-import { Btn, UI_PANEL_HEADER_BTN_STYLE, UiChromeSelect } from "./uiChrome";
+import { Btn, UI_FORM_CONTROL_STYLE, UiChromeSelect } from "./uiChrome";
 
 const emptyConfig: ShellConfigInput = {
   providerKind: "",
@@ -223,13 +223,13 @@ export default function App() {
       {legacyHost && (
         <div className="prompt-options">
           <Btn type="button" variant="ghost" size="compact"
-            aria-expanded={showOptions} aria-controls="prompt-options-fields"
+            aria-expanded={showOptions}
             onClick={() => setShowOptions(open => !open)}>
             其他选项
             <span aria-hidden className="prompt-options-chevron" />
           </Btn>
-          <div id="prompt-options-fields" className="prompt-options-fields" hidden={!showOptions}>
-            <UiChromeSelect label="写法 Skill" labelLayout="inline" disabled={busy} value={legacyMethod}
+          <div className="prompt-options-fields" hidden={!showOptions}>
+            <UiChromeSelect label="写法 Skill" controlSize="form" labelLayout="inline" disabled={busy} value={legacyMethod}
               onChange={event => setLegacyMethod(event.target.value)}>
               <option value="">默认写法</option>
               {legacyMethods?.map(method => <option key={method.stableId} value={method.stableId}>
@@ -237,7 +237,7 @@ export default function App() {
               </option>)}
             </UiChromeSelect>
             {legacyHost === IMAGE_HOST && <Btn type="button" variant="secondary" disabled={busy}
-              style={UI_PANEL_HEADER_BTN_STYLE}
+              style={{ height: UI_FORM_CONTROL_STYLE.height }}
               onClick={() => void chooseImages()}>{images.length ? `参考图（${images.length}）` : "选择参考图"}</Btn>}
           </div>
         </div>
