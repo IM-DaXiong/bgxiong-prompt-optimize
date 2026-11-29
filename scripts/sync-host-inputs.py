@@ -31,6 +31,8 @@ METHODS = (
 UI_ROOTS = (
     "ui/src/components/ui-chrome-select/UiChromeSelect.tsx",
     "ui/src/components/common/button/Btn.tsx",
+    "ui/src/components/common/WindowControls.tsx",
+    "ui/src/components/common/window-title-bar.css",
     "ui/src/theme/themeEarlyHydrate.ts",
     "ui/src/domain/video-prompt-pipeline/projectionContract.generated.ts",
     "ui/src/index.css", "ui/src/styles/ui-edge-resize-shell.css",

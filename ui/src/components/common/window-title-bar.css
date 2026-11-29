@@ -1,0 +1,57 @@
+.window-title-bar {
+  flex-shrink: 0;
+  height: 39px;
+  display: flex;
+  align-items: center;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  user-select: none;
+  position: relative;
+  z-index: 200;
+}
+
+.window-title-bar__identity {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 12px;
+  min-width: 0;
+}
+
+.window-title-bar__brand {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius);
+  background: var(--primary);
+  box-shadow: 0 1px 4px var(--primary-glow);
+  color: var(--primary-fg);
+  font-size: var(--text-sm);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.window-title-bar__title {
+  color: var(--text1);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.window-title-bar__drag-space {
+  flex: 1 0 64px;
+  height: 100%;
+}
+
+.window-title-bar__controls {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  padding-right: 4px;
+}

@@ -4,6 +4,11 @@ body,
   height: 100%;
 }
 
+#root {
+  display: flex;
+  flex-direction: column;
+}
+
 body {
   background: var(--bg);
   color: var(--text);
@@ -13,7 +18,7 @@ body {
 .shell {
   display: flex;
   flex-direction: column;
-  height: 100%;
+  flex: 1;
   min-height: 0;
   padding: 12px 16px 16px;
   gap: 12px;
@@ -30,6 +35,37 @@ body {
 
 .toolbar > * {
   min-width: 0;
+}
+
+.prompt-options {
+  align-self: flex-start;
+  max-width: 100%;
+}
+
+.prompt-options-chevron {
+  width: 6px;
+  height: 6px;
+  margin-inline: 2px;
+  border-right: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  transform: rotate(45deg) translateY(-2px);
+}
+
+.prompt-options [aria-expanded="true"] .prompt-options-chevron {
+  transform: rotate(225deg) translateY(-2px);
+}
+
+.prompt-options-fields:not([hidden]) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 8px 12px;
+  width: min(440px, calc(100vw - 32px));
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
 }
 
 .banner {

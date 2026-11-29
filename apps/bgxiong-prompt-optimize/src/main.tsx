@@ -4,6 +4,7 @@ import { earlyHydrateTheme } from "../../../ui/src/theme/themeEarlyHydrate";
 import "../../../ui/src/index.css";
 import "../../../ui/src/styles/ui-edge-resize-shell.css";
 import App from "./App";
+import PromptWindowTitleBar from "./PromptWindowTitleBar";
 import "./main.css";
 
 // Apply the repo theme tokens without ThemeProvider's main-window IPC.
@@ -15,6 +16,7 @@ if (!root) {
 }
 createRoot(root).render(
   <React.StrictMode>
+    <PromptWindowTitleBar />
     <App />
   </React.StrictMode>,
 );

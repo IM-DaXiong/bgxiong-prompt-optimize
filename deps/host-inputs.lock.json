@@ -1,7 +1,7 @@
 {
-  "sourceCommit": "a623aa670a15e85ee63a926db88d7e3157ea7119",
+  "sourceCommit": "0a4a98cce7e3a29f3a7aeead5a22eb8f769694da",
   "hostVersion": "0.6.1202",
-  "treeSha256": "045b9fb70c91f1f02a219f7c9235912b2184afe90bd13a927bc96226087d03d9",
+  "treeSha256": "0811525920d272b78a52fd0ed82576b9bbb559d9b9f7a8ff085f3c9644d86a0e",
   "files": {
     "packages/app-contracts/v1/adapter-v2-installation.schema.json": "6f55b49cf0025edc0a2de121925a9af9288055cd1f8020dc88db3056d12fd132",
     "packages/app-contracts/v1/agent-skill-display-name.json": "b45006cba71c3212bebafa6f245b74f5965f322294f6f1bc026a4b4795009675",
@@ -452,6 +452,7 @@
     "src-tauri/resources/builtin-agent-skills/wan-prompt-writing/references/modes.md": "23b43d38133a416042d2121facb99c5afe207cfbc8431f576c999cc63552ecb2",
     "src-tauri/resources/video-prompt-adapters/cite-templates.json": "99d7ba3f63e8056ca6b4061a9fc605a0f38ba76015a941ce8365bdf9193821d9",
     "src-tauri/resources/video-prompt-adapters/workflow-projections.json": "41cf5db748760b10ced78edabe64c6303ae2f08e05db5b81c1ead5d2ad4d0864",
+    "ui/src/components/common/WindowControls.tsx": "2f94c8a6f3666952e7096dbde2d09a9032110eb64ec089145a04db7c55cf83b2",
     "ui/src/components/common/button/Btn.tsx": "626a388aefa4585ff0bcc5e1223fdf94f0136f395c6c8083cb8d19c3bdf906a1",
     "ui/src/components/common/button/BtnShortcutHoverTip.tsx": "5d3c5f16085b99bfb4f8e388fe9b71d5fbc3e9434257ddb94987e9a82b8871a7",
     "ui/src/components/common/button/btnShortcutPort.ts": "ecbad6aeacfa44902bd4409a7927759988e2beadc9306a665a73df54debba7c7",
@@ -459,6 +460,7 @@
     "ui/src/components/common/form/formControlStyles.ts": "cb2f13e054fe329c283ea1ead552363e87deb73bfd6fc55d7ea30fb54f9752ff",
     "ui/src/components/common/overlay/context-menu/constants.ts": "b24d432c7a8ed3e714c49a3deba8c51554d135268baa706e28e7366a8cc58d96",
     "ui/src/components/common/overlay/segmentCanvasOverlayZIndex.ts": "f9e10f8a52c0e0b9b1d3ced2d9f9d392900dda750a5d7eadb76bc851dfde7d7f",
+    "ui/src/components/common/window-title-bar.css": "25622d251da9fa6b09541e11805e67b0d40c36367bf8f29de3083c8dc366a682",
     "ui/src/components/modal/modalZIndex.ts": "ebbb51f1c030b45222456e2d7f66850d976aa94df0dd250a74185816d8d1e287",
     "ui/src/components/ui-chrome-select/UiChromeSelect.tsx": "6b335b409d93951a2a006a228366fc4b7a0f01785551c77f1a58ede764d732c4",
     "ui/src/components/ui-chrome-select/uiChromeSelectStyles.ts": "2c60af00dbc1cd735a7f9d03328d8b7a6ddca36ebcab408060330278d0bf3bf2",
