@@ -188,6 +188,18 @@ pub struct VideoOptimizeResult {
     pub expression_review_resolved: Option<Result<String, String>>,
 }
 
+impl VideoOptimizeResult {
+    /// Prefer the compiled body. The user-facing optimizer can still return text
+    /// when the expression response could not be compiled as a structured document.
+    pub fn readable_prompt(&self) -> Option<String> {
+        self.final_prompt.as_ref().filter(|text| !text.trim().is_empty()).cloned()
+            .or_else(|| {
+                let raw = self.rejected.as_ref()?.raw_reply.as_deref()?;
+                crate::submission_optimize::extract_prompt_body(raw)
+            })
+    }
+}
+
 impl From<VideoExpressionResult> for VideoOptimizeResult {
     fn from(value: VideoExpressionResult) -> Self {
         Self {

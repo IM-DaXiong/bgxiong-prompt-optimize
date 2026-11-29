@@ -632,21 +632,9 @@ fn output_from_video(
     profile_id: Option<String>,
     profile_version: Option<u64>,
 ) -> Result<OptimizeOutput, OptimizeError> {
-    if let Some(rejected) = result.rejected {
-        let mut error = OptimizeError::new(rejected.code, rejected.detail);
-        if let Some(raw) = rejected.raw_reply {
-            error = error.with_raw_reply(raw);
-        }
-        return Err(error);
-    }
-    let Some(final_prompt) = result
-        .final_prompt
-        .map(|text| text)
-        .filter(|text| !text.trim().is_empty())
-    else {
-        // Do not invent a prompt from `draft`.
-        return Err(error_ui::err(
-            "VIDEO_NO_FINAL_PROMPT",
+    let Some(final_prompt) = result.readable_prompt() else {
+        return Err(OptimizeError::new(
+            result.rejected.as_ref().map_or("VIDEO_NO_FINAL_PROMPT", |error| error.code.as_str()),
             error_ui::VIDEO_NO_FINAL_PROMPT,
         ));
     };
@@ -899,9 +887,9 @@ mod tests {
                 rejected: Some(bgx_prompt_optimize::video_job::VideoExpressionRejected {
                     code: "VIDEO_PROMPT_PROJECTOR_MISSING".into(),
                     detail: "missing".into(),
-                    raw_reply: Some("raw".into()),
+                    raw_reply: Some(r#"{"error":"missing"}"#.into()),
                 }),
-                final_prompt: Some("should-not-be-used".into()),
+                final_prompt: None,
                 source_map: Vec::new(),
                 diagnostics: Vec::new(),
             }
@@ -911,7 +899,7 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(rejected.code, "VIDEO_PROMPT_PROJECTOR_MISSING");
-        assert_eq!(rejected.message, "missing");
+        assert_eq!(rejected.message, error_ui::VIDEO_NO_FINAL_PROMPT);
         let ok = output_from_video(
             bgx_prompt_optimize::VideoExpressionResult {
                 draft: None,

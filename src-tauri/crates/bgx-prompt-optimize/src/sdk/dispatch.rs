@@ -181,10 +181,9 @@ pub fn optimize(
         FrozenResult::Image(result) => result.optimized_prompt,
         FrozenResult::Literary(result) => result.prompt,
         FrozenResult::Video(result) => {
-            if let Some(rejected) = result.rejected {
-                return Err(OptimizeError::new(rejected.code, rejected.detail));
-            }
-            result.final_prompt.ok_or_else(no_final_prompt)?
+            result.readable_prompt().ok_or_else(|| result.rejected
+                .map(|rejected| OptimizeError::new(rejected.code, no_final_prompt().message))
+                .unwrap_or_else(no_final_prompt))?
         }
     };
     if optimized_prompt.trim().is_empty() {

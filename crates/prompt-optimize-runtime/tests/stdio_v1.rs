@@ -117,40 +117,55 @@ fn callback_optimize_and_cancel_work_without_a_host() {
         "UNSUPPORTED_PROTOCOL_VERSION"
     );
 
-    session.send(json!({"v":1,"id":"video","op":"optimize","args":{
-        "targetId":"video/kling.omni@2","sourcePrompt":"[Shot 3] 她步行。","textMode":"callback"
-    }}));
-    let stages = [
+    for (request_id, expression, expected) in [
         (
-            "video-content-optimize",
-            json!({"shots":[{"shotId":"shot-1","facts":[{
+            "video",
+            json!({"lines":[{"shotId":"shot-1","factIds":["f1"],
+            "quoteIds":[],"referenceUseIds":[],"text":"她步行。"}],"conflicts":[]}),
+            "她步行。",
+        ),
+        (
+            "plain-video",
+            json!({"final_prompt":"她继续向前走。", "uncertain":true}),
+            "她继续向前走。",
+        ),
+    ] {
+        session.send(json!({"v":1,"id":request_id,"op":"optimize","args":{
+            "targetId":"video/kling.omni@2","sourcePrompt":"[Shot 3] 她步行。","textMode":"callback"
+        }}));
+        let stages = [
+            (
+                "video-content-optimize",
+                json!({"shots":[{"shotId":"shot-1","facts":[{
             "factId":"f1","kind":"action","text":"她步行。","semanticSlot":"action_interaction",
             "polarity":"positive","entityRefIds":[],"sourceUnitIds":[]
         }],"quotes":[]}]}),
-        ),
-        (
-            "video-expression",
-            json!({"lines":[{"shotId":"shot-1","factIds":["f1"],
-            "quoteIds":[],"referenceUseIds":[],"text":"她步行。"}],"conflicts":[]}),
-        ),
-    ];
-    for (stage, response) in stages {
-        let frame = session.read();
-        if stage == "video-expression" {
-            assert!(frame["call"]["messages"].as_array().unwrap().iter()
-                .any(|message| message["content"].as_str().is_some_and(|text| text.contains("[Shot 3]"))));
-        }
-        assert_eq!(frame["event"], "text.request", "{frame}");
-        assert_eq!(frame["call"]["stepLabel"], stage);
-        session.send(
-            json!({"v":1,"id":"video","op":"text.reply","callId":frame["callId"],
+            ),
+            ("video-expression", expression),
+        ];
+        for (stage, response) in stages {
+            let frame = session.read();
+            if stage == "video-expression" {
+                assert!(frame["call"]["messages"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|message| message["content"]
+                        .as_str()
+                        .is_some_and(|text| text.contains("[Shot 3]"))));
+            }
+            assert_eq!(frame["event"], "text.request", "{frame}");
+            assert_eq!(frame["call"]["stepLabel"], stage);
+            session.send(
+                json!({"v":1,"id":request_id,"op":"text.reply","callId":frame["callId"],
             "reply":{"content":response.to_string(),"finishReason":"stop"}}),
+            );
+        }
+        let result = session.read();
+        assert_eq!(result["result"]["optimizedPrompt"], expected, "{result}");
+        assert_eq!(
+            result["result"]["receipt"]["methodId"],
+            "kling-prompt-writing"
         );
     }
-    let result = session.read();
-    assert_eq!(result["result"]["optimizedPrompt"], "她步行。", "{result}");
-    assert_eq!(
-        result["result"]["receipt"]["methodId"],
-        "kling-prompt-writing"
-    );
 }
