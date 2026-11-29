@@ -27,7 +27,8 @@ pub fn submission_call(
                     "originalPrompt": original,
                     "target": target,
                     "boundMedia": media,
-                }).to_string()),
+                })
+                .to_string()),
             },
         ],
         json_mode: false,
@@ -41,7 +42,8 @@ pub fn submission_call(
 /// Prefer explicit body fields. Never use an error envelope or a list of IDs as prose.
 pub fn extract_prompt_body(raw: &str) -> Option<String> {
     let text = raw.trim();
-    let text = text.strip_prefix("```")
+    let text = text
+        .strip_prefix("```")
         .and_then(|body| body.split_once('\n'))
         .and_then(|(_, body)| body.trim_end().strip_suffix("```"))
         .map_or(text, str::trim);
@@ -51,14 +53,23 @@ pub fn extract_prompt_body(raw: &str) -> Option<String> {
             if fields.contains_key("error") || fields.get("success") == Some(&Value::Bool(false)) {
                 return None;
             }
-            for key in ["finalPrompt", "final_prompt", "optimizedPrompt", "rewritten_prompt", "prompt"] {
+            for key in [
+                "finalPrompt",
+                "final_prompt",
+                "optimizedPrompt",
+                "rewritten_prompt",
+                "prompt",
+            ] {
                 if let Some(body) = fields.get(key).and_then(Value::as_str).and_then(readable) {
                     return Some(body.to_owned());
                 }
             }
             let lines = fields.get("lines")?.as_array()?;
-            let body = lines.iter().filter_map(|line| line.get("text")?.as_str().and_then(readable))
-                .collect::<Vec<_>>().join("\n");
+            let body = lines
+                .iter()
+                .filter_map(|line| line.get("text")?.as_str().and_then(readable))
+                .collect::<Vec<_>>()
+                .join("\n");
             readable(&body).map(str::to_owned)
         }
         Err(_) if !text.starts_with(['{', '[', '"', '`']) => readable(text).map(str::to_owned),
@@ -68,7 +79,11 @@ pub fn extract_prompt_body(raw: &str) -> Option<String> {
 
 fn readable(text: &str) -> Option<&str> {
     let text = text.trim();
-    if text.chars().any(char::is_alphabetic)
+    let lower = text.to_ascii_lowercase();
+    if !["http/", "<html", "<!doctype"]
+        .iter()
+        .any(|prefix| lower.starts_with(prefix))
+        && text.chars().any(char::is_alphabetic)
         && !text.split_whitespace().all(|word| {
             let word = word.trim_matches(|ch: char| matches!(ch, ',' | ';'));
             word.len() == 36 && word.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-')
@@ -82,6 +97,9 @@ fn readable(text: &str) -> Option<&str> {
 
 pub fn submission_body(raw: &str) -> Result<String, OptimizeError> {
     extract_prompt_body(raw).ok_or_else(|| {
-        OptimizeError::new(error_codes::IMAGE_PROMPT_OUTPUT_INVALID, "优化服务未返回提示词正文")
+        OptimizeError::new(
+            error_codes::IMAGE_PROMPT_OUTPUT_INVALID,
+            "优化服务未返回提示词正文",
+        )
     })
 }

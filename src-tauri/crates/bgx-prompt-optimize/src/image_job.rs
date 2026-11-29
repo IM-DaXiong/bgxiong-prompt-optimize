@@ -193,7 +193,7 @@ pub fn compose_selected_method(method: &FrozenSkillBytes) -> Result<String, Opti
         None => method.body.clone(),
     };
     for (path, bytes) in &method.resources {
-        if path == "SKILL.md" {
+        if path == "SKILL.md" || path == crate::prompt_format::RESOURCE {
             continue;
         }
         let text = String::from_utf8(bytes.clone()).map_err(|_| {

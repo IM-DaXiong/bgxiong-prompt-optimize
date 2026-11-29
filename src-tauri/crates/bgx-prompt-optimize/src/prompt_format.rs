@@ -20,6 +20,7 @@ pub struct Target {
     pub operation_id: Option<String>,
     pub workflow_id: Option<String>,
     pub workflow_version: Option<String>,
+    pub workflow_digest: Option<String>,
     pub mode: String,
 }
 
@@ -46,6 +47,12 @@ pub struct TargetSelector {
     pub workflow_id: Option<String>,
     #[serde(default)]
     pub workflow_versions: Vec<String>,
+    /// The verified source hash identifies a workflow regardless of the local library entry ID.
+    #[serde(default)]
+    pub workflow_digests: Vec<String>,
+    #[serde(default)]
+    pub modes: Vec<String>,
+    pub rule_mode: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -111,11 +118,26 @@ impl Profile {
             || profile.modes.is_empty()
             || profile.modes.iter().any(|rules| {
                 rules.modes.is_empty()
-                    || rules.modes.iter().any(|mode| mode.trim().is_empty() || !modes.insert(mode))
-                    || rules.sections.iter().any(|section| section.trim().is_empty())
+                    || rules
+                        .modes
+                        .iter()
+                        .any(|mode| mode.trim().is_empty() || !modes.insert(mode))
+                    || rules
+                        .sections
+                        .iter()
+                        .any(|section| section.trim().is_empty())
             })
             || profile.fixtures.is_empty()
-            || profile.fixtures.iter().any(|f| f.source.trim().is_empty() || !modes.contains(&f.mode))
+            || profile.targets.iter().any(|target| {
+                target
+                    .rule_mode
+                    .as_ref()
+                    .is_some_and(|mode| !modes.contains(mode))
+            })
+            || profile
+                .fixtures
+                .iter()
+                .any(|f| f.source.trim().is_empty() || !modes.contains(&f.mode))
         {
             return None;
         }
@@ -123,7 +145,9 @@ impl Profile {
     }
 
     pub fn rules(&self, mode: &str) -> Option<&ModeRules> {
-        self.modes.iter().find(|rules| rules.modes.iter().any(|id| id == mode))
+        self.modes
+            .iter()
+            .find(|rules| rules.modes.iter().any(|id| id == mode))
     }
 }
 
@@ -132,24 +156,53 @@ impl TargetSelector {
         !self.canonical_target_id.trim().is_empty()
             && (self.adapter_id.is_some() == self.operation_id.is_some())
             && (self.workflow_id.is_some() != self.workflow_versions.is_empty())
+            && self.workflow_digests.iter().all(|digest| {
+                digest.len() == 64
+                    && digest
+                        .bytes()
+                        .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+            })
             && (self.adapter_id.is_some()
                 || self.workflow_id.is_some()
+                || !self.workflow_digests.is_empty()
                 || (self.provider_kind.is_some() && !self.model_ids.is_empty()))
     }
 
     fn priority(&self, target: &Target) -> Option<u8> {
-        if self.provider_kind.as_ref().is_some_and(|id| id != &target.provider_kind)
+        if (!self.modes.is_empty() && !self.modes.contains(&target.mode))
+            || self
+                .provider_kind
+                .as_ref()
+                .is_some_and(|id| id != &target.provider_kind)
             || (!self.model_ids.is_empty()
-                && !target.model_id.as_ref().is_some_and(|id| self.model_ids.contains(id)))
+                && !target
+                    .model_id
+                    .as_ref()
+                    .is_some_and(|id| self.model_ids.contains(id)))
             || (self.adapter_id.is_some()
-                && (self.adapter_id != target.adapter_id || self.operation_id != target.operation_id))
+                && (self.adapter_id != target.adapter_id
+                    || self.operation_id != target.operation_id))
             || (self.workflow_id.is_some()
                 && (self.workflow_id != target.workflow_id
-                    || !target.workflow_version.as_ref().is_some_and(|v| self.workflow_versions.contains(v))))
+                    || !target
+                        .workflow_version
+                        .as_ref()
+                        .is_some_and(|v| self.workflow_versions.contains(v))))
+            || (!self.workflow_digests.is_empty()
+                && !target
+                    .workflow_digest
+                    .as_ref()
+                    .is_some_and(|digest| self.workflow_digests.contains(digest)))
         {
             return None;
         }
-        Some(if self.adapter_id.is_some() || self.workflow_id.is_some() { 2 } else { 1 })
+        Some(if self.adapter_id.is_some() {
+            3
+        } else if self.workflow_id.is_some() || !self.workflow_digests.is_empty() {
+            2
+        } else {
+            1
+        })
     }
 }
 
@@ -161,21 +214,33 @@ pub fn resolve<'a>(
     let mut best = 0;
     let mut tied = false;
     for profile in profiles {
-        let Some(rules) = profile.rules(&target.mode) else { continue };
         for selector in &profile.targets {
-            let Some(priority) = selector.priority(target) else { continue };
+            let Some(priority) = selector.priority(target) else {
+                continue;
+            };
+            let Some(rules) = profile.rules(selector.rule_mode.as_deref().unwrap_or(&target.mode))
+            else {
+                continue;
+            };
             if priority > best {
                 best = priority;
                 chosen = Some((profile, selector, rules));
                 tied = false;
-            } else if priority == best && !chosen.is_some_and(|(p, s, _)| {
-                std::ptr::eq(p, profile) && s.canonical_target_id == selector.canonical_target_id
-            }) {
+            } else if priority == best
+                && !chosen.is_some_and(|(p, s, _)| {
+                    std::ptr::eq(p, profile)
+                        && s.canonical_target_id == selector.canonical_target_id
+                })
+            {
                 tied = true;
             }
         }
     }
-    if tied { None } else { chosen }
+    if tied {
+        None
+    } else {
+        chosen
+    }
 }
 
 fn description_only(text: &str) -> (String, bool) {
@@ -208,21 +273,33 @@ fn valid_references(text: &str, media: MediaCounts, syntax: MediaSyntax) -> bool
         ("@图", "", media.images, true),
         ("@视频", "", media.videos, true),
         ("@音频", "", media.audio, true),
-        ("<Picture ", ">", media.images, syntax == MediaSyntax::H3),
-        ("<Video ", ">", media.videos, syntax == MediaSyntax::H3),
-        ("<Audio ", ">", media.audio, syntax == MediaSyntax::H3),
-        ("<image", ">", media.images, syntax == MediaSyntax::Qwen && media.images > 1),
+        ("<Picture", ">", media.images, syntax == MediaSyntax::H3),
+        ("<Video", ">", media.videos, syntax == MediaSyntax::H3),
+        ("<Audio", ">", media.audio, syntax == MediaSyntax::H3),
+        (
+            "<image",
+            ">",
+            media.images,
+            syntax == MediaSyntax::Qwen && media.images > 1,
+        ),
     ];
     forms.into_iter().all(|(prefix, suffix, count, allowed)| {
         text.match_indices(prefix).all(|(index, _)| {
             let tail = &text[index + prefix.len()..];
+            let tail = if syntax == MediaSyntax::H3 && prefix.starts_with('<') {
+                tail.trim_start()
+            } else {
+                tail
+            };
             let digits = tail.bytes().take_while(u8::is_ascii_digit).count();
             if digits == 0 {
                 return suffix.is_empty();
             }
             allowed
                 && tail[digits..].starts_with(suffix)
-                && tail[..digits].parse::<usize>().is_ok_and(|n| n > 0 && n <= count)
+                && tail[..digits]
+                    .parse::<usize>()
+                    .is_ok_and(|n| n > 0 && n <= count)
         })
     })
 }
@@ -237,7 +314,9 @@ pub fn inspect(rules: &ModeRules, prompt: &str, media: MediaCounts) -> FormatSta
         if !lines.any(|line| {
             let line = line.trim();
             line == format!("<{section}>")
-                || line.strip_prefix(section).is_some_and(|rest| rest.starts_with(':'))
+                || line
+                    .strip_prefix(section)
+                    .is_some_and(|rest| rest.starts_with(':'))
         }) {
             return if description.chars().filter(|ch| ch.is_alphabetic()).count() >= 12 {
                 FormatStatus::Suggest
@@ -251,14 +330,23 @@ pub fn inspect(rules: &ModeRules, prompt: &str, media: MediaCounts) -> FormatSta
             let item = description[i + 1..].split(']').next().unwrap_or_default();
             let segments: Vec<&str> = item.split(':').collect();
             (2..=3).contains(&segments.len())
-                && segments.iter().all(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()))
+                && segments
+                    .iter()
+                    .all(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()))
         })
     {
         return FormatStatus::Suggest;
     }
-    let prose = description.lines().filter(|line| {
-        !rules.sections.iter().any(|section| line.trim() == format!("<{section}>"))
-    }).collect::<Vec<_>>().join("\n");
+    let prose = description
+        .lines()
+        .filter(|line| {
+            !rules
+                .sections
+                .iter()
+                .any(|section| line.trim() == format!("<{section}>"))
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
     if !paired || prose.chars().filter(|ch| ch.is_alphabetic()).count() < 12 {
         return FormatStatus::Unknown;
     }
@@ -266,7 +354,13 @@ pub fn inspect(rules: &ModeRules, prompt: &str, media: MediaCounts) -> FormatSta
         if prose.chars().filter(|ch| matches!(ch, '\u{3400}'..='\u{9fff}' | '\u{3040}'..='\u{30ff}' | '\u{ac00}'..='\u{d7af}')).count() >= 4 {
             return FormatStatus::Suggest;
         }
-        if prose.split_whitespace().filter(|word| word.bytes().filter(u8::is_ascii_alphabetic).count() >= 2).take(4).count() < 4 {
+        if prose
+            .split_whitespace()
+            .filter(|word| word.bytes().filter(u8::is_ascii_alphabetic).count() >= 2)
+            .take(4)
+            .count()
+            < 4
+        {
             return FormatStatus::Unknown;
         }
     }
