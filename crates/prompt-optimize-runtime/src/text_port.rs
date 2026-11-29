@@ -133,10 +133,9 @@ impl TextCompleter for ShellTextCompleter {
         }
         let service = self.text_service_config();
         let json_mode = call.json_mode || call.schema.is_some();
-        let has_output_schema = call.schema.is_some();
         let policy = http_image_count_policy(call.image_count_policy);
         // Completer resolves thinking / max_tokens; do not grow TextCall fields here.
-        let thinking = text_thinking::thinking_for_call(&self.config, json_mode || has_output_schema);
+        let thinking = text_thinking::thinking_for_call(&self.config, json_mode);
         let max_tokens = text_caps::resolve_max_tokens(&self.config)?;
         let kind = self.config.provider_kind.as_str();
         let poster = ReqwestPoster;
@@ -146,7 +145,7 @@ impl TextCompleter for ShellTextCompleter {
             service,
             &messages,
             json_mode,
-            has_output_schema,
+            call.schema.as_ref(),
             thinking,
             max_tokens,
             policy,
@@ -163,7 +162,7 @@ fn dispatch(
     service: TextServiceConfig,
     messages: &[TextTransportMessage],
     json_mode: bool,
-    has_output_schema: bool,
+    output_schema: Option<&Value>,
     thinking: Option<ThinkingRequest>,
     max_tokens: Option<u32>,
     policy: TextImageCountPolicy,
@@ -197,7 +196,7 @@ fn dispatch(
                     max_tokens,
                     json_mode,
                     None,
-                    None,
+                    output_schema,
                     poster,
                     None,
                 )
@@ -216,7 +215,7 @@ fn dispatch(
                 max_tokens,
                 thinking,
                 response_format_json: json_mode,
-                has_output_schema,
+                has_output_schema: output_schema.is_some(),
                 on_audit: None,
             };
             let runner = ShellAdapterTextRunner;
@@ -253,7 +252,7 @@ fn dispatch(
                 messages,
                 None,
                 json_mode,
-                None,
+                output_schema,
                 thinking,
                 policy,
             )

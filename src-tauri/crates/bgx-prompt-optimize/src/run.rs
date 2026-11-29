@@ -265,6 +265,7 @@ mod tests {
             ("image-prompt-optimize/request.json".into(), REQUEST_JSON.to_owned()),
             ("image-prompt-optimize/SKILL.md".into(), SKILL_ZH.to_owned()),
             ("image-prompt-optimize/prompts/method.en.md".into(), METHOD_EN.to_owned()),
+            ("shared/source-fidelity.md".into(), include_str!("../../bgx-internal-prompts/resources/internal-prompt-skills/shared/source-fidelity.md").to_owned()),
             ("shared/request-guidance.zh.md".into(), GUIDANCE_ZH.to_owned()),
             ("shared/request-guidance.en.md".into(), GUIDANCE_EN.to_owned()),
             ("shared/context-heading.zh.md".into(), CONTEXT_ZH.to_owned()),

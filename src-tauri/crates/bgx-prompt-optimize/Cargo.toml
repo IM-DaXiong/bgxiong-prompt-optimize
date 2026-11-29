@@ -8,6 +8,7 @@ description = "Pure-core prompt optimize runner (PLAN 20261115): Skill freeze, t
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+serde_path_to_error = "0.1"
 bgx-agent-skills-core = { path = "../bgx-agent-skills-core" }
 bgx-video-prompt-contract = { path = "../bgx-video-prompt-contract" }
 sha2 = "0.10"

@@ -12,7 +12,6 @@ pub use crate::adapter::{AdapterCapabilityEntry, AdapterPackage, AdapterTextRunn
 pub use crate::local_gguf::{
     LocalModelView, LocalTextGenerationRequest, LocalTextGenerationResponse, LocalTextRuntime,
 };
-pub use crate::minimax::StructuredBodyHook;
 pub use crate::openai::shared::{
     ChatCompletionOutput, ChatMessage, ChatMessageMultimodal, HttpTextResponse, LlmContentPart,
     LlmImageUrl, LlmVideoUrl, PreparedJsonPost, ReqwestPoster, TextHttpPoster, TextImageCountPolicy,

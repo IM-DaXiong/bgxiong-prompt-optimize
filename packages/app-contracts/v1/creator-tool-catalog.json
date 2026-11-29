@@ -488,6 +488,48 @@
       }
     },
     {
+      "id": "video.edit.seed",
+      "group": "generation",
+      "effectClass": "apply",
+      "billingClass": "remoteMetered",
+      "revisionRequired": false,
+      "undo": "externalIrreversible",
+      "requestPolicy": "businessWrite",
+      "owner": "creator_tools::video_edit_actions",
+      "wave": "W5",
+      "description": "识别当前帧人脸",
+      "available": true,
+      "discovery": {
+        "summary": "识别当前帧人脸",
+        "aliases": [],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "video.edit.submit"
+        ]
+      }
+    },
+    {
+      "id": "video.edit.trajectory",
+      "group": "generation",
+      "effectClass": "apply",
+      "billingClass": "remoteMetered",
+      "revisionRequired": false,
+      "undo": "externalIrreversible",
+      "requestPolicy": "businessWrite",
+      "owner": "creator_tools::video_edit_actions",
+      "wave": "W5",
+      "description": "读取和修正分段人脸轨迹",
+      "available": true,
+      "discovery": {
+        "summary": "读取和修正分段人脸轨迹",
+        "aliases": [],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "video.edit.submit"
+        ]
+      }
+    },
+    {
       "id": "video.edit.analyze",
       "group": "generation",
       "effectClass": "apply",
@@ -2362,17 +2404,20 @@
       "requestPolicy": "businessWrite",
       "owner": "creator_tools::memory_actions",
       "wave": "W3",
-      "description": "Remember after explicit user consent",
+      "description": "Save a concise durable memory after explicit consent. Preserve names, scope and uncertainty. Verify the returned memory ID and revision with memory.get.",
       "available": true,
       "discovery": {
-        "summary": "Remember after explicit user consent · 记忆 经验 偏好",
+        "summary": "Save an explicit long-term memory · 永久记住 长期记忆",
         "aliases": [
           "memory remember",
           "memory",
+          "记到永久记忆",
+          "记录到长期记忆",
+          "永久记住",
           "记忆 经验 偏好"
         ],
         "requiredRuleIds": [],
-        "relatedToolIds": []
+        "relatedToolIds": ["memory.get", "memory.search"]
       }
     },
     {
@@ -6121,7 +6166,7 @@
       "requestPolicy": "businessWrite",
       "owner": "creator_tools::clip_workflow_actions",
       "wave": "CLIP",
-      "description": "Assign or move an image/video node to an explicit episode with assignEpisode. 图片改挂后可按新归属出图；复用绑定的工作台配置。 Prepare explicit clip workspace changes: create, edit prompts/titles, connect, disconnect, reorder references or adopt media versions. For episode canvas geometry including create and paste, pass layoutSurface=chapterImages, layoutScopeKey=episode:<chapterId> and expectedLayoutRevision from the current read. The episode canvas accepts image, text, audio and group nodes. Prompt-only edits use the shared node identity and observed prompt state. Apply the returned changeSetId through change.apply.",
+      "description": "Assign or move an image/video node to an explicit episode with assignEpisode. 图片改挂后可按新归属出图；复用绑定的工作台配置。 Prepare explicit clip workspace changes. To bind ordinary reference materials, send one appendReferences change with targetNodeId and ordered sourceNodeIds, then apply once. The host allocates ports. Explicit connect is for callers that already know a real layout port or a frame-use contract. Media roles such as referenceImage are not ports. For episode canvas geometry including create and paste, pass layoutSurface=chapterImages, layoutScopeKey=episode:<chapterId> and expectedLayoutRevision from the current read. The episode canvas accepts image, text, audio and group nodes. Prompt-only edits use the shared node identity and observed prompt state. Apply the returned changeSetId through change.apply.",
       "available": true,
       "discovery": {
         "summary": "Edit clip prompts by node ID after resolving the ordinal or title. Create nodes and update layout, references or media versions · 按片段序号或名称定位后修改提示词，编辑剧集画布图片",
@@ -6324,7 +6369,7 @@
       "requestPolicy": "businessRead",
       "owner": "creator_tools::canvas_workbench",
       "wave": "CLIP",
-      "description": "For a known canvas node, use this first to find its reference images, audio, and video before writing a prompt. When mountedWorkbenchStatus is observed, mountedWorkbench gives the live prompt, selected materials in their displayed category order, and model settings. When closed, defaultInputs lists inbound defaults and currentInputs lists saved selections. When unavailable, the saved data is not a live observation. Material rows include a display name and a version reference when resolvable. currentSubmission and configDigest describe the saved submission projection. For image aspect edits, use effectiveParameterFields.aspectRatio with the current revision and digest. preparedBatchItem is a read-only handoff to batch confirmation.",
+      "description": "For a known canvas node, use this first to find its reference images, audio, and video before writing a prompt. When mountedWorkbenchStatus is observed, mountedWorkbench gives the live prompt, selected materials in their displayed category order, and model settings. When closed, defaultInputs lists inbound defaults and currentInputs lists saved selections. When unavailable, the saved data is not a live observation. Material rows include a display name and a version reference when resolvable. currentSubmission and configDigest describe the saved submission projection. For image aspect edits, use effectiveParameterFields.aspectRatio with the current revision and digest. preparedBatchItem is a read-only handoff to batch confirmation. For clips, verify each requested binding against referenceConnections and graphRevision. A currentInputs row alone does not verify a connection. An issue means the edge is not healthy. Only claim that the window now shows the links after the scoped refresh is acknowledged.",
       "available": true,
       "discovery": {
         "summary": "First read for node prompt writing, reference images/audio/video in workbench order, and the selected model and settings. Includes mountedWorkbench when observed and a separate saved submission projection.",
@@ -7657,6 +7702,57 @@
       }
     },
     {
+      "id": "director.library.list",
+      "group": "canvas",
+      "effectClass": "read",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessRead",
+      "owner": "creator_tools::director_studio",
+      "wave": "CLIP",
+      "description": "List saved editable director versions in one free canvas or one clip episode, including historical versions.",
+      "available": true,
+      "discovery": {
+        "summary": "列出导演台已存场景",
+        "aliases": [
+          "列出导演台已存场景",
+          "3D 导演台"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "director.scene.open",
+          "director.scene.restore"
+        ]
+      }
+    },
+    {
+      "id": "director.sequence.status",
+      "group": "canvas",
+      "effectClass": "read",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessRead",
+      "owner": "creator_tools::director_studio",
+      "wave": "CLIP",
+      "description": "Read sequence export progress and the verified output directory for a completed job.",
+      "available": true,
+      "discovery": {
+        "summary": "查询导演台帧序列导出",
+        "aliases": [
+          "查询导演台帧序列导出",
+          "3D 导演台"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "director.scene.read",
+          "director.sequence.export",
+          "director.sequence.cancel"
+        ]
+      }
+    },
+    {
       "id": "director.catalog.get",
       "group": "canvas",
       "effectClass": "read",
@@ -7769,6 +7865,58 @@
       }
     },
     {
+      "id": "director.sequence.cancel",
+      "group": "canvas",
+      "effectClass": "apply",
+      "billingClass": "localFree",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessWrite",
+      "owner": "creator_tools::director_studio",
+      "wave": "CLIP",
+      "description": "Cancel the specified sequence export in the active director session. Poll status for its terminal result.",
+      "available": true,
+      "discovery": {
+        "summary": "取消导演台帧序列导出",
+        "aliases": [
+          "取消导演台帧序列导出",
+          "3D 导演台"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "director.scene.read",
+          "director.sequence.export",
+          "director.sequence.status"
+        ]
+      }
+    },
+    {
+      "id": "director.sequence.export",
+      "group": "canvas",
+      "effectClass": "apply",
+      "billingClass": "localFree",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessWrite",
+      "owner": "creator_tools::director_studio",
+      "wave": "CLIP",
+      "description": "Start a background PNG sequence export for an inclusive frame range at the exact scene revision. Poll status with jobId.",
+      "available": true,
+      "discovery": {
+        "summary": "启动导演台 PNG 帧序列导出",
+        "aliases": [
+          "启动导演台 PNG 帧序列导出",
+          "3D 导演台"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "director.scene.read",
+          "director.sequence.status",
+          "director.sequence.cancel"
+        ]
+      }
+    },
+    {
       "id": "director.scene.publish",
       "group": "canvas",
       "effectClass": "apply",
@@ -7793,6 +7941,58 @@
           "director.scene.patch",
           "director.viewport.capture",
           "director.scene.history"
+        ]
+      }
+    },
+    {
+      "id": "director.library.remove",
+      "group": "canvas",
+      "effectClass": "apply",
+      "billingClass": "localFree",
+      "revisionRequired": false,
+      "undo": "token",
+      "requestPolicy": "businessWrite",
+      "owner": "creator_tools::director_studio",
+      "wave": "CLIP",
+      "description": "Remove the editable scene from one saved version. The node, PNG and other versions remain available. Returns an undo token.",
+      "available": true,
+      "discovery": {
+        "summary": "删除导演台已存场景",
+        "aliases": [
+          "删除导演台已存场景",
+          "3D 导演台"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "director.library.list",
+          "director.scene.open",
+          "director.scene.restore"
+        ]
+      }
+    },
+    {
+      "id": "director.library.rename",
+      "group": "canvas",
+      "effectClass": "apply",
+      "billingClass": "localFree",
+      "revisionRequired": false,
+      "undo": "token",
+      "requestPolicy": "businessWrite",
+      "owner": "creator_tools::director_studio",
+      "wave": "CLIP",
+      "description": "Rename one saved scene version using the exact scope, identity and revision returned by director.library.list.",
+      "available": true,
+      "discovery": {
+        "summary": "重命名导演台已存场景",
+        "aliases": [
+          "重命名导演台已存场景",
+          "3D 导演台"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "director.library.list",
+          "director.scene.open",
+          "director.scene.restore"
         ]
       }
     },

@@ -2,6 +2,7 @@
   "source": "packages/app-contracts/v1/director-control-v1.json",
   "bridgeVersion": 1,
   "maxSceneBytes": 262144,
+  "timeline": {"fps": 24, "maxFrame": 239},
   "maxMessageBytes": 1048576,
   "maxOperations": 64,
   "maxPreviewEdge": 1280,
@@ -746,6 +747,300 @@
       "properties": {
         "type": {
           "type": "string",
+          "const": "person.hand.shape"
+        },
+        "personId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "hand": {
+          "type": "string",
+          "enum": [
+            "leftHand",
+            "rightHand"
+          ]
+        },
+        "shapeId": {
+          "type": "string",
+          "enum": [
+            "open",
+            "fist",
+            "point",
+            "grip",
+            "relaxed",
+            "middleFinger",
+            "pinky"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "personId",
+        "hand",
+        "shapeId"
+      ],
+      "additionalProperties": false,
+      "description": "Set finger curl for one hand. Preserve its wrist and all other joints."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "person.bone.rotate"
+        },
+        "personId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "bone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "space": {
+          "type": "string",
+          "enum": [
+            "boneLocal",
+            "world"
+          ]
+        },
+        "axis": {
+          "type": "string",
+          "enum": [
+            "x",
+            "y",
+            "z"
+          ]
+        },
+        "degrees": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        }
+      },
+      "required": [
+        "type",
+        "personId",
+        "bone",
+        "space",
+        "axis",
+        "degrees"
+      ],
+      "additionalProperties": false,
+      "description": "Rotate incrementally about a selected bone-local or world axis."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "person.arm.pose"
+        },
+        "personId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "side": {
+          "type": "string",
+          "enum": [
+            "left",
+            "right"
+          ]
+        },
+        "poseId": {
+          "type": "string",
+          "enum": [
+            "raise_overhead"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "personId",
+        "side",
+        "poseId"
+      ],
+      "additionalProperties": false,
+      "description": "Apply a pose to the selected arm in person space."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "person.grip.set"
+        },
+        "personId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "hand": {
+          "type": "string",
+          "enum": [
+            "leftHand",
+            "rightHand"
+          ]
+        },
+        "targetPersonId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "targetBone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "targetLocalOffset": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "type": "number",
+            "minimum": -1,
+            "maximum": 1
+          }
+        }
+      },
+      "required": [
+        "type",
+        "personId",
+        "hand",
+        "targetPersonId",
+        "targetBone",
+        "targetLocalOffset"
+      ],
+      "additionalProperties": false,
+      "description": "Bind a hand to another person's bone-local point. A new contact must be reachable within two millimeters."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "person.grip.remove"
+        },
+        "personId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "hand": {
+          "type": "string",
+          "enum": [
+            "leftHand",
+            "rightHand"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "personId",
+        "hand"
+      ],
+      "additionalProperties": false,
+      "description": "Remove one hand's grip and retain the solved arm pose."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "scene.pairPosePreset"
+        },
+        "holderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "partnerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "presetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "presetVersion": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1
+        }
+      },
+      "required": [
+        "type",
+        "holderId",
+        "partnerId",
+        "presetId",
+        "presetVersion"
+      ],
+      "additionalProperties": false,
+      "description": "Apply a versioned pair pose to two existing people with the holder's root as anchor."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "timeline.key.set"
+        },
+        "personId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "frame": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 239
+        }
+      },
+      "required": [
+        "type",
+        "personId",
+        "frame"
+      ],
+      "additionalProperties": false,
+      "description": "Capture the current author pose for this person at a 24 fps frame."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "timeline.key.remove"
+        },
+        "personId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "frame": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 239
+        }
+      },
+      "required": [
+        "type",
+        "personId",
+        "frame"
+      ],
+      "additionalProperties": false,
+      "description": "Remove a key for this person at a 24 fps frame."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
           "const": "person.create"
         },
         "clientId": {
@@ -782,6 +1077,16 @@
               "maximum": 20
             },
             "yaw": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            },
+            "pitch": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            },
+            "roll": {
               "type": "number",
               "minimum": -180,
               "maximum": 180
@@ -899,6 +1204,16 @@
               "minimum": -180,
               "maximum": 180
             },
+            "pitch": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            },
+            "roll": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            },
             "scale": {
               "type": "number",
               "minimum": 0.35,
@@ -998,7 +1313,7 @@
       },
       "required": ["type", "personId", "hand", "orientation"],
       "additionalProperties": false,
-      "description": "Orient a palm up/down in world space, or flip it around its current finger axis. Keeps the wrist position and all ancestor/other-side rotations. Vertical fingers use the person's forward heading."
+      "description": "Orient a palm up/down in world space, or flip it around its current finger axis. Keeps the wrist position and opposite arm. Axial twist is applied to the same forearm. Vertical fingers use the person's forward heading."
     },
     {
       "type": "object",

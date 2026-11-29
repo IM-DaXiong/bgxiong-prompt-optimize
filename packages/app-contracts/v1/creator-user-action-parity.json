@@ -10979,6 +10979,66 @@
       "billingClass": "none",
       "undoClass": "none",
       "status": "implemented",
+      "actionId": "tool.director.library.list",
+      "surface": "canvas",
+      "userTriggerOwners": [
+        "AppUi",
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "creator_tools::director_studio",
+      "creatorToolId": "director.library.list",
+      "creatorActionType": "director.library.list",
+      "contextRequirements": [
+        "exact saved-scene workspace and version"
+      ],
+      "schemaRef": "canonical:director.library.list",
+      "tests": [
+        "creator_tools::module_registry::tests",
+        "director_studio::control::acceptance::real_native_f1_mcp_control_parity"
+      ],
+      "parityCategory": "uiState",
+      "wave": "CLIP",
+      "owner": "creator_tools::director_studio",
+      "evidence": "Shared director scene owner. Execution and integration evidence is tracked in the 20261128 director plan.",
+      "remaining": "Implementation is registered; actual execution evidence is tracked separately, not inferred from catalog presence."
+    },
+    {
+      "effectClass": "read",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "implemented",
+      "actionId": "tool.director.sequence.status",
+      "surface": "canvas",
+      "userTriggerOwners": [
+        "AppUi",
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "creator_tools::director_studio",
+      "creatorToolId": "director.sequence.status",
+      "creatorActionType": "director.sequence.status",
+      "contextRequirements": [
+        "active director session and exact operation identity"
+      ],
+      "schemaRef": "canonical:director.sequence.status",
+      "tests": [
+        "creator_tools::module_registry::tests",
+        "director_studio::control::acceptance::real_native_f1_mcp_control_parity"
+      ],
+      "parityCategory": "uiState",
+      "wave": "CLIP",
+      "owner": "creator_tools::director_studio",
+      "evidence": "Shared director scene owner. Execution and integration evidence is tracked in the 20261128 director plan.",
+      "remaining": "Implementation is registered; actual execution evidence is tracked separately, not inferred from catalog presence."
+    },
+    {
+      "effectClass": "read",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "implemented",
       "actionId": "tool.director.catalog.get",
       "surface": "canvas",
       "userTriggerOwners": [
@@ -11097,6 +11157,66 @@
     {
       "effectClass": "apply",
       "billingClass": "localFree",
+      "undoClass": "none",
+      "status": "implemented",
+      "actionId": "tool.director.sequence.cancel",
+      "surface": "canvas",
+      "userTriggerOwners": [
+        "AppUi",
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "creator_tools::director_studio",
+      "creatorToolId": "director.sequence.cancel",
+      "creatorActionType": "director.sequence.cancel",
+      "contextRequirements": [
+        "active director session and exact operation identity"
+      ],
+      "schemaRef": "canonical:director.sequence.cancel",
+      "tests": [
+        "creator_tools::module_registry::tests",
+        "director_studio::control::acceptance::real_native_f1_mcp_control_parity"
+      ],
+      "parityCategory": "uiState",
+      "wave": "CLIP",
+      "owner": "creator_tools::director_studio",
+      "evidence": "Shared director scene owner. Execution and integration evidence is tracked in the 20261128 director plan.",
+      "remaining": "Implementation is registered; actual execution evidence is tracked separately, not inferred from catalog presence."
+    },
+    {
+      "effectClass": "apply",
+      "billingClass": "localFree",
+      "undoClass": "none",
+      "status": "implemented",
+      "actionId": "tool.director.sequence.export",
+      "surface": "canvas",
+      "userTriggerOwners": [
+        "AppUi",
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "creator_tools::director_studio",
+      "creatorToolId": "director.sequence.export",
+      "creatorActionType": "director.sequence.export",
+      "contextRequirements": [
+        "active director session and exact operation identity"
+      ],
+      "schemaRef": "canonical:director.sequence.export",
+      "tests": [
+        "creator_tools::module_registry::tests",
+        "director_studio::control::acceptance::real_native_f1_mcp_control_parity"
+      ],
+      "parityCategory": "uiState",
+      "wave": "CLIP",
+      "owner": "creator_tools::director_studio",
+      "evidence": "Shared director scene owner. Execution and integration evidence is tracked in the 20261128 director plan.",
+      "remaining": "Implementation is registered; actual execution evidence is tracked separately, not inferred from catalog presence."
+    },
+    {
+      "effectClass": "apply",
+      "billingClass": "localFree",
       "undoClass": "token",
       "status": "implemented",
       "actionId": "tool.director.scene.publish",
@@ -11123,6 +11243,68 @@
       "wave": "CLIP",
       "owner": "creator_tools::director_studio",
       "evidence": "One Creator handler set and native draft owner; runtime evidence and remaining limitations are recorded in the 20261113 director MCP plan.",
+      "remaining": "Implementation is registered; actual execution evidence is tracked separately, not inferred from catalog presence."
+    },
+    {
+      "effectClass": "apply",
+      "billingClass": "localFree",
+      "undoClass": "token",
+      "status": "implemented",
+      "actionId": "tool.director.library.remove",
+      "surface": "canvas",
+      "userTriggerOwners": [
+        "AppUi",
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "creator_tools::director_studio",
+      "creatorToolId": "director.library.remove",
+      "creatorActionType": "director.library.remove",
+      "contextRequirements": [
+        "exact saved-scene workspace and version"
+      ],
+      "schemaRef": "canonical:director.library.remove",
+      "tests": [
+        "creator_tools::module_registry::tests",
+        "director_studio::control::acceptance::real_native_f1_mcp_control_parity",
+        "infrastructure::persistence::sqlite::media_canvas_versions_sqlite::director_publication::tests"
+      ],
+      "parityCategory": "persistentData",
+      "wave": "CLIP",
+      "owner": "creator_tools::director_studio",
+      "evidence": "Shared director scene owner. Execution and integration evidence is tracked in the 20261128 director plan.",
+      "remaining": "Implementation is registered; actual execution evidence is tracked separately, not inferred from catalog presence."
+    },
+    {
+      "effectClass": "apply",
+      "billingClass": "localFree",
+      "undoClass": "token",
+      "status": "implemented",
+      "actionId": "tool.director.library.rename",
+      "surface": "canvas",
+      "userTriggerOwners": [
+        "AppUi",
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "creator_tools::director_studio",
+      "creatorToolId": "director.library.rename",
+      "creatorActionType": "director.library.rename",
+      "contextRequirements": [
+        "exact saved-scene workspace and version"
+      ],
+      "schemaRef": "canonical:director.library.rename",
+      "tests": [
+        "creator_tools::module_registry::tests",
+        "director_studio::control::acceptance::real_native_f1_mcp_control_parity",
+        "infrastructure::persistence::sqlite::media_canvas_versions_sqlite::director_publication::tests"
+      ],
+      "parityCategory": "persistentData",
+      "wave": "CLIP",
+      "owner": "creator_tools::director_studio",
+      "evidence": "Shared director scene owner. Execution and integration evidence is tracked in the 20261128 director plan.",
       "remaining": "Implementation is registered; actual execution evidence is tracked separately, not inferred from catalog presence."
     },
     {

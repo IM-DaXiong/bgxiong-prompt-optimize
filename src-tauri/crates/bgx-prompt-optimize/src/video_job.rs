@@ -486,7 +486,7 @@ fn parse_numbered_expression_reply(
             })
         }
     };
-    let mut draft: VideoPromptProjectionDraft = match serde_json::from_value(value) {
+    let mut draft: VideoPromptProjectionDraft = match serde_path_to_error::deserialize(value) {
         Ok(draft) => draft,
         Err(error) => {
             return Err(VideoExpressionRejected {
@@ -693,6 +693,25 @@ mod tests {
         assert_eq!(rejected.raw_reply.as_deref(), Some(raw));
     }
 
+
+    #[test]
+    fn malformed_second_expression_line_names_the_row_and_preserves_raw_reply() {
+        let mother = DocumentDraftV1 { shots: vec![] };
+        let target = VideoPromptTargetSnapshot {
+            profile_id: "generic".into(), profile_version: 1, input_mode: "multi_image_to_video".into(),
+            duration_seconds: None, caps_digest: "a".repeat(64),
+            expression_language: VideoPromptExpressionLanguage::Zh, reference_use_ids: vec![],
+        };
+        let closed = ProjectionClosedSet::new(&mother, &target);
+        for line in [json!({"shotId":"s2","factIds":[]}), json!({"shotId":"s2","factIds":[],"text":null})] {
+            let raw = json!({"lines":[{"shotId":"s1","factIds":["f1"],"text":"A shadow falls."},line],
+                             "conflicts":[]}).to_string();
+            let rejection = parse_expression_reply(&raw, &closed).unwrap_err();
+            assert!(rejection.detail.contains("lines[1]"), "{}", rejection.detail);
+            assert!(rejection.detail.contains("text"), "{}", rejection.detail);
+            assert_eq!(rejection.raw_reply.as_deref(), Some(raw.as_str()));
+        }
+    }
 
     #[test]
     fn selected_quote_document_keeps_only_referenced_quotes() {

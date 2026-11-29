@@ -83,6 +83,8 @@ export const MODAL_Z_INDEX = {
   TTS_REF_LIBRARY_ENROLL: 10053,
   /** 视频工作台 · 会话历史子弹层（须盖在工作台之上） */
   VIDEO_WORKBENCH_SESSION_HISTORY: 10035,
+  /** 生成视频工作台中的成片弹出播放。 */
+  VIDEO_WORKBENCH_PLAYER: 10036,
   /**
    * 通用视频播放弹层（SegmentVersionList / 历史预览等）。
    * 须高于片段画布 body fixed scrubber，低于 PAD_PICKER。

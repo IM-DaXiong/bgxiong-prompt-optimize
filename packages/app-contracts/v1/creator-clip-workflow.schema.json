@@ -378,7 +378,7 @@
           ]
         },
         "targetPort": {
-          "description": "Only reference edges use this. groups_with must omit it.",
+          "description": "Reference input layout index as a non-negative decimal string, or serialized FrameReferencePort JSON. Omitted/null use the default. Do not supply media roles here. Prefer appendReferences for ordinary reference binding. groups_with must omit this field.",
           "anyOf": [
             {
               "type": "string"
@@ -634,6 +634,34 @@
         "edge"
       ],
       "description": "Connect the exact sourceId to targetId with the declared edge kind and ports. 连接一条有方向的线；不猜选素材、不复制图片、不提交生成。"
+    },
+    "AppendReferencesChange": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Append ordered reference sources to one clip node in a single graph action. Host validates endpoints, assigns visual ports and preserves existing references. Send as the sole change in this action.",
+      "required": [
+        "type",
+        "targetNodeId",
+        "sourceNodeIds"
+      ],
+      "properties": {
+        "type": {
+          "const": "appendReferences"
+        },
+        "targetNodeId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sourceNodeIds": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
     },
     "DisconnectChange": {
       "type": "object",
@@ -949,6 +977,9 @@
               },
               {
                 "$ref": "#/definitions/ConnectChange"
+              },
+              {
+                "$ref": "#/definitions/AppendReferencesChange"
               },
               {
                 "$ref": "#/definitions/DisconnectChange"
@@ -1611,6 +1642,43 @@
             }
           },
           "description": "Exact source-to-created node mapping for each paste, addressed by its change index."
+        },
+        "referenceBindings": {
+          "type": "array",
+          "description": "Committed reference bindings in request order. created is false for pre-existing references.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "edgeId",
+              "sourceNodeId",
+              "targetNodeId",
+              "inputPortIndex",
+              "created"
+            ],
+            "properties": {
+              "edgeId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sourceNodeId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "targetNodeId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "inputPortIndex": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              "created": {
+                "type": "boolean"
+              }
+            }
+          }
         },
         "nodeOutcomes": {
           "type": "array",

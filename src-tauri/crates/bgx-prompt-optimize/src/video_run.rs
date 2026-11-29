@@ -249,9 +249,10 @@ fn text_messages(rows: Vec<(String, String)>) -> Vec<TextMessage> {
 
 fn build_compress_system_prompt(max_chars: usize) -> String {
     format!(
-        "{}\n\n{}\n\n{}",
+        "{}\n\n{}\n\n{}\n\n{}",
         FIXED_PREFIX_ZH.replace("{max_chars}", &max_chars.to_string()),
         VIDEO_MOTION_MID_ZH,
+        include_str!("../../bgx-internal-prompts/resources/internal-prompt-skills/shared/source-fidelity.md"),
         FIXED_SUFFIX_ZH,
     )
 }
@@ -656,6 +657,7 @@ pub fn run_video_optimize<C: TextCompleter>(
                 .clone()
                 .unwrap_or_else(|| json!({}));
             if let Some(object) = input.as_object_mut() {
+                object.insert("sourceText".into(), json!(&request.source_text));
                 object.insert("draft".into(), authored);
                 if let Some(change) = &request.change_request {
                     object
@@ -723,6 +725,8 @@ pub fn run_video_optimize<C: TextCompleter>(
                     Err(error) => return Err(format_review_prepare_error(error)),
                 };
                 if let Some(object) = payload.as_object_mut() {
+                    object.insert("sourceText".into(), json!(&request.source_text));
+                    object.insert("changeRequest".into(), json!(&request.change_request));
                     let mut model_draft = draft.clone();
                     map_draft_references(&mut model_draft, |id, path| {
                         *id = numbers.number(id).ok_or_else(|| {

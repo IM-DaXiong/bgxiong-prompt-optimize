@@ -94,6 +94,10 @@
         "contentMarkdown": {
           "type": "string"
         },
+        "operation": {
+          "const": "videoPromptDuration",
+          "description": "Use for an explicitly durable instruction about changing the workbench duration while writing video prompts."
+        },
         "authorizationSource": {
           "type": "object",
           "additionalProperties": false,

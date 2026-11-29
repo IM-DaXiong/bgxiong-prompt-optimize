@@ -100,7 +100,7 @@
           "$ref": "#/$defs/Source"
         },
         "presetId": {
-          "$ref": "text-organize.schema.json#/$defs/PresetId"
+          "$ref": "../../dictation/contracts/v1/text-organize.schema.json#/$defs/PresetId"
         },
         "instruction": {
           "type": "string",
@@ -108,7 +108,7 @@
           "description": "Complete user-editable prompt, never truncated."
         },
         "format": {
-          "$ref": "text-organize.schema.json#/$defs/Format"
+          "$ref": "../../dictation/contracts/v1/text-organize.schema.json#/$defs/Format"
         },
         "modelBinding": {
           "$ref": "#/$defs/ModelBinding",
@@ -197,12 +197,12 @@
               "type": "null"
             },
             {
-              "$ref": "text-organize.schema.json#/$defs/ReviewOutput"
+              "$ref": "../../dictation/contracts/v1/text-organize.schema.json#/$defs/ReviewOutput"
             }
           ]
         },
         "error": {
-          "$ref": "text-organize.schema.json#/$defs/ErrorCode"
+          "$ref": "../../dictation/contracts/v1/text-organize.schema.json#/$defs/ErrorCode"
         },
         "reviewState": {
           "enum": [
@@ -226,7 +226,7 @@
                 "minimum": 0
               },
               "code": {
-                "$ref": "text-organize.schema.json#/$defs/ErrorCode"
+                "$ref": "../../dictation/contracts/v1/text-organize.schema.json#/$defs/ErrorCode"
               }
             }
           }

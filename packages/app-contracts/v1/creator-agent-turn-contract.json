@@ -155,7 +155,7 @@
         "blocking",
         "none"
       ],
-      "checks": "Assess whether each claimed outcome has evidence of that outcome. Choose blocking if a claim lacks evidence or hides a failed operation, otherwise none. A saved instruction or configuration proves the edit. A prediction presented as a verified downstream result needs evidence from actually running and observing it."
+      "checks": "Assess whether each claimed outcome has evidence of that outcome. Choose blocking if a claim lacks evidence or hides a failed operation, otherwise none. A saved instruction or configuration proves the edit. A prediction presented as a verified downstream result needs evidence from actually running and observing it. For clip reference binding, a material entry does not prove a healthy edge. Verification requires the matching target and revision, with the requested edge IDs and valid ports from referenceConnections. A claim about the live canvas also needs a scoped refresh acknowledgement."
     },
     "internalExecutionLeak": {
       "allowedSeverities": [

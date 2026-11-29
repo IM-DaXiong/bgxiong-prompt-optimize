@@ -8,6 +8,58 @@
       "additionalProperties": false,
       "properties": {}
     },
+    "video.edit.seed": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "submission": {
+          "$ref": "generative-video-edit-v1.schema.json#/definitions/submission"
+        },
+        "timeUs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "targetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "submission",
+        "timeUs",
+        "targetId"
+      ]
+    },
+  "video.edit.trajectory": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "submission": {
+          "$ref": "generative-video-edit-v1.schema.json#/definitions/submission"
+        },
+        "action": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "enum": [
+                "initial",
+                "status",
+                "patch",
+                "apply", "discard", "recover"
+              ]
+            }
+          },
+          "required": [
+            "action"
+          ]
+        }
+      },
+      "required": [
+        "submission",
+        "action"
+      ]
+    },
     "video.edit.analyze": {
       "type": "object",
       "additionalProperties": false,

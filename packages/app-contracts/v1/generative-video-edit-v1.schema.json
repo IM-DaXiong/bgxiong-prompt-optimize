@@ -231,6 +231,16 @@
             "minLength": 1
           }
         },
+        "trajectoryFreeze": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "binding", "revision"],
+          "properties": {
+            "kind": { "const": "trajectoryFreeze" },
+            "binding": { "type": "object" },
+            "revision": { "type": "object" }
+          }
+        },
         "targetKeyframeSelection": {
           "$ref": "#/definitions/targetKeyframeSelection"
         }

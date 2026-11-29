@@ -10,6 +10,7 @@
 pub mod adapter;
 pub mod local_gguf;
 pub mod minimax;
+pub mod minimax_result;
 pub mod openai;
 pub mod qwen;
 pub mod types;
@@ -19,7 +20,7 @@ pub use types::{
     ChatCompletionOutput, ChatMessage, ChatMessageMultimodal, CONNECT_TIMEOUT, HttpTextResponse,
     LlmContentPart, LlmImageUrl, LlmVideoUrl, LocalModelView, LocalTextGenerationRequest,
     LocalTextGenerationResponse, LocalTextRuntime, MemoryPackageFileReader, PackageFileReader,
-    PreparedJsonPost, ReqwestPoster, Selection, StructuredBodyHook, TEXT_KIND_ADAPTER,
+    PreparedJsonPost, ReqwestPoster, Selection, TEXT_KIND_ADAPTER,
     TEXT_KIND_LOCAL, TEXT_KIND_MINIMAX, TEXT_KIND_QWEN, TextHttpConfig, TextHttpErrorMapper,
     TextHttpPoster, TextImageCountPolicy, TextServiceConfig, TextTransportContent,
     TextTransportMessage, ThinkingCapability, ThinkingParamFamily, ThinkingRequest,

@@ -228,6 +228,7 @@ pub fn official_image_template() -> FrozenSkillBytes {
             "image-prompt-optimize/prompts/method.en.md".into(),
             IMAGE_METHOD_EN.to_owned(),
         ),
+        ("shared/source-fidelity.md".into(), include_str!("../../../bgx-internal-prompts/resources/internal-prompt-skills/shared/source-fidelity.md").to_owned()),
         (
             "shared/request-guidance.zh.md".into(),
             GUIDANCE_ZH.to_owned(),

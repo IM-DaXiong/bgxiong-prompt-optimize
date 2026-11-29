@@ -251,6 +251,7 @@ fn broken_root(tag: &str, file: &str, edit: impl FnOnce(&mut Value)) -> PathBuf 
     for sub in [
         "packages/creator-client/v1",
         "packages/app-contracts/v1",
+        "packages/dictation/contracts/v1",
     ] {
         copy_dir(&repo_root().join(sub), &root.join(sub));
     }

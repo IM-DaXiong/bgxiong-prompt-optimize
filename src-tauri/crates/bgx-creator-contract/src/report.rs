@@ -159,6 +159,7 @@ pub fn generator_inputs(root: &Path) -> Result<Vec<PathBuf>, String> {
             files.push(p);
         }
     }
+    files.push(root.join("packages/dictation/contracts/v1/text-organize.schema.json"));
     Ok(files)
 }
 

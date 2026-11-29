@@ -3403,6 +3403,34 @@
       "schemaRef": "canonical:director.scene.read"
     },
     {
+      "id": "action:tool.director.library.list",
+      "kind": "creatorAction",
+      "creatorToolId": "director.library.list",
+      "creatorActionType": "director.library.list",
+      "parityActionId": "tool.director.library.list",
+      "field": null,
+      "wave": "CLIP",
+      "owner": "creator_tools::director_studio",
+      "test": "director_studio::control::acceptance::real_native_f1_mcp_control_parity",
+      "status": "implemented",
+      "parityCategory": "uiState",
+      "schemaRef": "canonical:director.library.list"
+    },
+    {
+      "id": "action:tool.director.sequence.status",
+      "kind": "creatorAction",
+      "creatorToolId": "director.sequence.status",
+      "creatorActionType": "director.sequence.status",
+      "parityActionId": "tool.director.sequence.status",
+      "field": null,
+      "wave": "CLIP",
+      "owner": "creator_tools::director_studio",
+      "test": "director_studio::control::acceptance::real_native_f1_mcp_control_parity",
+      "status": "implemented",
+      "parityCategory": "uiState",
+      "schemaRef": "canonical:director.sequence.status"
+    },
+    {
       "id": "action:tool.director.catalog.get",
       "kind": "creatorAction",
       "creatorToolId": "director.catalog.get",
@@ -3459,6 +3487,34 @@
       "schemaRef": "canonical:director.scene.history"
     },
     {
+      "id": "action:tool.director.sequence.cancel",
+      "kind": "creatorAction",
+      "creatorToolId": "director.sequence.cancel",
+      "creatorActionType": "director.sequence.cancel",
+      "parityActionId": "tool.director.sequence.cancel",
+      "field": null,
+      "wave": "CLIP",
+      "owner": "creator_tools::director_studio",
+      "test": "director_studio::control::acceptance::real_native_f1_mcp_control_parity",
+      "status": "implemented",
+      "parityCategory": "uiState",
+      "schemaRef": "canonical:director.sequence.cancel"
+    },
+    {
+      "id": "action:tool.director.sequence.export",
+      "kind": "creatorAction",
+      "creatorToolId": "director.sequence.export",
+      "creatorActionType": "director.sequence.export",
+      "parityActionId": "tool.director.sequence.export",
+      "field": null,
+      "wave": "CLIP",
+      "owner": "creator_tools::director_studio",
+      "test": "director_studio::control::acceptance::real_native_f1_mcp_control_parity",
+      "status": "implemented",
+      "parityCategory": "uiState",
+      "schemaRef": "canonical:director.sequence.export"
+    },
+    {
       "id": "action:tool.director.scene.publish",
       "kind": "creatorAction",
       "creatorToolId": "director.scene.publish",
@@ -3471,6 +3527,34 @@
       "status": "implemented",
       "parityCategory": "persistentData",
       "schemaRef": "canonical:director.scene.publish"
+    },
+    {
+      "id": "action:tool.director.library.remove",
+      "kind": "creatorAction",
+      "creatorToolId": "director.library.remove",
+      "creatorActionType": "director.library.remove",
+      "parityActionId": "tool.director.library.remove",
+      "field": null,
+      "wave": "CLIP",
+      "owner": "creator_tools::director_studio",
+      "test": "director_studio::control::acceptance::real_native_f1_mcp_control_parity",
+      "status": "implemented",
+      "parityCategory": "persistentData",
+      "schemaRef": "canonical:director.library.remove"
+    },
+    {
+      "id": "action:tool.director.library.rename",
+      "kind": "creatorAction",
+      "creatorToolId": "director.library.rename",
+      "creatorActionType": "director.library.rename",
+      "parityActionId": "tool.director.library.rename",
+      "field": null,
+      "wave": "CLIP",
+      "owner": "creator_tools::director_studio",
+      "test": "director_studio::control::acceptance::real_native_f1_mcp_control_parity",
+      "status": "implemented",
+      "parityCategory": "persistentData",
+      "schemaRef": "canonical:director.library.rename"
     },
     {
       "id": "action:tool.canvas.editor.read",

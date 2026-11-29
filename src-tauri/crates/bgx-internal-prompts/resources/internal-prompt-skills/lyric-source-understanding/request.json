@@ -15,6 +15,12 @@
         },
         {
           "fileByLanguage": {
+            "zh": "../shared/source-fidelity.md",
+            "en": "../shared/source-fidelity.md"
+          }
+        },
+        {
+          "fileByLanguage": {
             "zh": "SKILL.md",
             "en": "prompts/method.en.md"
           }

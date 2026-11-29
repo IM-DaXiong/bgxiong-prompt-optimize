@@ -593,6 +593,42 @@
       "replaySemantics": "readCurrent"
     },
     {
+      "toolId": "video.edit.seed",
+      "actionType": null,
+      "receiptKind": "taskAccepted",
+      "outcomeStates": [
+        "accepted",
+        "rejected",
+        "unknown"
+      ],
+      "transactionGrade": "irreversible",
+      "receiptMapper": "creator_tools::video_edit_actions",
+      "scopeMapper": "taskRef",
+      "refreshRequirement": "scopes",
+      "replaySemantics": "idempotentReceipt",
+      "scopeCollections": [
+        "taskList"
+      ]
+    },
+    {
+      "toolId": "video.edit.trajectory",
+      "actionType": null,
+      "receiptKind": "taskAccepted",
+      "outcomeStates": [
+        "accepted",
+        "rejected",
+        "unknown"
+      ],
+      "transactionGrade": "irreversible",
+      "receiptMapper": "creator_tools::video_edit_actions",
+      "scopeMapper": "taskRef",
+      "refreshRequirement": "scopes",
+      "replaySemantics": "idempotentReceipt",
+      "scopeCollections": [
+        "taskList"
+      ]
+    },
+    {
       "toolId": "video.edit.analyze",
       "actionType": null,
       "receiptKind": "taskAccepted",
@@ -8012,6 +8048,36 @@
       "replaySemantics": "readCurrent"
     },
     {
+      "toolId": "director.library.list",
+      "actionType": null,
+      "receiptKind": "observation",
+      "outcomeStates": [
+        "observed",
+        "partial",
+        "failed"
+      ],
+      "transactionGrade": "none",
+      "receiptMapper": "creator_tools::director_studio",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "readCurrent"
+    },
+    {
+      "toolId": "director.sequence.status",
+      "actionType": null,
+      "receiptKind": "observation",
+      "outcomeStates": [
+        "observed",
+        "partial",
+        "failed"
+      ],
+      "transactionGrade": "none",
+      "receiptMapper": "creator_tools::director_studio",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "readCurrent"
+    },
+    {
       "toolId": "director.catalog.get",
       "actionType": null,
       "receiptKind": "observation",
@@ -8070,7 +8136,73 @@
       "replaySemantics": "idempotentReceipt"
     },
     {
+      "toolId": "director.sequence.cancel",
+      "actionType": null,
+      "receiptKind": "uiDraft",
+      "outcomeStates": [
+        "acknowledged",
+        "failed"
+      ],
+      "transactionGrade": "none",
+      "receiptMapper": "creator_tools::director_studio",
+      "scopeMapper": "none",
+      "refreshRequirement": "uiAck",
+      "replaySemantics": "idempotentReceipt"
+    },
+    {
+      "toolId": "director.sequence.export",
+      "actionType": null,
+      "receiptKind": "uiDraft",
+      "outcomeStates": [
+        "acknowledged",
+        "failed"
+      ],
+      "transactionGrade": "none",
+      "receiptMapper": "creator_tools::director_studio",
+      "scopeMapper": "none",
+      "refreshRequirement": "uiAck",
+      "replaySemantics": "idempotentReceipt"
+    },
+    {
       "toolId": "director.scene.publish",
+      "actionType": null,
+      "receiptKind": "mutation",
+      "outcomeStates": [
+        "applied",
+        "rejected",
+        "unknown"
+      ],
+      "transactionGrade": "singleDbTransaction",
+      "receiptMapper": "creator_tools::director_studio",
+      "scopeMapper": "toolScope",
+      "refreshRequirement": "scopes",
+      "replaySemantics": "idempotentReceipt",
+      "scopeCollections": [
+        "fcProjectGraph",
+        "clipsWork"
+      ]
+    },
+    {
+      "toolId": "director.library.remove",
+      "actionType": null,
+      "receiptKind": "mutation",
+      "outcomeStates": [
+        "applied",
+        "rejected",
+        "unknown"
+      ],
+      "transactionGrade": "singleDbTransaction",
+      "receiptMapper": "creator_tools::director_studio",
+      "scopeMapper": "toolScope",
+      "refreshRequirement": "scopes",
+      "replaySemantics": "idempotentReceipt",
+      "scopeCollections": [
+        "fcProjectGraph",
+        "clipsWork"
+      ]
+    },
+    {
+      "toolId": "director.library.rename",
       "actionType": null,
       "receiptKind": "mutation",
       "outcomeStates": [

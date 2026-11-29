@@ -74,6 +74,8 @@
   --success: #22c55e;
   --success-bg: rgba(34,197,94,0.1);
   --warning: #f59e0b;
+  --hover-tip-highlight-bg: #ffe066;
+  --hover-tip-highlight-text: #000;
   --danger: #ef4444;
   --danger-bg: rgba(239,68,68,0.1);
   --danger-bg-hover: rgba(239,68,68,0.18);
@@ -1270,6 +1272,40 @@ button:disabled{
 .video-input-thumb-row:hover .video-input-thumb-card img{
   transform:scale(1.04);
 }
+.media-thumb-overlay{
+  background:color-mix(in srgb, var(--media-overlay) 75%, transparent);
+  border:1px solid color-mix(in srgb, var(--primary-fg) 40%, transparent)!important;
+  color:var(--primary-fg);
+}
+.media-thumb-reference-badge{
+  position:absolute;
+  left:6px;
+  bottom:6px;
+  z-index:1;
+  display:inline-flex;
+  align-items:center;
+  max-width:calc(100% - 12px);
+  min-height:24px;
+  box-sizing:border-box;
+  padding:0 6px;
+  border-radius:6px;
+  font-size:var(--text-xs);
+  font-weight:600;
+  line-height:1.2;
+  white-space:nowrap;
+}
+.media-thumb-reference-badge span{
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+button.media-thumb-reference-badge{
+  inset:6px 40px auto auto;
+  max-width:calc(100% - 72px);
+}
+button.media-thumb-reference-badge:hover,
+button.media-thumb-reference-badge:focus-visible{
+  background:var(--media-overlay);
+}
 .media-thumb-exclude,
 .media-thumb-insert-reference{
   opacity:.78;
@@ -1882,7 +1918,8 @@ html.ic-canvas-tile-grabbing [data-ic-canvas-root] * {
   }
 }
 
-/* Sidebar TAB task lights: opacity only (INV-SIDEBAR-TASK-LIGHT) */
+/* Running indicators use CSS even when Windows disables system animations. */
+/* Sidebar TAB task lights change opacity only (INV-SIDEBAR-TASK-LIGHT). */
 @keyframes sidebar-task-breathe {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.35; }
@@ -1892,8 +1929,18 @@ html.ic-canvas-tile-grabbing [data-ic-canvas-root] * {
   animation: sidebar-task-breathe 2.4s ease-in-out infinite;
 }
 
+@keyframes sidebar-task-tile-breathe {
+  50% { background-color: color-mix(in srgb, var(--success) 16%, var(--surface3)); }
+}
+
+.sidebar-task-tile-breathe {
+  background-color: color-mix(in srgb, var(--success) 42%, var(--surface3));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--success) 60%, var(--surface3));
+  animation: sidebar-task-tile-breathe 2.4s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .sidebar-task-light-breathe {
+  .sidebar-task-light-breathe[data-task-light-tone="queued"] {
     animation: none;
     opacity: 0.7;
   }

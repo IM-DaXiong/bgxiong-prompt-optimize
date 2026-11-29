@@ -302,10 +302,6 @@ fn actual_sent_prompt(body: &Value, messages: &[TextTransportMessage]) -> String
     parts.join("\n\n")
 }
 
-/// Optional hook so the host can apply a prepared structured-output envelope
-/// without this crate depending on `sha2` / `prepared_schema`.
-pub type StructuredBodyHook = dyn Fn(&mut Value) -> Result<(), String> + Send + Sync;
-
 pub async fn messages_completion_prepared(
     service: &TextServiceConfig,
     messages: &[TextTransportMessage],
@@ -338,20 +334,21 @@ pub async fn messages_completion_prepared_on(
     max_tokens: Option<u32>,
     response_format_json: bool,
     on_audit: Option<&dyn Fn(&str)>,
-    apply_structured: Option<&StructuredBodyHook>,
+    output_schema: Option<&Value>,
     poster: &dyn TextHttpPoster,
     error_mapper: Option<&crate::types::TextHttpErrorMapper>,
 ) -> Result<crate::openai::ChatCompletionOutput, String> {
-    if response_format_json && apply_structured.is_none() {
-        // Anthropic Messages has no json_object wire field; contract stays prompt-side.
+    let envelope = output_schema.map(crate::minimax_result::ResultEnvelope::new).transpose()?;
+    if envelope.is_some() && !response_format_json {
+        return Err("MINIMAX_STRUCTURED_JSON_MODE_REQUIRED".into());
     }
     let max_tokens_u32 = require_protocol_max_tokens(max_tokens)?;
     let api_key = service.require_api_key()?;
     let model = resolve_model(service);
     let url = anthropic_messages_url(&resolve_base_url(service));
     let mut body = build_request_body(&model, messages, temperature, thinking, max_tokens_u32)?;
-    if let Some(hook) = apply_structured {
-        hook(&mut body)?;
+    if let Some(contract) = &envelope {
+        contract.apply(&mut body, thinking.is_some_and(|t| t.enabled))?;
     }
     let sent = actual_sent_prompt(&body, messages);
     if let Some(audit) = on_audit {
@@ -371,7 +368,11 @@ pub async fn messages_completion_prepared_on(
         .post_json(request, service.timeout_secs)
         .await?;
     if res.is_success() {
-        let (content, finish_reason, raw) = parse_anthropic_message_response(&res.body)?;
+        let (content, finish_reason, raw) = match envelope {
+            Some(contract) => crate::minimax_result::parse_prepared_output_response(&res.body, &contract)
+                .map_err(|error| format!("{}: {}", error.code, error.message))?,
+            None => parse_anthropic_message_response(&res.body)?,
+        };
         return Ok(crate::openai::ChatCompletionOutput {
             content,
             raw,
@@ -469,6 +470,32 @@ mod tests {
             .headers
             .iter()
             .any(|(k, v)| k == "anthropic-version" && v == "2023-06-01"));
+    }
+
+    #[test]
+    fn contract_reaches_wire_and_requires_text_on_every_row() {
+        let schema = json!({"type":"object","properties":{"lines":{"type":"array","items":{
+            "type":"object","required":["text"],"properties":{"text":{"type":"string","minLength":1}}
+        }}},"required":["lines"]});
+        for (last, valid) in [(json!({"text":"Second shot"}), true), (json!({}), false),
+                               (json!({"text":null}), false), (json!({"text":2}), false)] {
+            let input = json!({"lines":[{"text":"First shot"},last]});
+            let body = json!({"stop_reason":"tool_use","content":[{"type":"tool_use",
+                "name":"submit_result","input":input}]}).to_string();
+            let poster = FakePoster::new(200, body);
+            let result = block_on_ready(messages_completion_prepared_on(
+                &svc(), &[user("two shots")], None, None, Some(256), true,
+                None, Some(&schema), &poster, None,
+            ));
+            let sent = poster.recorded();
+            assert_eq!(sent.len(), 1);
+            assert_eq!(sent[0].body["tools"][0]["input_schema"], schema);
+            if valid {
+                assert_eq!(serde_json::from_str::<Value>(&result.unwrap().content).unwrap(), input);
+            } else {
+                assert!(result.unwrap_err().contains("lines[1].text"));
+            }
+        }
     }
 
     #[test]
