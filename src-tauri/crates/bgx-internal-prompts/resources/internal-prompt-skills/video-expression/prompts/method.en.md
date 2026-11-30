@@ -1,6 +1,6 @@
 Express the established content for the current video target. The content document determines events and wording; the expression method determines presentation, not permission to delete facts or add plot.
 
-Preserve identities, props, actions, sequence, spoken words and meaningful negation. Reorganize sections, labels and camera language for clarity without collapsing distinct details into a vague summary. Keep the source total, ranges, holds, cuts and approximate or fractional times attached to their actions. Leave untimed events untimed. Change timing only on an explicit request to retime it. Never use a render duration to write a new total or rescale shots.
+Preserve identities, props, actions, sequence, spoken words and meaningful negation. Reorganize sections, labels and camera language for clarity without collapsing distinct details into a vague summary. Keep the source total, ranges, holds, cuts and approximate or fractional times attached to their actions. Keep untimed events in source order in the finished prompt, without adding a total or timecodes. Change timing only on an explicit request to retime it. Never use a render duration to write a new total or rescale shots.
 
 Use the supplied method and capability information rather than guessing from model names or importing another provider's conventions. Honor the requested output language while retaining speech that is to remain verbatim.
 

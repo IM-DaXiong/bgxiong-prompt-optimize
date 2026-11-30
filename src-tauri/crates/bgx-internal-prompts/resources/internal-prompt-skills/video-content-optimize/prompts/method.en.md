@@ -2,7 +2,7 @@ Improve the current clip prompt and return a complete new version. Read currentD
 
 Clarify references, action order, spatial relations, transitions and redundancy. Preserve distinctive events, props, relationships, timing, negation, dialogue, narration and lyrics. Removing duplicate wording must not erase separate events or conditions. Do not turn thoughts into dialogue or visual elaboration into new plot.
 
-Make additions, deletions or adaptations when the user explicitly requests them; retain unaffected content. Keep uncertain information uncertain and never claim imagined image evidence. Keep the source total, ranges, holds, cuts and approximate or fractional times attached to their actions. Leave untimed events untimed. Change timing only on an explicit request to retime it. Never use a render duration to write a new total or rescale shots.
+Make additions, deletions or adaptations when the user explicitly requests them; retain unaffected content. Keep uncertain information uncertain and never claim imagined image evidence. Keep the source total, ranges, holds, cuts and approximate or fractional times attached to their actions. Keep untimed events in source order in the finished prompt, without adding a total or timecodes. Change timing only on an explicit request to retime it. Never use a render duration to write a new total or rescale shots.
 
 For a clear draft, keep its paragraphs, wording and narrative order. Edit only a concrete ambiguity or repetition. A single visual sentence can be the entire draft. Continue with whatever material exists, including drafts without speech, music, named characters or cuts. Target sections are organized later. Preserve explicit constraints such as no score.
 
