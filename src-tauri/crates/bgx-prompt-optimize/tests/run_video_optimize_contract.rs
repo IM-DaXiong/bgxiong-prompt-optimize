@@ -657,6 +657,33 @@ fn round_reply(mother: &str, expression: &str) -> Result<TextReply, OptimizeErro
 }
 
 #[test]
+fn returned_mother_contains_expression_expansion_after_serialization() {
+    use serde_json::{from_str, from_value, json, to_value, Value};
+    let mut request = optimize_case("generic", 1, "text_to_video", &[], vec![]);
+    let original = mother();
+    request.existing_mother = Some(original.clone());
+    request.mother_author = None;
+    request.expansion_policy = Some(from_value(json!({
+        "mode":"allow", "userInstructions":"",
+        "sources":[{"sourceId":"method:content:test","role":"content","stableId":"user:test",
+            "packageDigest":"test","declaration":"allow","resourceRefs":[],"ruleText":"Describe the camera."}]
+    })).unwrap());
+    let mut expression: Value = from_str(VALID_EXPRESSION_REPLY).unwrap();
+    expression["proposedFacts"] = json!([{"factId":"new-camera","shotId":"s1","kind":"camera",
+        "semanticSlot":"camera","polarity":"positive","text":"The camera rises.","entityRefIds":[],"sourceRef":"method:content:test"}]);
+    expression["lines"][0]["factIds"] = json!(["f1","new-camera"]);
+    expression["lines"][0]["text"] = json!("She walks. The camera rises.");
+    let mut model = RecordingCompleter::new(vec![round_reply(MOTHER_AUTHOR_REPLY, &expression.to_string())]);
+    let result = run_video_optimize(request, &mut model).unwrap();
+    assert_eq!(result.final_prompt.as_deref(), Some("She walks. The camera rises."));
+    let saved = to_value(result.mother.expect("expanded mother returned for writeback")).unwrap();
+    let facts = saved["shots"][0]["facts"].as_array().unwrap();
+    assert_eq!(facts.len(), original.shots[0].facts.len() + 1);
+    assert_eq!(facts.last().unwrap()["text"], "The camera rises.");
+    assert_eq!(facts.last().unwrap()["provenance"], "skill_expansion");
+}
+
+#[test]
 fn final_round_replaces_mother_and_expression_together_even_when_unpassed() {
     let request = optimize_case("generic", 1, "text_to_video", &[], Vec::new());
     let mut first = round_reply(MOTHER_AUTHOR_REPLY, VALID_EXPRESSION_REPLY).unwrap();
