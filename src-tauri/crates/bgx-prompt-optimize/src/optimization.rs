@@ -1,3 +1,4 @@
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::error::{error_codes, OptimizeError};
@@ -8,60 +9,69 @@ use crate::FrozenSkillBytes;
 const MAX_MODEL_REQUESTS: u8 = 10;
 const REQUEST_LIMIT_KEY: &str = "bgx-max-model-requests";
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum StopReason {
     ModelStopped,
     RequestLimit,
     InvalidDecision,
-    Interrupted(String),
+    Interrupted,
+    Paused,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RoundRecord {
+    pub round: u8,
+    pub passed: Option<bool>,
+    pub proceed: Option<bool>,
+    pub forced_continue: bool,
+    pub feedback: String,
+    pub body: String,
+    pub body_truncated: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OptimizationHistory {
+    pub budget_skill: Option<String>,
+    pub min_requests: u8,
+    pub request_limit: u8,
+    pub requests: u8,
+    pub stop_reason: StopReason,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error_code: Option<String>,
+    pub rounds: Vec<RoundRecord>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct OptimizationResult {
     pub body: String,
     pub reply: TextReply,
-    pub passed: Option<bool>,
-    pub requests: u8,
-    pub request_limit: u8,
-    pub stop_reason: StopReason,
+    pub optimization: OptimizationHistory,
 }
 
-fn request_limit(skill: &FrozenSkillBytes) -> Result<u8, OptimizeError> {
-    crate::skill_material::verify_method_digest(skill)?;
-    let parsed = bgx_agent_skills_core::frontmatter::parse_skill_md(skill.body.as_bytes());
-    parsed
-        .parsed
-        .as_ref()
-        .and_then(|skill| {
-            skill
-                .frontmatter
-                .metadata_pairs
-                .iter()
-                .find(|(key, _)| key == REQUEST_LIMIT_KEY)
-        })
-        .and_then(|(_, value)| parse_request_limit(value))
-        .ok_or_else(|| {
-            OptimizeError::new(
-                error_codes::INTERNAL_PROMPT_CONFIG,
-                "所选 Skill 必须在 metadata 中声明正整数 bgx-max-model-requests",
-            )
-        })
-}
-
-fn parse_request_limit(value: &str) -> Option<u8> {
-    if !value.bytes().all(|byte| byte.is_ascii_digit()) {
-        return None;
+fn budget(skill: &FrozenSkillBytes) -> Result<(u8, u8), OptimizeError> {
+    use bgx_agent_skills_core::frontmatter::{parse_skill_md, NodeKind};
+    let invalid = || OptimizeError::new(error_codes::INTERNAL_PROMPT_CONFIG, "所选 Skill 的轮数须为带引号的正整数，下限不能超过上限");
+    let parsed = parse_skill_md(skill.body.as_bytes()).parsed.ok_or_else(invalid)?;
+    let fm = &parsed.frontmatter;
+    let NodeKind::Map(entries) = &fm.doc.node(fm.metadata_node().ok_or_else(invalid)?).kind else {
+        return Err(invalid());
+    };
+    let digits = |key: &str| {
+        entries.iter().find(|(k, _)| fm.doc.as_str(*k) == Some(key)).map(|(_, v)| {
+            fm.doc.as_str(*v).filter(|s| s.bytes().all(|b| b.is_ascii_digit()))
+                .map(|s| s.trim_start_matches('0')).filter(|s| !s.is_empty()).ok_or_else(invalid)
+        }).transpose()
+    };
+    let high = digits(REQUEST_LIMIT_KEY)?.ok_or_else(invalid)?;
+    let low = digits("bgx-min-model-requests")?.unwrap_or("1");
+    if (low.len(), low) > (high.len(), high) {
+        return Err(invalid());
     }
-    let digits = value.trim_start_matches('0');
-    if digits.is_empty() {
-        return None;
-    }
-    Some(
-        digits
-            .parse::<u8>()
-            .unwrap_or(MAX_MODEL_REQUESTS)
-            .min(MAX_MODEL_REQUESTS),
-    )
+    let capped = |s: &str| s.parse::<u8>().unwrap_or(MAX_MODEL_REQUESTS).min(MAX_MODEL_REQUESTS);
+    Ok((capped(low), capped(high)))
 }
 
 pub(crate) fn response_schema() -> Value {
@@ -89,33 +99,47 @@ pub(crate) fn response_schema_with_artifacts(artifacts: Option<&Value>) -> Value
 /// Executes a frozen optimization request. Each port completion must send at most one request.
 pub fn execute<'a>(
     original: TextCall,
+    // The budget owner comes first. Other participating methods only supply verified material.
     skills: impl IntoIterator<Item = &'a FrozenSkillBytes>,
     completer: &mut impl TextCompleter,
 ) -> Result<OptimizationResult, OptimizeError> {
+    execute_until(original, skills, completer, |_| false)
+}
+
+pub fn execute_until<'a>(
+    original: TextCall,
+    skills: impl IntoIterator<Item = &'a FrozenSkillBytes>,
+    completer: &mut impl TextCompleter,
+    pause_after: impl Fn(&TextReply) -> bool,
+) -> Result<OptimizationResult, OptimizeError> {
     let mut skills = skills.into_iter();
-    let request_limit = match skills.next() {
-        Some(first) => skills.try_fold(request_limit(first)?, |limit, skill| {
-            request_limit(skill).map(|value| value.min(limit))
-        })?,
-        None => 1,
+    let owner = skills.next();
+    for skill in owner.into_iter().chain(skills) {
+        crate::skill_material::verify_method_digest(skill)?;
+    }
+    let (min_requests, request_limit) = owner.map(budget).transpose()?.unwrap_or((1, 1));
+    let mut history = OptimizationHistory {
+        budget_skill: owner.map(|skill| skill.stable_id.clone()),
+        min_requests, request_limit, requests: 0, stop_reason: StopReason::ModelStopped,
+        error_code: None, rounds: Vec::new(),
     };
     let schema = response_schema_with_artifacts(original.schema.as_ref());
-    let mut latest: Option<OptimizationResult> = None;
+    let mut latest: Option<(String, TextReply)> = None;
     let mut feedback = String::new();
     for requests in 1..=request_limit {
         let mut messages = original.messages.clone();
         messages.push(TextMessage {
             role: "system".into(),
             content: json!(format!(
-                "以上材料定义写作任务和正文。最终回复只能是一个符合下列 schema 的 JSON 对象。body 是完整可用正文，passed 是自评结论，continue 是是否再请求一轮，feedback 是下一轮修改意见。模板里的结构化数据只能放在对应的 artifacts 字段，禁止和 body 并列使用 lines 或 shots。\n{schema}"
+                "round={requests}, minRounds={min_requests}, maxRounds={request_limit}。以上材料定义写作任务和正文。最终回复只能是一个符合下列 schema 的 JSON 对象。body 是完整可用正文，passed 是自评结论，continue 是是否再请求一轮，feedback 是下一轮修改意见。模板里的结构化数据只能放在对应的 artifacts 字段，禁止和 body 并列使用 lines 或 shots。\n{schema}"
             )),
         });
-        if let Some(previous) = &latest {
+        if let Some((previous_body, previous_reply)) = &latest {
             messages.push(TextMessage {
                 role: "user".into(),
                 content: json!(json!({
-                    "previousBody": previous.body,
-                    "previousArtifacts": serde_json::from_str::<Value>(&previous.reply.content).ok().and_then(|reply| reply.get("artifacts").cloned()),
+                    "previousBody": previous_body,
+                    "previousArtifacts": serde_json::from_str::<Value>(&previous_reply.content).ok().and_then(|reply| reply.get("artifacts").cloned()),
                     "feedback": feedback,
                 })
                 .to_string()),
@@ -123,6 +147,8 @@ pub fn execute<'a>(
         }
         completer.check_cancel()?;
         (original.check_cancel)()?;
+        completer.round_started(requests, request_limit)?;
+        history.requests = requests;
         let reply = completer.complete_once(TextCall {
             messages,
             json_mode: true,
@@ -165,31 +191,31 @@ pub fn execute<'a>(
                 if error.code == error_codes::OPTIMIZE_CANCELLED {
                     return Err(error);
                 }
-                let Some(mut result) = latest else {
+                let Some((body, reply)) = latest else {
                     return Err(error);
                 };
-                result.requests = requests;
-                result.stop_reason = StopReason::Interrupted(error.code);
-                return Ok(result);
+                history.stop_reason = StopReason::Interrupted;
+                history.error_code = Some(error.code);
+                return Ok(OptimizationResult { body, reply, optimization: history });
             }
         };
-        let stop_reason = match proceed {
-            Some(false) => StopReason::ModelStopped,
-            Some(true) => StopReason::RequestLimit,
-            None => StopReason::InvalidDecision,
-        };
-        let result = OptimizationResult {
-            body,
-            reply,
-            passed,
-            requests,
-            request_limit,
-            stop_reason,
-        };
-        if proceed != Some(true) || requests == request_limit {
-            return Ok(result);
+        let paused = pause_after(&reply);
+        let forced_continue = !paused && requests < min_requests && proceed != Some(true);
+        let end = body.floor_char_boundary(16 * 1024);
+        history.rounds.push(RoundRecord {
+            round: requests, passed, proceed, forced_continue, feedback: notes.clone(),
+            body: body[..end].to_owned(), body_truncated: end < body.len(),
+        });
+        if paused || (!forced_continue && proceed != Some(true)) || requests == request_limit {
+            history.stop_reason = match (paused, proceed) {
+                (true, _) => StopReason::Paused,
+                (_, Some(true)) => StopReason::RequestLimit,
+                (_, Some(false)) => StopReason::ModelStopped,
+                (_, None) => StopReason::InvalidDecision,
+            };
+            return Ok(OptimizationResult { body, reply, optimization: history });
         }
-        latest = Some(result);
+        latest = Some((body, reply));
         feedback = notes;
     }
     unreachable!("request limit is positive and the final round always returns")
@@ -292,6 +318,52 @@ mod tests {
         }
     }
 
+    fn with_min(minimum: &str, max: &str) -> FrozenSkillBytes {
+        let mut method = skill(max);
+        method.body = method.body.replace("metadata:", &format!("metadata:\n  bgx-min-model-requests: {minimum}"));
+        method.package_digest = bgx_agent_skills_core::digest::package_digest([("SKILL.md", method.body.as_bytes())]);
+        method
+    }
+
+    #[test]
+    fn minimum_pause_and_cancel_are_observable_per_round() {
+        struct Replies { calls: u8, decision: Option<bool>, cancel_after: u8 }
+        impl TextCompleter for Replies {
+            fn check_cancel(&self) -> Result<(), OptimizeError> {
+                if self.calls == self.cancel_after { return Err(crate::text_port::cancelled_error()); }
+                Ok(())
+            }
+            fn complete(&mut self, call: TextCall) -> Result<TextReply, OptimizeError> {
+                self.calls += 1;
+                assert!(call.messages[1].content.as_str().unwrap()
+                    .contains(&format!("round={}, minRounds=3, maxRounds=6", self.calls)));
+                let mut value = json!({"body": "侠".repeat(6000), "passed":true});
+                if let Some(decision) = self.decision { value["continue"] = json!(decision); }
+                Ok(TextReply { content:value.to_string(), finish_reason:None, raw_json:None })
+            }
+        }
+        let content = with_min("\"3\"", "6");
+        let format = skill("3");
+        for decision in [Some(false), None] {
+            let mut replies = Replies { calls:0, decision, cancel_after:99 };
+            let result = execute(call(), [&content, &format], &mut replies).unwrap();
+            let rows = &result.optimization.rounds;
+            assert_eq!(rows.iter().map(|r| r.forced_continue).collect::<Vec<_>>(), [true,true,false]);
+            assert!(rows.iter().all(|r| r.body_truncated && r.body.len() <= 16384));
+            assert_eq!(result.body.len(), 18000);
+            replies.calls = 0;
+            let paused = execute_until(call(), [&content], &mut replies, |_| true).unwrap();
+            assert_eq!(paused.optimization.stop_reason, StopReason::Paused);
+            assert_eq!(replies.calls, 1);
+            assert!(!paused.optimization.rounds[0].forced_continue);
+            replies.calls = 0;
+            replies.cancel_after = 1;
+            assert_eq!(execute(call(), [&content], &mut replies).unwrap_err().code, error_codes::OPTIMIZE_CANCELLED);
+        }
+        for invalid in ["0", "3", "\"7\"", "\"1.5\""] {
+            assert!(budget(&with_min(invalid, "6")).is_err());
+        }
+    }
     fn call() -> TextCall {
         TextCall {
             messages: vec![TextMessage {
@@ -327,15 +399,15 @@ mod tests {
             };
             let result = execute(call(), Some(&skill(limit)), &mut model).unwrap();
             assert_eq!(model.calls, expected);
-            assert_eq!(usize::from(result.requests), expected);
+            assert_eq!(usize::from(result.optimization.requests), expected);
             assert_eq!(result.body, format!("draft {expected}"));
-            assert_eq!(result.stop_reason, reason);
-            assert_eq!(result.passed, Some(false));
+            assert_eq!(result.optimization.stop_reason, reason);
+            assert_eq!(result.optimization.rounds.last().unwrap().passed, Some(false));
         }
     }
 
     #[test]
-    fn a_multi_skill_request_respects_the_smallest_declared_budget() {
+    fn content_method_controls_the_budget() {
         let mut model = Model {
             calls: 0,
             fail_at: None,
@@ -343,10 +415,10 @@ mod tests {
         };
         let format = skill("6");
         let content = skill("2");
-        let result = execute(call(), [&format, &content], &mut model).unwrap();
+        let result = execute(call(), [&content, &format], &mut model).unwrap();
         assert_eq!(model.calls, 2);
         assert_eq!(result.body, "draft 2");
-        assert_eq!(result.stop_reason, StopReason::RequestLimit);
+        assert_eq!(result.optimization.stop_reason, StopReason::RequestLimit);
     }
 
     #[test]
@@ -358,10 +430,12 @@ mod tests {
         };
         let result = execute(call(), Some(&skill("3")), &mut model).unwrap();
         assert_eq!(result.body, "draft 1");
-        assert_eq!(result.requests, 2);
+        assert_eq!(result.optimization.rounds.len(), 1);
+        assert_eq!(result.optimization.error_code.as_deref(), Some("TEST_TIMEOUT"));
+        assert_eq!(result.optimization.requests, 2);
         assert_eq!(
-            result.stop_reason,
-            StopReason::Interrupted("TEST_TIMEOUT".into())
+            result.optimization.stop_reason,
+            StopReason::Interrupted
         );
 
         model.calls = 0;

@@ -32,6 +32,7 @@ pub use image_job::{
     ImageOptimizeRequest, ImageOptimizeResult, SubmittedImage, TextVisionCaps, VisionChannel,
 };
 pub use literary_job::{LiteraryOptimizeRequest, LiteraryOptimizeResult};
+pub use optimization::{OptimizationHistory, RoundRecord, StopReason};
 pub use projectors::{
     compiler_registry, production_registry, ProjectorIdentity, ProjectorInputMode, ProjectorRegistry,
 };

@@ -57,6 +57,7 @@ pub struct ImageOptimizeRequest {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ImageOptimizeResult {
+    pub optimization: crate::OptimizationHistory,
     pub optimized_prompt: String,
     pub raw_reply: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]

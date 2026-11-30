@@ -156,6 +156,7 @@ pub struct VideoOptimizePending {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct VideoOptimizeResult {
+    pub optimization: crate::OptimizationHistory,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub draft: Option<bgx_video_prompt_contract::projection::VideoPromptProjectionDraft>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -193,8 +194,9 @@ impl VideoOptimizeResult {
     }
 }
 
-fn expression_result(mother: DocumentDraftV1, value: VideoExpressionResult) -> VideoOptimizeResult {
+fn expression_result(mother: DocumentDraftV1, value: VideoExpressionResult, optimization: crate::OptimizationHistory) -> VideoOptimizeResult {
     VideoOptimizeResult {
+        optimization,
         draft: value.draft,
         rejected: value.rejected,
         final_prompt: value.final_prompt,
@@ -516,7 +518,7 @@ pub fn run_video_optimize<C: TextCompleter>(
     )?);
     messages.push(TextMessage {
         role: "system".into(),
-        content: json!("在同一轮提供目标格式的完整正文 body 和结构化 artifacts。若提供了已有母版，只表达该母版，否则同时生成 artifacts.mother。表达对象写入 artifacts.expression，引用同一母版的事实与引文 ID，素材引用用输入给出的编号。按格式 Skill 对正文自评。"),
+        content: json!("在同一轮提供目标格式的完整正文 body 和结构化 artifacts。若提供了已有母版，只表达该母版，否则同时生成 artifacts.mother。表达对象写入 artifacts.expression，引用同一母版的事实与引文 ID，素材引用用输入给出的编号。有内容方法时按内容方法本轮清单自评内容，按格式 Skill 自评格式。"),
     });
     let round = crate::optimization::execute(
         TextCall {
@@ -527,7 +529,7 @@ pub fn run_video_optimize<C: TextCompleter>(
             check_cancel: no_cancel,
             image_count_policy: crate::text_port::TextImageCountPolicy::ModelCapability,
         },
-        std::iter::once(&request.format_method).chain(request.content_method.as_ref()),
+        request.content_method.iter().chain(std::iter::once(&request.format_method)),
         completer,
     )?;
     let raw: Value = serde_json::from_str(&round.reply.content)
@@ -551,16 +553,16 @@ pub fn run_video_optimize<C: TextCompleter>(
             shot_item_schema,
         );
         let Ok(parts) = partition_author_outcome(&mother_author.expected_shot_ids, &draft, &issues) else {
-            return Ok(body_only_video_result(round.body));
+            return Ok(body_only_video_result(round.body, round.optimization));
         };
         if parts.iter().any(|part| part.pending_reason.is_some()) {
-            return Ok(body_only_video_result(round.body));
+            return Ok(body_only_video_result(round.body, round.optimization));
         }
         DocumentDraftV1 {
             shots: parts.into_iter().filter_map(|part| part.draft).collect(),
         }
     } else {
-        return Ok(body_only_video_result(round.body));
+        return Ok(body_only_video_result(round.body, round.optimization));
     };
     let expression_template = request
         .templates
@@ -598,13 +600,21 @@ pub fn run_video_optimize<C: TextCompleter>(
             finish_reason: round.reply.finish_reason.clone(), raw_json: None }),
     );
     match result {
-        Ok(result) if result.final_prompt.is_some() => Ok(expression_result(mother, result)),
-        _ => Ok(body_only_video_result(round.body)),
+        Ok(result) if result.final_prompt.is_some() => {
+            let mother = match &result.draft {
+                Some(draft) => bgx_video_prompt_contract::expanded_document(&mother, draft, request.expansion_policy.as_ref())
+                    .map_err(|code| OptimizeError::new(code.clone(), code))?,
+                None => mother,
+            };
+            Ok(expression_result(mother, result, round.optimization))
+        }
+        _ => Ok(body_only_video_result(round.body, round.optimization)),
     }
 }
 
-fn body_only_video_result(body: String) -> VideoOptimizeResult {
+fn body_only_video_result(body: String, optimization: crate::OptimizationHistory) -> VideoOptimizeResult {
     VideoOptimizeResult {
+        optimization,
         draft: None,
         rejected: None,
         final_prompt: Some(body),

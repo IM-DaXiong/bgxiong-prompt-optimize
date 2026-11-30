@@ -43,6 +43,7 @@ pub struct OptimizeReceipt {
 #[serde(rename_all = "camelCase")]
 pub struct OptimizeOutput {
     pub optimized_prompt: String,
+    pub optimization: crate::OptimizationHistory,
     pub receipt: OptimizeReceipt,
 }
 
@@ -177,13 +178,14 @@ pub fn optimize(
             materials,
         )?)),
     };
-    let optimized_prompt = match optimize_frozen(request, text)? {
-        FrozenResult::Image(result) => result.optimized_prompt,
-        FrozenResult::Literary(result) => result.prompt,
+    let (optimized_prompt, optimization) = match optimize_frozen(request, text)? {
+        FrozenResult::Image(result) => (result.optimized_prompt, result.optimization),
+        FrozenResult::Literary(result) => (result.prompt, result.optimization),
         FrozenResult::Video(result) => {
-            result.readable_prompt().ok_or_else(|| result.rejected
-                .map(|rejected| OptimizeError::new(rejected.code, no_final_prompt().message))
-                .unwrap_or_else(no_final_prompt))?
+            let prompt = result.readable_prompt().ok_or_else(|| result.rejected.as_ref()
+                .map(|rejected| OptimizeError::new(rejected.code.clone(), no_final_prompt().message))
+                .unwrap_or_else(no_final_prompt))?;
+            (prompt, result.optimization)
         }
     };
     if optimized_prompt.trim().is_empty() {
@@ -191,6 +193,7 @@ pub fn optimize(
     }
     text.check_cancel()?;
     Ok(OptimizeOutput {
+        optimization,
         optimized_prompt,
         receipt: OptimizeReceipt {
             request_id: id.into(),

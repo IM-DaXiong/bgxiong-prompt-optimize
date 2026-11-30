@@ -58,6 +58,10 @@ pub struct TextReply {
 pub trait TextCompleter {
     fn complete(&mut self, call: TextCall) -> Result<TextReply, OptimizeError>;
 
+    fn round_started(&mut self, _round: u8, _limit: u8) -> Result<(), OptimizeError> {
+        Ok(())
+    }
+
     /// One optimization round consumes one actual model request.
     fn complete_once(&mut self, call: TextCall) -> Result<TextReply, OptimizeError> {
         self.complete(call)

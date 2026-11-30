@@ -1,7 +1,7 @@
 {
-  "sourceCommit": "0a4a98cce7e3a29f3a7aeead5a22eb8f769694da",
+  "sourceCommit": "b7d718b6a895ff38949791bb2b0ae933ef73ae35",
   "hostVersion": "0.6.1202",
-  "treeSha256": "0811525920d272b78a52fd0ed82576b9bbb559d9b9f7a8ff085f3c9644d86a0e",
+  "treeSha256": "47becf8a112b764683222949e2dc0d6fddcf8a39d4e0c04ea432b37465677ed4",
   "files": {
     "packages/app-contracts/v1/adapter-v2-installation.schema.json": "6f55b49cf0025edc0a2de121925a9af9288055cd1f8020dc88db3056d12fd132",
     "packages/app-contracts/v1/agent-skill-display-name.json": "b45006cba71c3212bebafa6f245b74f5965f322294f6f1bc026a4b4795009675",
@@ -10,7 +10,7 @@
     "packages/app-contracts/v1/agent-skill-management-tools.schema.json": "9eecc59a0bc8442086c5249b7881bdc9282284907f6ee3c783ac0e5465c11791",
     "packages/app-contracts/v1/agent-skill-tools.schema.json": "964854cbe60bfc8fdf185d18ee3baf34a1798c873fad3a46a866b8e5cdb76625",
     "packages/app-contracts/v1/agent-skill-worker.json": "c6a7b425eb7d1a79fd091db448f5cbedf2d9cc4275741768237345a9a4cdb55a",
-    "packages/app-contracts/v1/agent-skills.json": "fb27baa089a2ee3a5dbe40b2c2394ad5132009a7a7424ec8ecbaa186f6fe2320",
+    "packages/app-contracts/v1/agent-skills.json": "205d262be98591bb4345cc8fd6ad8abd849d6b4f6ff93c70fb0156ec8cdfabcc",
     "packages/app-contracts/v1/asr.json": "d0197b86669792bda3f3b65a56ec7949b7f746b26e1128190f2bf1da4b78c245",
     "packages/app-contracts/v1/asr.schema.json": "7f746ceecb680c6aaa63fc6258cfa297408b8d227cfbd482b222ddafaab2d012",
     "packages/app-contracts/v1/audio-recording.json": "039f715ef80347250ad14528a13f633e0fcda26a50857266fc4470254b82d1e6",

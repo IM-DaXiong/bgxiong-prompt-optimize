@@ -197,6 +197,7 @@ pub fn run_image<C: TextCompleter>(
     )?;
     let reply = result.reply;
     Ok(ImageOptimizeResult {
+        optimization: result.optimization,
         optimized_prompt: result.body,
         raw_reply: reply.content,
         output_incomplete: is_provider_output_truncated(reply.finish_reason.as_deref()),

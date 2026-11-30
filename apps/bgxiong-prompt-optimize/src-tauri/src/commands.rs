@@ -839,6 +839,10 @@ mod tests {
     #[test]
     fn image_output_uses_optimized_prompt() {
         let output = output_from_image(ImageOptimizeResult {
+            optimization: serde_json::from_value(serde_json::json!({
+                "budgetSkill":null,"minRequests":1,"requestLimit":1,"requests":1,"stopReason":"modelStopped",
+                "rounds":[{"round":1,"passed":true,"proceed":false,"forcedContinue":false,"feedback":"","body":"draft","bodyTruncated":false}]
+            })).unwrap(),
             optimized_prompt: "out".into(),
             raw_reply: "raw".into(),
             finish_reason: Some("stop".into()),
@@ -856,6 +860,10 @@ mod tests {
     #[test]
     fn literary_output_uses_prompt_field() {
         let output = output_from_literary(LiteraryOptimizeResult {
+            optimization: serde_json::from_value(serde_json::json!({
+                "budgetSkill":null,"minRequests":1,"requestLimit":1,"requests":1,"stopReason":"modelStopped",
+                "rounds":[{"round":1,"passed":true,"proceed":false,"forcedContinue":false,"feedback":"","body":"draft","bodyTruncated":false}]
+            })).unwrap(),
             prompt: "literary-out".into(),
             raw_reply: "raw".into(),
             finish_reason: None,

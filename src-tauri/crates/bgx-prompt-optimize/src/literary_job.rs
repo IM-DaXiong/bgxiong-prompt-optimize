@@ -25,6 +25,7 @@ pub struct LiteraryOptimizeRequest {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct LiteraryOptimizeResult {
+    pub optimization: crate::OptimizationHistory,
     pub prompt: String,
     pub raw_reply: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -105,6 +106,7 @@ pub fn run_literary<C: crate::text_port::TextCompleter>(
     )?;
     let reply = result.reply;
     Ok(LiteraryOptimizeResult {
+        optimization: result.optimization,
         prompt: result.body,
         raw_reply: reply.content,
         output_incomplete: is_provider_output_truncated(reply.finish_reason.as_deref()),
