@@ -111,6 +111,7 @@ pub struct MotherSourceUnitScope {
 
 /// Host/shell snapshot plus already-collected bytes. No storyId, DbState, or AppHandle.
 pub struct VideoOptimizeRequest {
+    pub capacity: Option<crate::capacity::CapacityContext>,
     pub source_text: String,
     pub change_request: Option<String>,
     pub target_snapshot: serde_json::Value,
@@ -484,6 +485,9 @@ pub fn run_video_optimize<C: TextCompleter>(
             schema.clone()
         };
     }
+    if request.capacity.as_ref().is_some_and(crate::capacity::CapacityContext::assess) {
+        artifact_schema["properties"]["capacity"] = crate::capacity::schema();
+    }
     let response_schema = crate::optimization::response_schema_with_artifacts(Some(&artifact_schema));
     let mut messages = Vec::new();
     if let Some((bind, _)) = &mother_context {
@@ -518,9 +522,9 @@ pub fn run_video_optimize<C: TextCompleter>(
     )?);
     messages.push(TextMessage {
         role: "system".into(),
-        content: json!("在同一轮提供目标格式的完整正文 body 和结构化 artifacts。若提供了已有母版，只表达该母版，否则同时生成 artifacts.mother。表达对象写入 artifacts.expression，引用同一母版的事实与引文 ID，素材引用用输入给出的编号。有内容方法时按内容方法本轮清单自评内容，按格式 Skill 自评格式。"),
+        content: json!("在同一轮提供目标格式的完整正文 body 和结构化 artifacts。有已有母版时以它为底稿，否则同时生成 artifacts.mother。按 expansionPolicy 处理扩写；允许扩写时，新增事实写在 artifacts.expression.proposedFacts，正文引用该事实。表达对象写入 artifacts.expression，引用同一母版的事实与引文 ID，素材引用用输入给出的编号。有内容方法时按内容方法本轮清单自评内容，按格式 Skill 自评格式。"),
     });
-    let round = crate::optimization::execute(
+    let round = crate::capacity::execute(
         TextCall {
             messages,
             json_mode: true,
@@ -531,7 +535,13 @@ pub fn run_video_optimize<C: TextCompleter>(
         },
         request.content_method.iter().chain(std::iter::once(&request.format_method)),
         completer,
+        request.capacity.as_ref(),
     )?;
+    if round.optimization.stop_reason == crate::StopReason::Paused {
+        let mut result = body_only_video_result(round.body, round.optimization);
+        result.final_prompt = None;
+        return Ok(result);
+    }
     let raw: Value = serde_json::from_str(&round.reply.content)
         .map_err(|error| OptimizeError::new(error_codes::IMAGE_PROMPT_OUTPUT_INVALID, error.to_string()))?;
     let mother = if let Some(existing) = request.existing_mother.clone() {

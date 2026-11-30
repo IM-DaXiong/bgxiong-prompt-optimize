@@ -25,6 +25,7 @@ fn run_video_optimize_authors_and_compiles_in_one_request() {
     templates.insert(STAGE_EXPRESSION.to_owned(), expression_template());
 
     let request = VideoOptimizeRequest {
+        capacity: None,
         source_text: "She walks.".into(),
         change_request: None,
         target_snapshot: target_value("generic", 1, "text_to_video"),
@@ -107,6 +108,7 @@ fn run_video_optimize_refuses_unregistered_projector_before_any_complete() {
     templates.insert(STAGE_CONTENT.to_owned(), content_template());
     templates.insert(STAGE_EXPRESSION.to_owned(), expression_template());
     let request = VideoOptimizeRequest {
+        capacity: None,
         source_text: "She walks.".into(),
         change_request: None,
         target_snapshot: target_value("HappyHorse", 1, "text_to_video"),
@@ -193,6 +195,7 @@ fn optimize_case(
     inventory: Vec<bgx_video_prompt_contract::inventory::ReferenceMediaInventoryItem>,
 ) -> VideoOptimizeRequest {
     VideoOptimizeRequest {
+        capacity: None,
         source_text: "She walks.".into(),
         change_request: None,
         target_snapshot: target_with(profile_id, profile_version, input_mode, ids),
@@ -706,4 +709,73 @@ fn final_round_replaces_mother_and_expression_together_even_when_unpassed() {
     assert!(completer.calls[1].contents.join("\n").contains("Keep the red umbrella"));
     assert_eq!(result.final_prompt.as_deref(), Some("She holds a red umbrella."));
     assert_eq!(result.mother.unwrap().shots[0].facts[0].text, "She holds a red umbrella.");
+}
+
+#[test]
+fn capacity_is_decided_from_the_first_reply_across_content_methods() {
+    use bgx_prompt_optimize::capacity::{CapacityContext, SegmentContext, ESTIMATION_GUIDE};
+    use serde_json::{json, Value};
+    let proposal = json!({
+        "requiredSec":21, "userSpecified":false,"reason":"两人需要时间读信并作答",
+        "handoffStates":["信在桌上","读完来信","两人告别"],
+        "segments":[{"title":"读信","durationSec":11,"beats":"甲说：“这封信是你的。”"},
+                    {"title":"告别","durationSec":10,"beats":"乙说：“明早见。”"}]
+    });
+    for (current,required,specified,expected,keep,level) in [
+        (10.,9,false,"fits",0,""),(5.,10,false,"extend",10,""),
+        (10.,21,false,"split",21,"normal"),(20.,18,false,"split",20,"normal"),
+        (10.,42,false,"split",30,"heavy"),(10.,25,true,"userSpecified",0,"")
+    ] {
+        for mode in ["action-fight-prompt","dialogue-content","no-content","project-existing"] {
+            let mut request=optimize_case("generic",1,"text_to_video",&[],vec![]);
+            if !matches!(mode,"no-content"|"project-existing") {
+                let mut content=format_method();
+                content.stable_id=mode.into();
+                request.content_method=Some(content);
+            }
+            if mode=="project-existing" {
+                request.existing_mother=Some(mother());
+                request.mother_author=None;
+            }
+            request.capacity=Some(CapacityContext{current_sec:current,split_sec:15,heavy_sec:30,decision_of_task_id:None,segment:None});
+            let mut reply=round_reply(MOTHER_AUTHOR_REPLY,VALID_EXPRESSION_REPLY).unwrap();
+            let mut body:Value=serde_json::from_str(&reply.content).unwrap();
+            body["artifacts"]["capacity"]=proposal.clone();
+            body["artifacts"]["capacity"]["requiredSec"]=json!(required);
+            body["artifacts"]["capacity"]["userSpecified"]=json!(specified);
+            reply.content=body.to_string();
+            let mut model=RecordingCompleter::new(vec![Ok(reply)]);
+            let result=run_video_optimize(request,&mut model).unwrap();
+            assert!(model.calls[0].schema.as_ref().unwrap().pointer("/properties/artifacts/properties/capacity").is_some());
+            let verdict=result.optimization.capacity.unwrap();
+            assert_eq!(verdict["verdict"],expected);
+            assert_eq!(result.final_prompt.is_none(),matches!(expected,"extend"|"split"));
+            if expected=="split" {
+                assert_eq!(verdict["level"],level);
+                assert_eq!(verdict["keepSingleSec"].as_f64(),Some(keep as f64));
+            } else if expected=="extend" { assert_eq!(verdict["extendToSec"],keep); }
+        }
+    }
+    let base=CapacityContext{current_sec:8.,split_sec:15,heavy_sec:30,decision_of_task_id:None,segment:None};
+    for bad in [json!({"requiredSec":21}),json!({"requiredSec":21,"segments":[],"handoffStates":[]}),{
+        let mut v=proposal.clone();v["segments"][0]["durationSec"]=json!(16);v
+    },{
+        let mut v=proposal.clone();v["handoffStates"]=json!(["桌上"]);v
+    }] { assert_eq!(base.verdict(&bad)["verdict"],"splitInvalid"); }
+    for invalid in [Value::Null,json!({"requiredSec":0}),json!({"requiredSec":5.5})] {
+        assert_eq!(base.verdict(&invalid)["verdict"],"missing");
+    }
+    for (decided,segment,verdict) in [
+        (None,None,"missing"),(Some("task-1".into()),None,"decided"),
+        (None,Some(SegmentContext{index:1,total:2,start_state:"开门".into(),end_state:"落座".into()}),"decided"),
+    ]{
+        let mut request=optimize_case("generic",1,"text_to_video",&[],vec![]);
+        request.capacity=Some(CapacityContext{decision_of_task_id:decided,segment,..base.clone()});
+        let mut model=RecordingCompleter::new(vec![round_reply(MOTHER_AUTHOR_REPLY,VALID_EXPRESSION_REPLY)]);
+        let result=run_video_optimize(request,&mut model).unwrap();
+        assert_eq!(result.optimization.capacity.unwrap()["verdict"],verdict);
+        assert!(result.final_prompt.is_some());
+        assert_eq!(model.calls[0].schema.as_ref().unwrap().pointer("/properties/artifacts/properties/capacity").is_some(),verdict=="missing");
+    }
+    assert!(!ESTIMATION_GUIDE.contains("回合") && !ESTIMATION_GUIDE.contains("招式"));
 }

@@ -41,6 +41,10 @@ pub struct OptimizationHistory {
     pub stop_reason: StopReason,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error_code: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub capacity: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub decision_of_task_id: Option<String>,
     pub rounds: Vec<RoundRecord>,
 }
 
@@ -110,7 +114,7 @@ pub fn execute_until<'a>(
     original: TextCall,
     skills: impl IntoIterator<Item = &'a FrozenSkillBytes>,
     completer: &mut impl TextCompleter,
-    pause_after: impl Fn(&TextReply) -> bool,
+    mut pause_after: impl FnMut(&TextReply) -> bool,
 ) -> Result<OptimizationResult, OptimizeError> {
     let mut skills = skills.into_iter();
     let owner = skills.next();
@@ -121,7 +125,7 @@ pub fn execute_until<'a>(
     let mut history = OptimizationHistory {
         budget_skill: owner.map(|skill| skill.stable_id.clone()),
         min_requests, request_limit, requests: 0, stop_reason: StopReason::ModelStopped,
-        error_code: None, rounds: Vec::new(),
+        error_code: None, capacity: None, decision_of_task_id: None, rounds: Vec::new(),
     };
     let schema = response_schema_with_artifacts(original.schema.as_ref());
     let mut latest: Option<(String, TextReply)> = None;

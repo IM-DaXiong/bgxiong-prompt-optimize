@@ -515,6 +515,7 @@ fn run_video_job(
         .map(|value| value.trim().to_owned())
         .filter(|value| !value.is_empty());
     let request = VideoOptimizeRequest {
+        capacity: None,
         source_text: input.source_text.clone(),
         change_request: change_request.clone(),
         target_snapshot: built.snapshot,

@@ -3,6 +3,7 @@
 //! supplements of 2026-11-16. Function bodies come from lane A true-source
 //! ports. Do not invent a second API.
 
+pub mod capacity;
 pub mod error;
 pub mod hosts;
 pub mod image_job;

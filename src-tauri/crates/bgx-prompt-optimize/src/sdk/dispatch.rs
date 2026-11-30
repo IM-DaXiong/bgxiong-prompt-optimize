@@ -253,6 +253,7 @@ fn video_request(
     .map(|task| materials.template(task).map(|bytes| (task.into(), bytes)))
     .collect::<Result<_, _>>()?;
     Ok(VideoOptimizeRequest {
+        capacity: None,
         source_text: source.clone(),
         change_request: None,
         target_snapshot: snapshot,
