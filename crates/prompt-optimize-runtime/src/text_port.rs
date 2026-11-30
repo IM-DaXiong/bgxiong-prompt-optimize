@@ -664,6 +664,107 @@ mod tests {
     }
 
     #[test]
+    fn optimization_round_uses_the_selected_wire_submission() {
+        struct RecordingPoster {
+            response: String,
+            requests: Mutex<Vec<Value>>,
+        }
+
+        impl TextHttpPoster for RecordingPoster {
+            fn post_json(
+                &self,
+                request: bgx_text_http::PreparedJsonPost,
+                _: Option<u64>,
+            ) -> bgx_text_http::openai::shared::PostFuture {
+                self.requests.lock().unwrap().push(request.body);
+                let body = self.response.clone();
+                Box::pin(async move { Ok(bgx_text_http::HttpTextResponse { status: 200, body }) })
+            }
+        }
+
+        struct OptimizerExit<'a> {
+            config: ShellConfig,
+            poster: &'a RecordingPoster,
+        }
+
+        impl TextCompleter for OptimizerExit<'_> {
+            fn complete(&mut self, call: TextCall) -> Result<TextReply, OptimizeError> {
+                let messages = map_transport_messages(&call.messages)?;
+                dispatch(
+                    &self.config.provider_kind,
+                    &self.config,
+                    text_service_config_from_shell(&self.config),
+                    &messages,
+                    call.json_mode,
+                    call.schema.as_ref(),
+                    None,
+                    Some(8192),
+                    TextImageCountPolicy::AsSubmitted,
+                    self.poster,
+                    call.check_cancel,
+                )
+            }
+        }
+
+        let result = serde_json::json!({
+            "body":"穿蓝色外套的人站在窗旁。","passed":true,"continue":false,"feedback":""
+        });
+        for (kind, reply, accepted) in [
+            ("text_minimax_m3", serde_json::json!({"stop_reason":"tool_use","content":[
+                {"type":"tool_use","id":"toolu_test","name":"submit_result","input":result}
+            ]}), true),
+            ("text_minimax_m3", serde_json::json!({"stop_reason":"end_turn","content":[
+                {"type":"text","text":result.to_string()}
+            ]}), false),
+            ("text_openai_compat", serde_json::json!({"choices":[
+                {"finish_reason":"stop","message":{"content":result.to_string()}}
+            ]}), true),
+        ] {
+            let poster = RecordingPoster {
+                response: reply.to_string(),
+                requests: Mutex::new(Vec::new()),
+            };
+            let mut config = cloud_config(kind, "https://example.invalid");
+            if kind == "text_minimax_m3" {
+                config.model = Some("MiniMax-M3".into());
+            }
+            let mut exit = OptimizerExit { config, poster: &poster };
+            let output = bgx_prompt_optimize::optimization::execute(
+                text_call(serde_json::json!("人物在窗旁，穿蓝外套")),
+                None,
+                &mut exit,
+            );
+            let requests = poster.requests.lock().unwrap();
+            let [request] = requests.as_slice() else { panic!("expected exactly one request") };
+            let system = if kind == "text_minimax_m3" {
+                assert_eq!(request["tool_choice"], serde_json::json!({"type":"auto"}));
+                let tools = request["tools"].as_array().unwrap();
+                assert_eq!(tools.len(), 1);
+                assert_eq!(tools[0]["name"], "submit_result");
+                assert_eq!(tools[0]["input_schema"]["required"],
+                    serde_json::json!(["body","passed","continue","feedback"]));
+                assert!(request.get("response_format").is_none());
+                let system = request["system"].as_str().unwrap();
+                assert_eq!(system.matches("恰好调用 submit_result").count(), 1);
+                system
+            } else {
+                assert_eq!(request["response_format"]["type"], "json_object");
+                assert!(request.get("tools").is_none());
+                request["messages"].as_array().unwrap().iter()
+                    .find(|message| message["role"] == "system").unwrap()["content"].as_str().unwrap()
+            };
+            assert!(system.contains("按本次接口指定的方式提交"));
+            assert!(!system.contains("最终回复只能是一个符合下列 schema 的 JSON 对象"));
+            assert!(system.contains("body 是完整可用正文"));
+            if accepted {
+                assert_eq!(output.unwrap().body, result["body"].as_str().unwrap());
+            } else {
+                assert!(output.unwrap_err().message.contains("结构化通道"));
+            }
+        }
+    }
+
+    #[test]
     fn text_service_config_keeps_provider_and_only_a_positive_timeout() {
         let mut cfg = cloud_config("text_qwen", "https://example.invalid");
         let mapped = text_service_config_from_shell(&cfg);

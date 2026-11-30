@@ -135,7 +135,7 @@ pub fn execute_until<'a>(
         messages.push(TextMessage {
             role: "system".into(),
             content: json!(format!(
-                "round={requests}, minRounds={min_requests}, maxRounds={request_limit}。以上材料定义写作任务和正文。最终回复只能是一个符合下列 schema 的 JSON 对象。body 是完整可用正文，passed 是自评结论，continue 是是否再请求一轮，feedback 是下一轮修改意见。模板里的结构化数据只能放在对应的 artifacts 字段，禁止和 body 并列使用 lines 或 shots。\n{schema}"
+                "round={requests}, minRounds={min_requests}, maxRounds={request_limit}。以上材料定义写作任务和正文。按本次接口指定的方式提交符合下列 schema 的结果值。body 是完整可用正文，passed 是自评结论，continue 是是否再请求一轮，feedback 是下一轮修改意见。若 schema 声明了 artifacts，模板里的结构化数据只能放在该字段内，禁止和 body 并列使用 lines 或 shots。\n{schema}"
             )),
         });
         if let Some((previous_body, previous_reply)) = &latest {
