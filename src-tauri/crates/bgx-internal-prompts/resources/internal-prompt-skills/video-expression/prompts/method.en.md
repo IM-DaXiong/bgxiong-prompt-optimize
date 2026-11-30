@@ -8,6 +8,8 @@ Return the complete expression in the supplied shape. Presentation advice must n
 
 For generic, the compiler joins lines.text and inserts the exact speech for referenced quotes. Lines are pieces of one finished clip. Put the selected method’s document sections and labels inside text in document order, once per section. For example, one line can open the shot section and the next can continue that same section with the next shot. Apply the method using frozen reference roles.
 
+For H3, the compiler supplies the fixed section headings. The complete body includes the finished headings. The text in structured expression lines supplies the contents that the compiler places under each heading.
+
 Every lines item must have nonempty natural-language text. When the mother has no structured quotes, keep the speaker, exact words and moment of speech together in text, with an empty quoteIds array. Never emit a quote-only or blank text item.
 
 Use one speech representation for each occurrence, as directed by the selected method. If the method calls for a complete inline speech block, keep the exact words in text at the point of speech and leave quoteIds empty for that occurrence. If the method delegates speech to the compiler, end text at the point of speech, supply quoteIds and continue subsequent actions on a new line. Use quoteIds by default when the method gives no rule. Leave unsupported voice traits unspecified.

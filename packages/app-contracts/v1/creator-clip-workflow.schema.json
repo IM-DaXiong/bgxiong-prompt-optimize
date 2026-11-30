@@ -1024,6 +1024,9 @@
                 "$ref": "#/definitions/RestructureChange"
               },
               {
+                "$ref": "#/definitions/SplitFromTaskChange"
+              },
+              {
                 "$ref": "#/definitions/UndoRestructureChange"
               },
               {
@@ -1269,6 +1272,18 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "splitMeta": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["index", "total", "durationSec", "startState", "endState"],
+          "properties": {
+            "index": { "type": "integer", "minimum": 1, "maximum": 8 },
+            "total": { "type": "integer", "minimum": 2, "maximum": 8 },
+            "durationSec": { "type": "integer", "minimum": 1, "maximum": 15 },
+            "startState": { "type": "string", "minLength": 1 },
+            "endState": { "type": "string", "minLength": 1 }
+          }
+        },
         "nodeId": {
           "type": "string",
           "minLength": 1
@@ -1357,6 +1372,16 @@
         "type",
         "request"
       ]
+    },
+    "SplitFromTaskChange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "nodeId", "taskId"],
+      "properties": {
+        "type": { "const": "splitFromTask" },
+        "nodeId": { "type": "string", "minLength": 1 },
+        "taskId": { "type": "string", "minLength": 1 }
+      }
     },
     "UndoRestructureChange": {
       "type": "object",

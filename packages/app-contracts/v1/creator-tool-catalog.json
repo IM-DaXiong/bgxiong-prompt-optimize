@@ -89,59 +89,6 @@
   },
   "tools": [
     {
-      "id": "scene.design.read",
-      "group": "clipWorkflow",
-      "effectClass": "read",
-      "billingClass": "none",
-      "revisionRequired": false,
-      "undo": "none",
-      "requestPolicy": "businessRead",
-      "owner": "creator_tools::scene_design_actions",
-      "wave": "CLIP",
-      "description": "Read episode scene design plans, run status, and ordinary image-node associations.",
-      "available": true,
-      "discovery": {
-        "summary": "Read episode scene design plans, run status, and ordinary image-node associations.",
-        "aliases": [
-          "剧集场景图",
-          "场景方案",
-          "关联图片"
-        ],
-        "requiredRuleIds": [],
-        "relatedToolIds": [
-          "clip.workflow.read",
-          "scene.design.change.prepare"
-        ]
-      }
-    },
-    {
-      "id": "scene.design.change.prepare",
-      "group": "clipWorkflow",
-      "effectClass": "prepare",
-      "billingClass": "localFree",
-      "revisionRequired": true,
-      "undo": "none",
-      "requestPolicy": "businessWrite",
-      "owner": "creator_tools::scene_design_actions",
-      "wave": "CLIP",
-      "description": "Prepare a scene design draft, prompt edits, frame generation, spatial-master approval or stop. Apply with change.apply. Use scene.design.read for progress. Starting the model steps may incur cost.",
-      "available": true,
-      "discovery": {
-        "summary": "Prepare a scene design draft, prompt edits, frame generation, spatial-master approval or stop. Apply with change.apply. Use scene.design.read for progress. Starting the model steps may incur cost.",
-        "aliases": [
-          "生成剧集场景图",
-          "整组再生成",
-          "补生成场景机位",
-          "确认俯视总图"
-        ],
-        "requiredRuleIds": [],
-        "relatedToolIds": [
-          "clip.workflow.read",
-          "change.apply"
-        ]
-      }
-    },
-    {
       "id": "skills.online.check",
       "group": "skillLibrary",
       "effectClass": "read",
@@ -2417,7 +2364,10 @@
           "记忆 经验 偏好"
         ],
         "requiredRuleIds": [],
-        "relatedToolIds": ["memory.get", "memory.search"]
+        "relatedToolIds": [
+          "memory.get",
+          "memory.search"
+        ]
       }
     },
     {

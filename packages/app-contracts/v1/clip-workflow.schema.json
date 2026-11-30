@@ -994,6 +994,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "targetImageNodeId": { "type": "string", "minLength": 1 },
         "artifactId": {
           "type": "string",
           "minLength": 1
