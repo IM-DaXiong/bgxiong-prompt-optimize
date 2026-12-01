@@ -246,13 +246,13 @@ impl<'a> OptimizationInput<'a> {
             messages: vec![
                 TextMessage {
                     role: "system".into(),
-                    content: json!(format!("根据用户要求整理提示词。保留原稿事实、对白、歌词、画面文字和事件时序。素材编号以实际绑定为准。{}",
-                        method.map(|method| format!("\n\n{method}")).unwrap_or_default())),
+                    content: json!("根据用户要求整理提示词。保留原稿事实、对白、歌词、画面文字和事件时序。素材编号以实际绑定为准。selectedMethod 中的写作及输出格式要求仅用于编写 body。整个优化结果遵循本次接口的提交要求。"),
                 },
                 TextMessage {
                     role: "user".into(),
                     content: json!(json!({
                         "originalPrompt": self.source,
+                        "selectedMethod": method,
                         "instruction": self.instruction,
                         "target": target,
                         "boundMedia": media
