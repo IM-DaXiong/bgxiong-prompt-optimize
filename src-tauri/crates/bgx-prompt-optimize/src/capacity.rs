@@ -42,6 +42,69 @@ pub fn schema() -> Value {
     }})
 }
 
+pub const MIN_SEGMENTS: usize = 2;
+pub const MAX_SEGMENTS: usize = 8;
+pub const MIN_SEGMENT_SECONDS: u32 = 1;
+
+/// The confirmation request asks for a plan, while the first request can return just an estimate.
+pub fn segment_plan_schema(max_seconds: u32) -> Value {
+    let mut value = schema();
+    let fields = value["properties"].as_object_mut().expect("capacity schema properties");
+    for field in ["requiredSec", "userSpecified", "reason"] {
+        fields.remove(field);
+    }
+    let segments = fields.get_mut("segments").expect("capacity segments");
+    segments["minItems"] = json!(MIN_SEGMENTS);
+    segments["maxItems"] = json!(MAX_SEGMENTS);
+    segments["items"]["properties"]["durationSec"]["minimum"] = json!(MIN_SEGMENT_SECONDS);
+    segments["items"]["properties"]["durationSec"]["maximum"] = json!(max_seconds);
+    let states = fields.get_mut("handoffStates").expect("capacity handoffs");
+    states["minItems"] = json!(MIN_SEGMENTS + 1);
+    states["maxItems"] = json!(MAX_SEGMENTS + 1);
+    value["required"] = json!(["segments", "handoffStates"]);
+    value
+}
+
+/// Structural problems are useful for repair and display. They do not determine whether to keep a reply.
+pub fn segment_plan_problems(raw: &Value, max_seconds: u32) -> Vec<String> {
+    let mut problems = Vec::new();
+    let segments = raw["segments"].as_array();
+    let states = raw["handoffStates"].as_array();
+    if let Some(segments) = segments {
+        if !(MIN_SEGMENTS..=MAX_SEGMENTS).contains(&segments.len()) {
+            problems.push(format!("segments: expected {MIN_SEGMENTS}–{MAX_SEGMENTS}, got {}", segments.len()));
+        }
+        for (index, segment) in segments.iter().enumerate() {
+            for key in ["title", "beats"] {
+                if !segment[key].as_str().is_some_and(|text| !text.trim().is_empty()) {
+                    problems.push(format!("segments[{index}].{key}: expected nonempty text"));
+                }
+            }
+            if !segment["durationSec"].as_u64().is_some_and(|seconds|
+                (u64::from(MIN_SEGMENT_SECONDS)..=u64::from(max_seconds)).contains(&seconds)) {
+                problems.push(format!("segments[{index}].durationSec: expected integer {MIN_SEGMENT_SECONDS}–{max_seconds}, got {}", segment["durationSec"]));
+            }
+        }
+    } else {
+        problems.push("segments: expected array".into());
+    }
+    if let Some(states) = states {
+        if let Some(segments) = segments {
+            if states.len() != segments.len() + 1 {
+                problems.push(format!("handoffStates: expected {} for {} segments, got {}", segments.len() + 1, segments.len(), states.len()));
+            }
+        }
+        for (index, state) in states.iter().enumerate() {
+            if !state.as_str().is_some_and(|text| !text.trim().is_empty()) {
+                problems.push(format!("handoffStates[{index}]: expected nonempty text"));
+            }
+        }
+    } else {
+        problems.push("handoffStates: expected array".into());
+    }
+    problems
+}
+
 impl CapacityContext {
     pub fn assess(&self) -> bool {
         self.decision_of_task_id.is_none() && self.segment.is_none()
@@ -68,23 +131,14 @@ impl CapacityContext {
                 json!(seconds)
             };
             decision["verdict"] = json!("splitInvalid");
-            if let (Ok(segments), Ok(states)) = (
-                serde_json::from_value::<Vec<Segment>>(raw["segments"].clone()),
-                serde_json::from_value::<Vec<String>>(raw["handoffStates"].clone()),
-            ) {
-                if (2..=8).contains(&segments.len())
-                    && states.len() == segments.len() + 1
-                    && states.iter().all(|s| !s.trim().is_empty())
-                    && segments.iter().all(|s| {
-                        !s.title.trim().is_empty()
-                            && !s.beats.trim().is_empty()
-                            && (1..=self.split_sec).contains(&s.duration_sec)
-                    })
-                {
-                    decision["verdict"] = json!("split");
-                    decision["segments"] = json!(segments);
-                    decision["handoffStates"] = json!(states);
-                }
+            if segment_plan_problems(raw, self.split_sec).is_empty() {
+                decision["verdict"] = json!("split");
+                let segments = serde_json::from_value::<Vec<Segment>>(raw["segments"].clone())
+                    .expect("validated segment plan");
+                decision["segments"] = json!(segments);
+                decision["handoffStates"] = raw["handoffStates"].clone();
+            } else if raw.get("segments").is_some() || raw.get("handoffStates").is_some() {
+                decision["draft"] = json!({"segments": raw["segments"], "handoffStates": raw["handoffStates"]});
             }
         } else if seconds as f64 > self.current_sec {
             decision["verdict"] = json!("extend");
