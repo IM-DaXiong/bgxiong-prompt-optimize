@@ -1,0 +1,46 @@
+{
+  "contractVersion": 1,
+  "surfaceLabels": {
+    "clipCanvas": "surfaceClipCanvas",
+    "freeCanvas": "surfaceFreeCanvas",
+    "story": "surfaceStory",
+    "dialogue": "surfaceDialogue",
+    "cast": "surfaceCast",
+    "asset": "surfaceAsset",
+    "audio": "surfaceAudio",
+    "transcription": "surfaceTranscription",
+    "workflow": "surfaceWorkflow",
+    "media": "surfaceMedia",
+    "tasks": "surfaceTasks",
+    "model": "surfaceModel",
+    "delivery": "surfaceDelivery",
+    "motion": "surfaceMotion"
+  },
+  "activityLabels": {
+    "generate": "activityGenerate",
+    "promptOptimize": "activityPromptOptimize",
+    "tts": "activityTts",
+    "batch": "activityBatch",
+    "edit": "activityEdit",
+    "upscale": "activityUpscale",
+    "collect": "activityCollect",
+    "analyze": "activityAnalyze",
+    "transcribe": "activityTranscribe",
+    "export": "activityExport",
+    "separate": "activitySeparate",
+    "mix": "activityMix",
+    "inspect": "activityInspect",
+    "batchUpscale": "activityBatchUpscale"
+  },
+  "requiredText": [
+    "locationTitle"
+  ],
+  "nodeRequiredText": [
+    "nodeId",
+    "subjectTitle"
+  ],
+  "canvasSurfaces": [
+    "freeCanvas",
+    "clipCanvas"
+  ]
+}

@@ -11,5 +11,3 @@ Use the supplied shotId and order facts by the source timeline. Each fact has a 
 `{"shots":[{"shotId":"S1","facts":[{"factId":"a1","kind":"action","text":"The worker looks up and says, ‘Put the box here.’ Her colleague keeps moving boxes."}]}]}`
 
 Use the real shotId from this request. Continue with picture and sound when the source has no speech. Use a separate quote slot only for an existing structured source that supplies it and whose output contract explicitly allows it.
-
-Preserve numbered references at the original mention of the person, object or setting. Use the source text and declared uses to associate each original picture number with its subject and scoped use. Preserve independent shot instructions about that subject. For a bound portrait, set or product, identify the subject, the scoped use and the actual picture number once. Reuse the subject label in shots and describe actions and changes. Keep independent source constraints such as dimensions, placement and exceptions. Omit inventories of features already supplied by the image. Never infer an unassigned role.

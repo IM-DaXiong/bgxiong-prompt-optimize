@@ -134,7 +134,8 @@
   gap: 3px;
 }
 
-.ui-chrome-textarea__history:has(button) + .ui-chrome-textarea__font-size {
+.ui-chrome-textarea__history:has(button) + .ui-chrome-textarea__font-size,
+.ui-chrome-textarea__font-size--after-history {
   left: calc(6px + var(--textarea-history-icon-box));
 }
 

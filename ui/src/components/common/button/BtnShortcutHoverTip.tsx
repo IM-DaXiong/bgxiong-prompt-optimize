@@ -2,7 +2,7 @@
  * INV-UI-BTN-07: body-portal shortcut hover chip (fade in/out, chord text only).
  */
 import { useEffect, useLayoutEffect, useState, type RefObject } from "react";
-import { createPortal } from "react-dom";
+import { WindowLayerDecoration } from "../../modal/WindowLayer";
 import { MODAL_Z_INDEX } from "../../modal/modalZIndex";
 import { typographyRefs } from "../../../theme/typographyScale";
 
@@ -51,7 +51,8 @@ export function BtnShortcutHoverTip(props: {
 
   if (!present || !box || typeof document === "undefined") return null;
 
-  return createPortal(
+  return (
+    <WindowLayerDecoration>
     <span
       role="tooltip"
       aria-hidden
@@ -76,7 +77,7 @@ export function BtnShortcutHoverTip(props: {
       }}
     >
       {label}
-    </span>,
-    hostRef.current?.closest('dialog[open]') ?? document.body,
+    </span>
+    </WindowLayerDecoration>
   );
 }

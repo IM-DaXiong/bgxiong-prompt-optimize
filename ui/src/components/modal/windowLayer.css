@@ -1,0 +1,26 @@
+[data-window-layer-host] {
+  position: fixed;
+  inset: 0;
+  z-index: 10950;
+  isolation: isolate;
+  pointer-events: none;
+}
+
+[data-window-layer] {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  outline: none;
+}
+
+[data-window-layer] > * {
+  pointer-events: auto;
+}
+
+.window-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.45);
+}

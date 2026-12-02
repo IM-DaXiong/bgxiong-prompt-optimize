@@ -24,6 +24,18 @@
             "zh": "SKILL.md",
             "en": "prompts/method.en.md"
           }
+        },
+        {
+          "fileByLanguage": {
+            "zh": "../shared/video-segment-plan.zh.md",
+            "en": "../shared/video-segment-plan.en.md"
+          }
+        },
+        {
+          "fileByLanguage": {
+            "zh": "../shared/media-prompt-layout.zh.md",
+            "en": "../shared/media-prompt-layout.en.md"
+          }
         }
       ]
     },

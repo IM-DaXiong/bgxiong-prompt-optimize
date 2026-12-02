@@ -41,7 +41,13 @@
         "environmentPrompt",
         "clipDraft",
         "framePlan",
-        "framePrompt"
+        "framePrompt",
+        "splitCanvasVideo",
+        "optimizeCanvasVideo",
+        "adoptSplitFrame",
+        "optimizeCanvasPrompt",
+        "generateSplitImage",
+        "generateSplitVideo"
       ]
     },
     "WriteMode": {
@@ -76,7 +82,8 @@
         "chapter",
         "scene",
         "shot",
-        "canvasVideo"
+        "canvasVideo",
+        "freeCanvasNode"
       ]
     },
     "Phase": {
@@ -107,6 +114,7 @@
         "SC_SKILL_INCOMPATIBLE",
         "SC_RESPONSE_JSON",
         "SC_RESPONSE_SCHEMA",
+        "SC_NO_USABLE_CONTENT",
         "SC_OUTPUT_TRUNCATED",
         "SC_IDENTITY_REFERENCE",
         "SC_STORAGE_FAILED",
@@ -375,6 +383,26 @@
             "nodeId": {
               "type": "string",
               "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "projectId",
+            "nodeId"
+          ],
+          "properties": {
+            "kind": {
+              "const": "freeCanvasNode"
+            },
+            "projectId": {
+              "$ref": "#/definitions/Id"
+            },
+            "nodeId": {
+              "$ref": "#/definitions/Id"
             }
           }
         }
@@ -2285,6 +2313,9 @@
             "kind": {
               "const": "clips"
             },
+            "placement": {
+              "$ref": "#/definitions/ClipDraftPlacement"
+            },
             "targets": {
               "type": "array",
               "items": {
@@ -2391,6 +2422,104 @@
             },
             "options": {
               "$ref": "clip-workflow.schema.json#/definitions/ClipFrameOptions"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "target",
+            "sourceTaskId",
+            "settings",
+            "promptSettings"
+          ],
+          "properties": {
+            "kind": {
+              "const": "splitCanvasVideo"
+            },
+            "target": {
+              "$ref": "#/definitions/CanvasVideoGenerationTarget"
+            },
+            "sourceTaskId": {
+              "$ref": "#/definitions/Id"
+            },
+            "settings": {
+              "$ref": "#/definitions/StageSettings"
+            },
+            "promptSettings": {
+              "$ref": "#/definitions/StageSettings"
+            },
+            "generation": {
+              "$ref": "#/definitions/SplitGeneration"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "projectId",
+            "nodeId",
+            "expectedPromptDigest",
+            "sourceTaskId",
+            "settings",
+            "promptSettings"
+          ],
+          "properties": {
+            "kind": {
+              "const": "splitFreeCanvasVideo"
+            },
+            "projectId": {
+              "$ref": "#/definitions/Id"
+            },
+            "nodeId": {
+              "$ref": "#/definitions/Id"
+            },
+            "expectedPromptDigest": {
+              "$ref": "#/definitions/Digest"
+            },
+            "sourceTaskId": {
+              "$ref": "#/definitions/Id"
+            },
+            "settings": {
+              "$ref": "#/definitions/StageSettings"
+            },
+            "promptSettings": {
+              "$ref": "#/definitions/StageSettings"
+            },
+            "generation": {
+              "$ref": "#/definitions/SplitGeneration"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "projectId",
+            "settings",
+            "targets"
+          ],
+          "properties": {
+            "kind": {
+              "const": "optimizeCanvasPrompts"
+            },
+            "projectId": {
+              "$ref": "#/definitions/Id"
+            },
+            "settings": {
+              "$ref": "#/definitions/StageSettings"
+            },
+            "targets": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/definitions/BatchPromptTarget"
+              }
             }
           }
         }
@@ -2865,6 +2994,9 @@
               "type": "null"
             }
           ]
+        },
+        "capacityDecisionTaskId": {
+          "$ref": "#/definitions/Id"
         }
       }
     },
@@ -2925,6 +3057,10 @@
               "type": "null"
             }
           ]
+        },
+        "capacityPending": {
+          "type": "integer",
+          "minimum": 0
         }
       }
     },
@@ -5078,6 +5214,28 @@
         "contractChanged"
       ]
     },
+    "ClipDraftPlacement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workspaceId", "chapterId", "viewport"],
+      "properties": {
+        "workspaceId": { "$ref": "#/definitions/Id" },
+        "chapterId": { "$ref": "#/definitions/Id" },
+        "anchorNodeId": { "$ref": "#/definitions/Id" },
+        "viewport": { "$ref": "#/definitions/ClipDraftViewport" }
+      }
+    },
+    "ClipDraftViewport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "w", "h"],
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "w": { "type": "number", "exclusiveMinimum": 0 },
+        "h": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
     "ClipsGenerateArgs": {
       "type": "object",
       "additionalProperties": false,
@@ -5092,6 +5250,9 @@
       "properties": {
         "kind": {
           "const": "clips"
+        },
+        "placement": {
+          "$ref": "#/definitions/ClipDraftPlacement"
         },
         "targets": {
           "type": "array",
@@ -5244,6 +5405,202 @@
         },
         "digest": {
           "$ref": "#/definitions/Digest"
+        }
+      }
+    },
+    "BatchPromptReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "token",
+        "mediaKind",
+        "label"
+      ],
+      "properties": {
+        "token": {
+          "type": "string"
+        },
+        "mediaKind": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "bindingId": {
+          "type": "string"
+        },
+        "sourceKind": {
+          "type": "string"
+        },
+        "mediaRelativePath": {
+          "type": "string"
+        },
+        "audioUsage": {
+          "type": "string"
+        },
+        "itemId": {
+          "type": "string"
+        },
+        "declaredEntityKind": {
+          "type": "string"
+        },
+        "declaredIdentity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "entityKind",
+            "entityId"
+          ],
+          "properties": {
+            "entityKind": {
+              "type": "string"
+            },
+            "entityId": {
+              "type": "string"
+            }
+          }
+        },
+        "ordinalWithinKind": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "transportRole": {
+          "type": "string"
+        }
+      }
+    },
+    "BatchPromptVideo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "videoProviderKind",
+        "intentInputMode",
+        "referenceMediaInventory"
+      ],
+      "properties": {
+        "videoProviderKind": {
+          "type": "string"
+        },
+        "videoModelId": {
+          "type": "string"
+        },
+        "intentInputMode": {
+          "type": "string"
+        },
+        "durationSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "referenceMediaInventory": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/BatchPromptReference"
+          }
+        },
+        "formatStableId": {
+          "type": "string"
+        },
+        "formatPackageDigest": {
+          "type": "string"
+        },
+        "userInstructions": {
+          "type": "string"
+        }
+      }
+    },
+    "BatchPromptTarget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "nodeId",
+        "kind",
+        "sourceText",
+        "expectedPromptDigest",
+        "imageReferences"
+      ],
+      "properties": {
+        "nodeId": {
+          "$ref": "#/definitions/Id"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "image",
+            "video"
+          ]
+        },
+        "sourceText": {
+          "type": "string"
+        },
+        "expectedPromptDigest": {
+          "$ref": "#/definitions/Digest"
+        },
+        "skillId": {
+          "type": "string"
+        },
+        "skillDigest": {
+          "type": "string"
+        },
+        "imageReferences": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "video": {
+          "$ref": "#/definitions/BatchPromptVideo"
+        },
+        "decisionOfTaskId": {
+          "$ref": "#/definitions/Id"
+        }
+      }
+    },
+    "SplitGenerationSettings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "modelSelection",
+        "taskType",
+        "parameters"
+      ],
+      "properties": {
+        "modelSelection": {
+          "$ref": "#/definitions/ModelSelection"
+        },
+        "taskType": {
+          "type": "string",
+          "minLength": 1
+        },
+        "parameters": {
+          "type": "object",
+          "additionalProperties": {}
+        },
+        "adapterParameters": {
+          "type": "object",
+          "additionalProperties": {}
+        },
+        "adapterSelection": {
+          "type": "object",
+          "additionalProperties": {}
+        },
+        "operationInput": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      }
+    },
+    "SplitGeneration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "image"
+      ],
+      "properties": {
+        "image": {
+          "$ref": "#/definitions/SplitGenerationSettings"
+        },
+        "video": {
+          "$ref": "#/definitions/SplitGenerationSettings"
         }
       }
     }

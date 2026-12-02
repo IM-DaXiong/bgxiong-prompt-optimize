@@ -229,6 +229,8 @@ pub fn official_image_template() -> FrozenSkillBytes {
             IMAGE_METHOD_EN.to_owned(),
         ),
         ("shared/source-fidelity.md".into(), include_str!("../../../bgx-internal-prompts/resources/internal-prompt-skills/shared/source-fidelity.md").to_owned()),
+        ("shared/media-prompt-layout.zh.md".into(), include_str!("../../../bgx-internal-prompts/resources/internal-prompt-skills/shared/media-prompt-layout.zh.md").to_owned()),
+        ("shared/media-prompt-layout.en.md".into(), include_str!("../../../bgx-internal-prompts/resources/internal-prompt-skills/shared/media-prompt-layout.en.md").to_owned()),
         (
             "shared/request-guidance.zh.md".into(),
             GUIDANCE_ZH.to_owned(),

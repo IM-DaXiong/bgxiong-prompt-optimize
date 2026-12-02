@@ -44,6 +44,7 @@
         "kind"
       ],
       "properties": {
+        "catalogOnly": {"type": "boolean"},
         "referenceId": {
           "type": "string",
           "minLength": 1
@@ -97,6 +98,7 @@
             "role",
             "prop",
             "reference",
+            "voice",
             "environment"
           ]
         }
@@ -265,6 +267,7 @@
         "clips"
       ],
       "properties": {
+        "materialPlan": {},
         "clips": {
           "type": "array",
           "items": {
@@ -315,6 +318,8 @@
         "promptText"
       ],
       "properties": {
+        "plannedNodeIds": {},
+        "newNodes": {},
         "promptText": {
           "type": "string",
           "minLength": 1
@@ -730,6 +735,9 @@
             "kind": {
               "const": "framePlan"
             },
+            "receipt": {
+              "$ref": "#/definitions/ClipFrameReceipt"
+            },
             "reply": {
               "$ref": "#/definitions/ClipFramePlanReply"
             },
@@ -848,7 +856,6 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "storyId",
         "workspaceId",
         "nodeId",
         "promptText",
@@ -910,6 +917,10 @@
               "type": "null"
             }
           ]
+        },
+        "aspectRatio": {
+          "type": "string",
+          "minLength": 1
         }
       }
     },
@@ -994,7 +1005,10 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "targetImageNodeId": { "type": "string", "minLength": 1 },
+        "targetImageNodeId": {
+          "type": "string",
+          "minLength": 1
+        },
         "artifactId": {
           "type": "string",
           "minLength": 1
@@ -1166,6 +1180,9 @@
         },
         "automaticPromptsPaused": {
           "type": "boolean"
+        },
+        "receipt": {
+          "$ref": "#/definitions/ClipFrameReceipt"
         }
       },
       "required": [
@@ -1232,6 +1249,38 @@
         "nextAfterOrdinal"
       ]
     },
+    "ClipFrameReceipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "adoptedRound",
+        "stopReason",
+        "reviewPassed",
+        "structuralGapCount",
+        "summary"
+      ],
+      "properties": {
+        "adoptedRound": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "stopReason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reviewPassed": {
+          "type": "boolean"
+        },
+        "structuralGapCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
     "ClipFrameDiagnostic": {
       "type": "object",
       "additionalProperties": false,
@@ -1254,7 +1303,15 @@
             "ambiguousBoundary",
             "clipEndpointsNotReused",
             "middleBudgetExceeded",
-            "promptBudgetExceeded"
+            "promptBudgetExceeded",
+            "structuralItemRemoved",
+            "truncatedReceipt",
+            "unstructuredPrompt",
+            "reviewNotPassed",
+            "stoppedAtRound",
+            "roundRegressed",
+            "aspectRatioUnavailable",
+            "receiptStatus"
           ]
         },
         "scope": {
@@ -1336,10 +1393,18 @@
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["kind", "nodeId"],
+          "required": [
+            "kind",
+            "nodeId"
+          ],
           "properties": {
-            "kind": { "const": "canvasNode" },
-            "nodeId": { "type": "string", "minLength": 1 }
+            "kind": {
+              "const": "canvasNode"
+            },
+            "nodeId": {
+              "type": "string",
+              "minLength": 1
+            }
           }
         }
       ]

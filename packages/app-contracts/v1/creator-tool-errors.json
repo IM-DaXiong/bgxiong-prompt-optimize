@@ -3073,6 +3073,11 @@
       "userSpeech": "模型返回的内容不是约定的 JSON，没有保存。可以重新生成。"
     },
     {
+      "code": "SC_NO_USABLE_CONTENT",
+      "userSpeechKey": "creator.error.scNoUsableContent",
+      "userSpeech": "模型没有返回可用内容"
+    },
+    {
       "code": "SC_RESPONSE_SCHEMA",
       "userSpeechKey": "creator.error.scResponseSchema",
       "userSpeech": "模型返回的内容不符合约定结构，没有保存。可以重新生成。"

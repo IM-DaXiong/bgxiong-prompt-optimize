@@ -86,6 +86,8 @@ type BtnPropsBase = {
   shortcutLabel?: string;
   "aria-keyshortcuts"?: string;
   tabIndex?: number;
+  /** Initial focus when the containing WindowLayer opens. */
+  autoFocus?: boolean;
 };
 
 type BtnProps =
@@ -119,6 +121,7 @@ const BtnCore = forwardRef<HTMLButtonElement, BtnProps & { nativeTitle?: string 
       "data-testid": testId,
       role,
       tabIndex,
+      autoFocus,
       "aria-keyshortcuts": ariaKeyShortcuts,
     },
     ref,
@@ -140,6 +143,7 @@ const BtnCore = forwardRef<HTMLButtonElement, BtnProps & { nativeTitle?: string 
         data-testid={testId}
         role={role}
         tabIndex={tabIndex}
+        data-window-layer-initial-focus={autoFocus ? "true" : undefined}
         aria-keyshortcuts={ariaKeyShortcuts}
         aria-busy={ariaBusy === true ? true : undefined}
         style={{

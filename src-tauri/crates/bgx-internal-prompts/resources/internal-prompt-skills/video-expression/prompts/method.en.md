@@ -16,8 +16,8 @@ Use one speech representation for each occurrence, as directed by the selected m
 
 Complete the selected sections. Apply the method’s distinct values for explicit no score and an unspecified score.
 
-Preserve numbered references at the original mention of the person, object or setting. Attach the original picture number to the subject and purpose named in the source. Preserve independent shot instructions about that subject. Only when an unmatched reference is relevant, identify it briefly with a short name at the reference or mention. For a bound portrait, set or product, identify the subject, the scoped use and the actual picture number once. Reuse the subject label in shots and describe actions and changes. Keep independent source constraints such as dimensions, placement and exceptions. Omit inventories of features already supplied by the image. Never infer an unassigned role.
-
 Use the language explicitly requested by the user for this run. Otherwise follow the selected formatMethod’s language for the final prose. Use expressionLanguage only when the method has no language requirement. Source and mother-document language do not set the final prose language. Preserve dialogue, narration, lyrics and visible text verbatim in their original language.
 
 Audio references and structured voice bindings have separate contracts. Keep existing speaker-to-timbre instructions and dialogue from the mother prompt. When taskContext.speakerVoiceBinding is null, preserve the audio citations in the prose and referenceUseIds while omitting speakerVoiceBindings or returning an empty array. A non-null offer permits structured bindings using only the IDs it lists. The host offer determines the scope for every selected writing method.
+
+Keep body and expression line text ready for video generation. Review internally, put the verdict in passed and revision notes in feedback. Omit self-assessments, rewrite commentary and preservation checklists from the finished prompt. Preserve original dialogue, on-screen text and actual shot directions.

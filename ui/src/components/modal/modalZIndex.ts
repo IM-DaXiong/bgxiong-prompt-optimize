@@ -1,22 +1,14 @@
 /**
- * modalZIndex — 全站弹窗 z-index 分层常量。
+ * 画布与旧调用者的局部层级常量。
  *
- * 冻结值，各 Modal 引用常量而非 magic number。
- * 后续新增层级须在此文件登记。
+ * WindowLayer 管理业务弹层的窗口内顺序。旧调用者传入的弹窗层级值不参与该排序。
  *
  * 与片段画布 fixed overlay 阶梯对齐见 segmentCanvasOverlayZIndex.ts：
  * scrubber=10010 · 画布右键=10020 · VIDEO_PLAYER 须 > scrubber。
  */
-import { SEGMENT_CANVAS_Z_DDP_FLOAT, SEGMENT_CANVAS_Z_VIDEO_SCRUBBER } from "../common/overlay/segmentCanvasOverlayZIndex";
 
 /** CanvasLinkDragPreview fixed overlay; version-history modal must sit above it. */
 const CANVAS_LINK_DRAG_PREVIEW_Z = 10001;
-
-/** In-tree canvas chrome ceiling (CanvasTileResizeSizeTip). */
-const IN_TREE_CANVAS_CHROME_Z_CEILING = 10050;
-
-/** Toast layer (Toast.tsx); sidebar float must stay below. */
-const TOAST_Z_REF = 11000;
 
 export const MODAL_Z_INDEX = {
   /** 基础弹窗层级 */
@@ -29,6 +21,9 @@ export const MODAL_Z_INDEX = {
   TEXTAREA_VERSION_HISTORY: 10100,
   /** Opening the native text workbench blocks the originating window, including its modals. */
   TEXTAREA_WORKBENCH_OPEN_LOADING: 10101,
+  /** Dictation body portal tracks its host layer. */
+  TEXT_WORKBENCH_DICTATION: 10102,
+  INLINE_DICTATION: 10090,
   /** 工作台弹窗（分镜/场次/片段） */
   WORKBENCH: 10002,
   /**
@@ -102,6 +97,8 @@ export const MODAL_Z_INDEX = {
    * below Toast (11000) / ModalProvider confirm (11001).
    */
   MODEL_PICKER_DROPDOWN: 10250,
+  /** Model pickers inside the global confirmation dialog render their menu in the document body. */
+  CONFIRM_MODEL_PICKER: 11002,
   /**
    * Installed Content Skill listbox (body portal).
    * Above IMAGE_METADATA (10200); below shortcut hover tip (10300).
@@ -131,141 +128,3 @@ export const MODAL_Z_INDEX = {
   /** 强制更新 Gate（须高于 HTML boot splash 与业务弹层） */
   APP_UPDATE_MANDATORY_GATE: 100001,
 } as const;
-
-const _videoPlayerAboveSegmentScrubber: true =
-  MODAL_Z_INDEX.VIDEO_PLAYER > SEGMENT_CANVAS_Z_VIDEO_SCRUBBER ? true : (false as never);
-void _videoPlayerAboveSegmentScrubber;
-
-const _videoWorkbenchAboveSegmentScrubber: true =
-  MODAL_Z_INDEX.VIDEO_GENERATION_WORKBENCH > SEGMENT_CANVAS_Z_VIDEO_SCRUBBER ? true : (false as never);
-void _videoWorkbenchAboveSegmentScrubber;
-
-const _videoWorkbenchHistoryAboveWorkbench: true =
-  MODAL_Z_INDEX.VIDEO_WORKBENCH_SESSION_HISTORY > MODAL_Z_INDEX.VIDEO_GENERATION_WORKBENCH
-    ? true
-    : (false as never);
-void _videoWorkbenchHistoryAboveWorkbench;
-
-const _audioEditAboveFcAudioWorkbench: true =
-  MODAL_Z_INDEX.AUDIO_EDIT_WORKBENCH > MODAL_Z_INDEX.FC_AUDIO_WORKBENCH
-    ? true
-    : (false as never);
-void _audioEditAboveFcAudioWorkbench;
-
-const _audioEditAboveDialogueAudioWorkbench: true =
-  MODAL_Z_INDEX.AUDIO_EDIT_WORKBENCH > MODAL_Z_INDEX.DIALOGUE_AUDIO_WORKBENCH
-    ? true
-    : (false as never);
-void _audioEditAboveDialogueAudioWorkbench;
-
-const _ttsRefLibraryAboveFcAudioWorkbench: true =
-  MODAL_Z_INDEX.TTS_REF_LIBRARY > MODAL_Z_INDEX.FC_AUDIO_WORKBENCH ? true : (false as never);
-void _ttsRefLibraryAboveFcAudioWorkbench;
-
-const _ttsRefProgressAboveLibrary: true =
-  MODAL_Z_INDEX.TTS_REF_LIBRARY_PROGRESS > MODAL_Z_INDEX.TTS_REF_LIBRARY
-    ? true
-    : (false as never);
-void _ttsRefProgressAboveLibrary;
-
-const _audioEditAboveTtsRefLibrary: true =
-  MODAL_Z_INDEX.AUDIO_EDIT_WORKBENCH > MODAL_Z_INDEX.TTS_REF_LIBRARY_PROGRESS
-    ? true
-    : (false as never);
-void _audioEditAboveTtsRefLibrary;
-
-const _ttsRefLibraryEnrollAboveLibrary: true =
-  MODAL_Z_INDEX.TTS_REF_LIBRARY_ENROLL > MODAL_Z_INDEX.TTS_REF_LIBRARY
-    ? true
-    : (false as never);
-void _ttsRefLibraryEnrollAboveLibrary;
-
-const _textareaVersionHistoryAboveCanvasLinkPreview: true =
-  MODAL_Z_INDEX.TEXTAREA_VERSION_HISTORY > CANVAS_LINK_DRAG_PREVIEW_Z ? true : (false as never);
-void _textareaVersionHistoryAboveCanvasLinkPreview;
-
-const _textareaHistoryAboveVideoWorkbench: true =
-  MODAL_Z_INDEX.TEXTAREA_VERSION_HISTORY > MODAL_Z_INDEX.VIDEO_GENERATION_WORKBENCH
-    ? true
-    : (false as never);
-void _textareaHistoryAboveVideoWorkbench;
-
-const _shortcutHoverTipAboveTextareaHistory: true =
-  MODAL_Z_INDEX.SHORTCUT_HOVER_TIP > MODAL_Z_INDEX.TEXTAREA_VERSION_HISTORY ? true : (false as never);
-void _shortcutHoverTipAboveTextareaHistory;
-
-const _promoNoticeBelowModalBase: true =
-  MODAL_Z_INDEX.PROMO_NOTICE < MODAL_Z_INDEX.BASE ? true : (false as never);
-void _promoNoticeBelowModalBase;
-
-const _promoNoticeBelowMandatoryGate: true =
-  MODAL_Z_INDEX.PROMO_NOTICE < MODAL_Z_INDEX.APP_UPDATE_MANDATORY_GATE ? true : (false as never);
-void _promoNoticeBelowMandatoryGate;
-
-const _richPlainBubbleAboveTvh: true =
-  MODAL_Z_INDEX.RICH_PLAIN_FORMAT_BUBBLE > MODAL_Z_INDEX.TEXTAREA_VERSION_HISTORY
-    ? true
-    : (false as never);
-void _richPlainBubbleAboveTvh;
-
-const _richPlainBubbleAboveLightbox: true =
-  MODAL_Z_INDEX.RICH_PLAIN_FORMAT_BUBBLE > MODAL_Z_INDEX.LIGHTBOX ? true : (false as never);
-void _richPlainBubbleAboveLightbox;
-
-const _richPlainBubbleAboveFcTemplate: true =
-  MODAL_Z_INDEX.RICH_PLAIN_FORMAT_BUBBLE > MODAL_Z_INDEX.FC_TEMPLATE_PROGRESS
-    ? true
-    : (false as never);
-void _richPlainBubbleAboveFcTemplate;
-
-const _richPlainBubbleAboveDdpFloat: true =
-  MODAL_Z_INDEX.RICH_PLAIN_FORMAT_BUBBLE > SEGMENT_CANVAS_Z_DDP_FLOAT ? true : (false as never);
-void _richPlainBubbleAboveDdpFloat;
-
-const _richPlainBubbleBelowCopyMenu: true =
-  MODAL_Z_INDEX.RICH_PLAIN_FORMAT_BUBBLE < MODAL_Z_INDEX.COPY_MENU ? true : (false as never);
-void _richPlainBubbleBelowCopyMenu;
-
-const _richPlainBubbleBelowShortcutTip: true =
-  MODAL_Z_INDEX.RICH_PLAIN_FORMAT_BUBBLE < MODAL_Z_INDEX.SHORTCUT_HOVER_TIP
-    ? true
-    : (false as never);
-void _richPlainBubbleBelowShortcutTip;
-
-const _sidebarFloatingAboveInTreeCanvasChrome: true =
-  MODAL_Z_INDEX.SIDEBAR_FLOATING > IN_TREE_CANVAS_CHROME_Z_CEILING ? true : (false as never);
-void _sidebarFloatingAboveInTreeCanvasChrome;
-
-const _sidebarFloatingBelowToast: true =
-  MODAL_Z_INDEX.SIDEBAR_FLOATING < TOAST_Z_REF ? true : (false as never);
-void _sidebarFloatingBelowToast;
-
-const MODAL_PROVIDER_CONFIRM_Z = 11001;
-
-const _modelPickerDropdownAboveBase: true =
-  MODAL_Z_INDEX.MODEL_PICKER_DROPDOWN > MODAL_Z_INDEX.BASE ? true : (false as never);
-void _modelPickerDropdownAboveBase;
-
-const _modelPickerDropdownAboveLightbox: true =
-  MODAL_Z_INDEX.MODEL_PICKER_DROPDOWN > MODAL_Z_INDEX.LIGHTBOX ? true : (false as never);
-void _modelPickerDropdownAboveLightbox;
-
-const _modelPickerDropdownAboveImageMetadata: true =
-  MODAL_Z_INDEX.MODEL_PICKER_DROPDOWN > MODAL_Z_INDEX.IMAGE_METADATA ? true : (false as never);
-void _modelPickerDropdownAboveImageMetadata;
-
-const _modelPickerDropdownBelowToast: true =
-  MODAL_Z_INDEX.MODEL_PICKER_DROPDOWN < TOAST_Z_REF ? true : (false as never);
-void _modelPickerDropdownBelowToast;
-
-const _modelPickerDropdownBelowConfirm: true =
-  MODAL_Z_INDEX.MODEL_PICKER_DROPDOWN < MODAL_PROVIDER_CONFIRM_Z ? true : (false as never);
-void _modelPickerDropdownBelowConfirm;
-
-const _contentSkillListboxAboveImageMetadata: true =
-  MODAL_Z_INDEX.CONTENT_SKILL_LISTBOX > MODAL_Z_INDEX.IMAGE_METADATA ? true : (false as never);
-void _contentSkillListboxAboveImageMetadata;
-
-const _contentSkillListboxBelowShortcutTip: true =
-  MODAL_Z_INDEX.CONTENT_SKILL_LISTBOX < MODAL_Z_INDEX.SHORTCUT_HOVER_TIP ? true : (false as never);
-void _contentSkillListboxBelowShortcutTip;

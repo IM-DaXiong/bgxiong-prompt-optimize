@@ -55,6 +55,10 @@
       "class": "response",
       "automaticModelRetry": false
     },
+    "SC_NO_USABLE_CONTENT": {
+      "class": "model",
+      "automaticModelRetry": false
+    },
     "SC_RESPONSE_SCHEMA": {
       "class": "response",
       "automaticModelRetry": false

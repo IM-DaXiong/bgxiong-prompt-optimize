@@ -130,6 +130,14 @@ pub fn parse_prepared_output_response(
     text: &str,
     prepared: &ResultEnvelope,
 ) -> Result<(String, Option<String>, Value), StructuredOutputFailure> {
+    parse_prepared_output_response_with(text, prepared, |_| None)
+}
+
+pub fn parse_prepared_output_response_with(
+    text: &str,
+    prepared: &ResultEnvelope,
+    normalize_input: impl FnOnce(&Value) -> Option<Value>,
+) -> Result<(String, Option<String>, Value), StructuredOutputFailure> {
     let v: Value = serde_json::from_str(text).map_err(|e| {
         StructuredOutputFailure::new(
             "MINIMAX_RESPONSE_NOT_JSON",
@@ -184,7 +192,8 @@ pub fn parse_prepared_output_response(
             Some(&v),
         )
     })?;
-    let content = prepared.accept_input(input).map_err(|error| {
+    let normalized = normalize_input(input);
+    let content = prepared.accept_input(normalized.as_ref().unwrap_or(input)).map_err(|error| {
         tracing::warn!(log_code="MINIMAX_STRUCTURED_SCHEMA_MISMATCH", diagnostic=%error, "native result violated the sent contract");
         StructuredOutputFailure::new("MINIMAX_STRUCTURED_SCHEMA_MISMATCH", format!("模型返回的结果不符合字段要求：{error}"), Some(&v))
     })?;
