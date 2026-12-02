@@ -7,9 +7,6 @@
  * scrubber=10010 · 画布右键=10020 · VIDEO_PLAYER 须 > scrubber。
  */
 
-/** CanvasLinkDragPreview fixed overlay; version-history modal must sit above it. */
-const CANVAS_LINK_DRAG_PREVIEW_Z = 10001;
-
 export const MODAL_Z_INDEX = {
   /** 基础弹窗层级 */
   BASE: 10100,

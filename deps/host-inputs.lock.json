@@ -1,7 +1,7 @@
 {
-  "sourceCommit": "cf7905616caf8b6f254094599760a4ece3e4df45",
+  "sourceCommit": "242f58c76785efc3629547893e4f84a1e74a0eb5",
   "hostVersion": "0.6.1203",
-  "treeSha256": "ebe43eca69faf2c465c16e45891041a0e53f4246dd4a37dd00e5c954bc460368",
+  "treeSha256": "95cec89c24cb3e1c0e9c13bf68cae1c0493da6ddc44de716f9058b4bc7690afb",
   "files": {
     "packages/app-contracts/v1/adapter-v2-installation.schema.json": "6f55b49cf0025edc0a2de121925a9af9288055cd1f8020dc88db3056d12fd132",
     "packages/app-contracts/v1/agent-skill-display-name.json": "b45006cba71c3212bebafa6f245b74f5965f322294f6f1bc026a4b4795009675",
@@ -474,7 +474,7 @@
     "ui/src/components/common/form/formControlStyles.ts": "cb2f13e054fe329c283ea1ead552363e87deb73bfd6fc55d7ea30fb54f9752ff",
     "ui/src/components/common/window-title-bar.css": "25622d251da9fa6b09541e11805e67b0d40c36367bf8f29de3083c8dc366a682",
     "ui/src/components/modal/WindowLayer.tsx": "d548bc1764daef3ef8a707ede969d4ee1759e4ab698d55049ad9dee69ededc12",
-    "ui/src/components/modal/modalZIndex.ts": "4e2d194593a919aeb63484b0e051e9f50e420efbed6f50f6f6e639a24ffb1cd8",
+    "ui/src/components/modal/modalZIndex.ts": "1f2cc2abf0097106b101f965a2c8a7e9c859bd02dc6fc6076c17ed8e93413b0a",
     "ui/src/components/modal/windowLayer.css": "d195c74fb13d19b98f0c8908f3504ca6c8619d407e794c5695cc466585e75f0f",
     "ui/src/components/modal/windowLayerStack.ts": "eccf8a3f0b2cfd052fda6311ed1e0e25c6b78101862376c35172c978e862205a",
     "ui/src/components/ui-chrome-select/UiChromeSelect.tsx": "6b335b409d93951a2a006a228366fc4b7a0f01785551c77f1a58ede764d732c4",
