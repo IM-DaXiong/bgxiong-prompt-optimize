@@ -1,0 +1,91 @@
+{
+  "formatVersion": 2,
+  "task": "image-prompt-optimize-round",
+  "kind": "request",
+  "messages": [
+    {
+      "id": "system",
+      "role": "system",
+      "parts": [
+        {
+          "fileByLanguage": {
+            "zh": "../shared/request-guidance.zh.md",
+            "en": "../shared/request-guidance.en.md"
+          }
+        },
+        {
+          "fileByLanguage": {
+            "zh": "../shared/source-fidelity.md",
+            "en": "../shared/source-fidelity.md"
+          }
+        },
+        {
+          "fileByLanguage": {
+            "zh": "../image-prompt-optimize/SKILL.md",
+            "en": "../image-prompt-optimize/prompts/method.en.md"
+          }
+        },
+        {
+          "fileByLanguage": {
+            "zh": "../shared/media-prompt-layout.zh.md",
+            "en": "../shared/media-prompt-layout.en.md"
+          }
+        },
+        {
+          "fileByLanguage": {
+            "zh": "prompts/reference-and-delivery.zh.md",
+            "en": "prompts/reference-and-delivery.en.md"
+          }
+        }
+      ]
+    },
+    {
+      "id": "user",
+      "role": "user",
+      "parts": [
+        {
+          "fileByLanguage": {
+            "zh": "../shared/context-heading.zh.md",
+            "en": "../shared/context-heading.en.md"
+          }
+        },
+        {
+          "input": "taskContext",
+          "encoding": "json"
+        },
+        {
+          "fileByLanguage": {
+            "zh": "../shared/output-heading.zh.md",
+            "en": "../shared/output-heading.en.md"
+          }
+        },
+        {
+          "input": "outputContract",
+          "encoding": "json"
+        },
+        {
+          "fileByLanguage": {
+            "zh": "prompts/example-heading.zh.md",
+            "en": "prompts/example-heading.en.md"
+          }
+        },
+        {
+          "input": "outputExample",
+          "encoding": "json"
+        }
+      ]
+    },
+    {
+      "id": "policy",
+      "role": "system",
+      "parts": [
+        {
+          "fileByLanguage": {
+            "zh": "policy.json",
+            "en": "policy.json"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "formatVersion": 2,
+  "task": "video-rewrite-round",
+  "kind": "request",
+  "messages": [
+    {"id": "policy", "role": "system", "parts": [
+      {"fileByLanguage": {"zh": "policy.json", "en": "policy.json"}}
+    ]},
+    {"id": "system", "role": "system", "parts": [
+      {"fileByLanguage": {"zh": "../shared/source-fidelity.md", "en": "../shared/source-fidelity.md"}},
+      {"fileByLanguage": {"zh": "../shared/media-prompt-layout.zh.md", "en": "../shared/media-prompt-layout.en.md"}},
+      {"fileByLanguage": {"zh": "round.zh.md", "en": "round.en.md"}}
+    ]},
+    {"id": "capacity-method", "role": "system", "parts": [
+      {"fileByLanguage": {"zh": "../shared/video-segment-plan.zh.md", "en": "../shared/video-segment-plan.en.md"}},
+      {"fileByLanguage": {"zh": "../video-optimize-round-v2/capacity.zh.md", "en": "../video-optimize-round-v2/capacity.en.md"}}
+    ]},
+    {"id": "user", "role": "user", "parts": [
+      {"fileByLanguage": {"zh": "../shared/context-heading.zh.md", "en": "../shared/context-heading.en.md"}},
+      {"input": "taskContext", "encoding": "json"},
+      {"input": "roundState", "encoding": "json"},
+      {"fileByLanguage": {"zh": "../shared/output-heading.zh.md", "en": "../shared/output-heading.en.md"}},
+      {"input": "outputContract", "encoding": "json"},
+      {"input": "previousRound", "encoding": "text"}
+    ]}
+  ]
+}

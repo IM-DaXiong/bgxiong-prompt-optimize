@@ -55,11 +55,21 @@ pub struct TextReply {
     pub raw_json: Option<Value>,
 }
 
+#[derive(Clone, Copy)]
+pub struct OutputRoundOptions<'a> {
+    pub output_token_budget: Option<u32>,
+    pub adapter_effort: Option<&'a str>,
+}
+
 pub trait TextCompleter {
     fn complete(&mut self, call: TextCall) -> Result<TextReply, OptimizeError>;
 
     fn round_started(&mut self, _round: u8, _limit: u8) -> Result<(), OptimizeError> {
         Ok(())
+    }
+
+    fn round_started_with_bounds(&mut self, round: u8, _minimum: u8, limit: u8) -> Result<(), OptimizeError> {
+        self.round_started(round, limit)
     }
 
     /// One optimization round consumes one actual model request.
@@ -71,6 +81,12 @@ pub trait TextCompleter {
         &mut self, call: TextCall, _output_budget: Option<u32>,
     ) -> Result<TextReply, OptimizeError> {
         self.complete_once(call)
+    }
+
+    fn complete_external_round(
+        &mut self, call: TextCall, options: OutputRoundOptions<'_>,
+    ) -> Result<TextReply, OptimizeError> {
+        self.complete_configured_round(call, options.output_token_budget)
     }
 
     /// Frozen `run_*` signatures no longer take a cancel callback.

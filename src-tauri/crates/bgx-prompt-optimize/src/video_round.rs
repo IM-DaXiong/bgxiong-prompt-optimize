@@ -1,28 +1,52 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Deserialize;
 use serde_json::{json, Value};
 
 use crate::capacity::{CapacityContext, ESTIMATION_GUIDE};
 use crate::template::{parse_declaration, render_request, unpack_rules, Encoding, FrozenRuleSet, PartDecl};
+use crate::text_port::OutputRoundOptions;
 use crate::{error_codes, FrozenSkillBytes, OptimizeError, TextCall, TextCompleter, TextMessage, TextReply};
 
-pub const ROUND_TEMPLATE: &str = "video-optimize-round";
+pub const ROUND_TEMPLATE: &str = "video-optimize-round-v2";
+pub const LEGACY_ROUND_TEMPLATE: &str = "video-optimize-round";
+pub const REWRITE_TEMPLATE: &str = "video-rewrite-round";
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Policy {
-    share_identical_draft: bool,
+    // Old frozen requests defined these exact aliases in the runtime.
+    share_identical_draft: Option<bool>,
+    #[serde(default)]
+    equivalent_text_fields: Vec<EquivalentTextFields>,
+    messages_when_present: Option<BTreeMap<String, PresentInput>>,
     output_token_budget: Option<u32>,
+    adapter_effort: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PresentInput {
+    input: String,
+    pointer: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EquivalentTextFields {
+    canonical: String,
+    aliases: Vec<String>,
 }
 
 pub(super) struct RoundCompleter<'a, C> {
     model: &'a mut C,
+    task: &'static str,
     template: FrozenRuleSet,
     context: Value,
     policy: Policy,
     capacity_instruction: &'static str,
     round: u8,
+    minimum: u8,
     limit: u8,
     previous: Option<Value>,
 }
@@ -31,55 +55,105 @@ fn invalid(detail: impl std::fmt::Display) -> OptimizeError {
     OptimizeError::new(error_codes::INTERNAL_PROMPT_CONFIG, format!("{ROUND_TEMPLATE}: {detail}"))
 }
 
+fn remove_equivalent_text(context: &mut Value, policy: &Policy) -> Result<(), OptimizeError> {
+    let legacy_rules;
+    let rules = match policy.share_identical_draft {
+        Some(true) if policy.equivalent_text_fields.is_empty() => {
+            legacy_rules = [EquivalentTextFields {
+                canonical: "/contentContext/currentDraft".into(),
+                aliases: vec![
+                    "/expressionContext/sourceText".into(),
+                    "/contentContext/frozenSource/originalText".into(),
+                ],
+            }];
+            legacy_rules.as_slice()
+        }
+        Some(_) if !policy.equivalent_text_fields.is_empty() => {
+            return Err(invalid("declare either equivalentTextFields or shareIdenticalDraft"));
+        }
+        _ => &policy.equivalent_text_fields,
+    };
+    let mut paths = BTreeSet::new();
+    for path in rules.iter().flat_map(|rule| std::iter::once(&rule.canonical).chain(&rule.aliases)) {
+        if !path.starts_with('/') || path.split('/').skip(1).any(str::is_empty)
+            || path.as_bytes().iter().enumerate().any(|(index, byte)| {
+                *byte == b'~' && !matches!(path.as_bytes().get(index + 1), Some(b'0' | b'1'))
+            })
+            || !paths.insert(path)
+        {
+            return Err(invalid(format!("invalid or repeated equivalentTextFields path {path}")));
+        }
+    }
+    for rule in rules {
+        let Some(canonical) = context.pointer(&rule.canonical).and_then(Value::as_str).map(str::to_owned) else {
+            continue;
+        };
+        for alias in &rule.aliases {
+            if context.pointer(alias).and_then(Value::as_str) == Some(canonical.as_str()) {
+                let (parent, name) = alias.rsplit_once('/').expect("validated JSON pointer");
+                let object = context.pointer_mut(parent).and_then(Value::as_object_mut)
+                    .ok_or_else(|| invalid(format!("alias {alias} must name an object field")))?;
+                object.remove(&name.replace("~1", "/").replace("~0", "~"));
+            }
+        }
+    }
+    Ok(())
+}
+
 impl<'a, C: TextCompleter> RoundCompleter<'a, C> {
     pub(super) fn new(
         model: &'a mut C,
+        task: &'static str,
         material: &FrozenSkillBytes,
-        mut content: Option<Value>,
-        mut expression: Value,
+        content: Option<Value>,
+        expression: Value,
         capacity: Option<&CapacityContext>,
     ) -> Result<Self, OptimizeError> {
         let template = unpack_rules(material)?;
-        let frozen_file = |name: &str| template.files.get(&format!("{ROUND_TEMPLATE}/{name}"))
+        let frozen_file = |name: &str| template.files.get(&format!("{task}/{name}"))
             .ok_or_else(|| invalid(format!("missing {name}")));
         let policy: Policy = serde_json::from_str(frozen_file("policy.json")?).map_err(invalid)?;
         if policy.output_token_budget == Some(0) {
             return Err(invalid("outputTokenBudget must be positive"));
         }
+        if policy.adapter_effort.as_deref().is_some_and(|effort| effort.trim().is_empty()) {
+            return Err(invalid("adapterEffort must be nonempty"));
+        }
         let declaration = parse_declaration(frozen_file("request.json")?)?;
-        let slots = declaration.messages.iter()
-            .filter(|message| !matches!(message.id.as_str(), "policy" | "content-method"))
-            .flat_map(|message| &message.parts)
-            .filter(|part| matches!(part, PartDecl::Input {name, encoding: Encoding::Json}
-                if name == "outputContract"))
-            .count();
-        if slots != 1 {
+        let mut slots = declaration.messages.iter().flat_map(|message| {
+            message.parts.iter().filter_map(move |part| match part {
+                PartDecl::Input { name, encoding: Encoding::Json } if name == "outputContract" => Some(message.id.as_str()),
+                _ => None,
+            })
+        });
+        let guarded = |id: &str| match &policy.messages_when_present {
+            Some(rules) => rules.contains_key(id),
+            None => id == "content-method",
+        };
+        if !slots.next().is_some_and(|id| id != "policy" && !guarded(id)) || slots.next().is_some() {
             return Err(invalid("declare one shared outputContract JSON slot"));
         }
-        if policy.share_identical_draft {
-            if let Some(content) = &mut content {
-                if let Some(draft) = content["currentDraft"].as_str().map(str::to_owned) {
-                    if expression["sourceText"].as_str() == Some(draft.as_str()) {
-                        if let Some(expression) = expression.as_object_mut() {
-                            expression.remove("sourceText");
-                        }
-                    }
-                    if let Some(source) = content["frozenSource"].as_object_mut() {
-                        if source.get("originalText").and_then(Value::as_str) == Some(draft.as_str()) {
-                            source.remove("originalText");
-                        }
-                    }
+        if let Some(rules) = &policy.messages_when_present {
+            for (id, rule) in rules {
+                if id == "policy" || !declaration.messages.iter().any(|message| message.id == *id)
+                    || !matches!(rule.input.as_str(), "taskContext" | "outputContract")
+                    || !rule.pointer.starts_with('/')
+                {
+                    return Err(invalid(format!("invalid messagesWhenPresent entry {id}")));
                 }
             }
         }
+        let mut context = json!({"contentContext": content, "expressionContext": expression, "capacity": capacity});
+        remove_equivalent_text(&mut context, &policy)?;
+        // Keep the input available for old frozen templates that name this slot.
         let capacity_instruction = match capacity {
             Some(value) if value.assess() => ESTIMATION_GUIDE,
             Some(_) => "按已经决定的本段时长写完。若有分段上下文，具体内容以本段草稿为准，保留补充要求中的风格和禁忌。",
             None => "",
         };
         Ok(Self {
-            model, template, context: json!({"contentContext": content, "expressionContext": expression, "capacity": capacity}),
-            policy, capacity_instruction, round: 0, limit: 0, previous: None,
+            model, task, template, context,
+            policy, capacity_instruction, round: 0, minimum: 0, limit: 0, previous: None,
         })
     }
 }
@@ -89,30 +163,87 @@ impl<C: TextCompleter> TextCompleter for RoundCompleter<'_, C> {
         self.model.check_cancel()
     }
 
-    fn round_started(&mut self, round: u8, limit: u8) -> Result<(), OptimizeError> {
+    fn round_started_with_bounds(&mut self, round: u8, minimum: u8, limit: u8) -> Result<(), OptimizeError> {
         self.round = round;
+        self.minimum = minimum;
         self.limit = limit;
-        self.model.round_started(round, limit)
+        self.model.round_started_with_bounds(round, minimum, limit)
     }
 
     fn complete(&mut self, mut call: TextCall) -> Result<TextReply, OptimizeError> {
         let schema = call.schema.as_ref().ok_or_else(|| invalid("round output contract absent"))?;
+        let round_state = if self.task == LEGACY_ROUND_TEMPLATE {
+            json!({"round": self.round, "maxRounds": self.limit})
+        } else {
+            json!({"round": self.round, "minRounds": self.minimum, "maxRounds": self.limit})
+        };
         let inputs = BTreeMap::from([
             ("taskContext".into(), self.context.clone()),
             ("outputContract".into(), schema.clone()),
             ("capacityInstruction".into(), json!(format!("\n{}\n", self.capacity_instruction))),
-            ("roundState".into(), json!({"round": self.round, "maxRounds": self.limit})),
+            ("roundState".into(), round_state),
             ("previousRound".into(), json!(self.previous.as_ref().map(|value| format!("\n{value}")).unwrap_or_default())),
         ]);
-        let with_content = !self.context["contentContext"].is_null();
-        call.messages = render_request(&self.template, ROUND_TEMPLATE, &inputs)?.into_iter()
-            .filter(|message| message.id != "policy" && (message.id != "content-method" || with_content))
+        call.messages = render_request(&self.template, self.task, &inputs)?.into_iter()
+            .filter(|message| {
+                if message.id == "policy" {
+                    return false;
+                }
+                match &self.policy.messages_when_present {
+                    Some(rules) => rules.get(&message.id).is_none_or(|rule| {
+                        inputs[&rule.input].pointer(&rule.pointer).is_some_and(|value| !value.is_null())
+                    }),
+                    None => message.id != "content-method" || !self.context["contentContext"].is_null(),
+                }
+            })
             .map(|message| TextMessage { role: message.role, content: json!(message.content) })
             .collect();
-        let reply = self.model.complete_configured_round(call, self.policy.output_token_budget)?;
+        let reply = if self.task == LEGACY_ROUND_TEMPLATE {
+            self.model.complete_configured_round(call, self.policy.output_token_budget)?
+        } else {
+            self.model.complete_external_round(call, OutputRoundOptions {
+                output_token_budget: self.policy.output_token_budget,
+                adapter_effort: self.policy.adapter_effort.as_deref(),
+            })?
+        };
         self.previous = serde_json::from_str::<Value>(&reply.content).ok().map(|value| json!({
             "previousBody": value["body"], "previousArtifacts": value["artifacts"], "feedback": value["feedback"],
         }));
         Ok(reply)
     }
+}
+
+pub fn run_video_rewrite(
+    input: crate::optimization::OptimizationInput<'_>,
+    rules: &FrozenSkillBytes,
+    automatic: bool,
+    video: Option<(&CapacityContext, &str)>,
+    model: &mut impl TextCompleter,
+) -> Result<crate::optimization::OptimizationResult, OptimizeError> {
+    let method = input.skill.map(crate::image_job::compose_selected_method).transpose()?;
+    let (target, media) = input.target.unzip();
+    let expression = json!({
+        "sourceText": input.source,
+        "selectedMethod": method,
+        "instruction": input.instruction,
+        "automaticGeneration": automatic,
+        "target": target,
+        "boundMedia": media,
+        "completePrompt": video.filter(|(capacity, _)| capacity.assess()).map(|(_, prompt)| prompt),
+    });
+    let capacity = video.map(|(capacity, _)| capacity);
+    let mut model = RoundCompleter::new(model, REWRITE_TEMPLATE, rules, None, expression, capacity)?;
+    crate::capacity::execute(
+        TextCall {
+            messages: Vec::new(),
+            json_mode: true,
+            schema: None,
+            step_label: "prompt-optimize".into(),
+            check_cancel: crate::text_port::no_cancel,
+            image_count_policy: crate::TextImageCountPolicy::ModelCapability,
+        },
+        input.skill,
+        &mut model,
+        capacity,
+    )
 }

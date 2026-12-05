@@ -787,8 +787,9 @@ fn external_round_contract_and_draft_are_sent_once() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../bgx-internal-prompts/resources/internal-prompt-skills");
     let paths = [
-        "video-optimize-round/request.json", "video-optimize-round/policy.json",
-        "video-optimize-round/round.zh.md", "shared/request-guidance.zh.md",
+        "video-optimize-round-v2/request.json", "video-optimize-round-v2/policy.json",
+        "video-optimize-round-v2/round.zh.md", "video-optimize-round-v2/capacity.zh.md",
+        "shared/request-guidance.zh.md",
         "shared/context-heading.zh.md", "shared/output-heading.zh.md",
         "video-expression/SKILL.md", "video-content-optimize/SKILL.md",
     ];

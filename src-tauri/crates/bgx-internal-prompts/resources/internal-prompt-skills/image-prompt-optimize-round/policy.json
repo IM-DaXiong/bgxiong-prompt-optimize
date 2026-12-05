@@ -1,0 +1,21 @@
+{
+  "outputTokenBudget": null,
+  "adapterEffort": "medium",
+  "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "body": { "type": "string" },
+      "passed": { "type": "boolean" },
+      "continue": { "type": "boolean" },
+      "feedback": { "type": "string" }
+    },
+    "required": ["body", "passed", "continue", "feedback"]
+  },
+  "example": {
+    "body": "A red umbrella rests on the wet stone steps.",
+    "passed": true,
+    "continue": false,
+    "feedback": ""
+  }
+}

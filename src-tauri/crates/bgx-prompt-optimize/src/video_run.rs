@@ -420,7 +420,7 @@ fn expression_language_wire(
 #[path = "video_round.rs"]
 mod video_round;
 
-pub use video_round::ROUND_TEMPLATE;
+pub use video_round::{run_video_rewrite, LEGACY_ROUND_TEMPLATE, REWRITE_TEMPLATE, ROUND_TEMPLATE};
 use video_round::RoundCompleter;
 
 /// Shared optimize entry. Hosts must not call this for `compress_only`.
@@ -514,9 +514,12 @@ pub fn run_video_optimize<C: TextCompleter>(
         "expansionPolicy": request.expansion_policy,
         "negativeContext": request.negative_context,
     });
-    let configured = request.templates.get(ROUND_TEMPLATE).map(|material| {
+    let configured = [ROUND_TEMPLATE, LEGACY_ROUND_TEMPLATE].into_iter()
+        .find_map(|task| request.templates.get(task).map(|material| (task, material)))
+        .map(|(task, material)| {
         RoundCompleter::new(
             completer,
+            task,
             material,
             mother_context.as_ref().map(|(bind, _)|
                 bgx_video_prompt_contract::project_mother_input(&bind.task_context)),

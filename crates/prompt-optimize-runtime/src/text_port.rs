@@ -19,6 +19,7 @@ use bgx_prompt_optimize::{
     OptimizeError, TextCall, TextCompleter, TextImageCountPolicy as CoreImageCountPolicy, TextMessage,
     TextReply,
 };
+use bgx_prompt_optimize::text_port::OutputRoundOptions;
 use bgx_text_http::{
     AdapterCompleteOptions, ChatCompletionOutput, ChatMessage, ChatMessageMultimodal,
     LlmContentPart, LlmImageUrl, LlmVideoUrl, ReqwestPoster, TextHttpPoster, TextImageCountPolicy,
@@ -116,16 +117,31 @@ impl TextCompleter for ShellTextCompleter {
     }
 
     fn complete(&mut self, call: TextCall) -> Result<TextReply, OptimizeError> {
-        self.complete_with(call, &ReqwestPoster)
+        self.complete_with(call, &ReqwestPoster, None)
     }
 
     fn complete_once(&mut self, call: TextCall) -> Result<TextReply, OptimizeError> {
-        self.complete_with(call, &SingleRequestPoster::default())
+        self.complete_with(call, &SingleRequestPoster::default(), None)
+    }
+
+    fn complete_configured_round(&mut self, call: TextCall, budget: Option<u32>) -> Result<TextReply, OptimizeError> {
+        self.complete_external_round(call, OutputRoundOptions {
+            output_token_budget: budget,
+            adapter_effort: None,
+        })
+    }
+
+    fn complete_external_round(
+        &mut self, call: TextCall, options: OutputRoundOptions<'_>,
+    ) -> Result<TextReply, OptimizeError> {
+        self.complete_with(call, &SingleRequestPoster::default(), Some(options))
     }
 }
 
 impl ShellTextCompleter {
-    fn complete_with(&self, call: TextCall, poster: &dyn TextHttpPoster) -> Result<TextReply, OptimizeError> {
+    fn complete_with(
+        &self, call: TextCall, poster: &dyn TextHttpPoster, rule: Option<OutputRoundOptions<'_>>,
+    ) -> Result<TextReply, OptimizeError> {
         (call.check_cancel)()?;
         self.reject_unsupported_video()?;
         tracing::info!(
@@ -146,7 +162,11 @@ impl ShellTextCompleter {
         let policy = http_image_count_policy(call.image_count_policy);
         // Completer resolves thinking / max_tokens; do not grow TextCall fields here.
         let thinking = text_thinking::thinking_for_call(&self.config, json_mode);
-        let max_tokens = text_caps::resolve_max_tokens(&self.config)?;
+        let protocol_cap = text_caps::resolve_max_tokens(&self.config)?;
+        let max_tokens = match (rule.and_then(|options| options.output_token_budget), protocol_cap) {
+            (Some(requested), Some(cap)) => Some(requested.min(cap)),
+            (budget, cap) => budget.or(cap),
+        };
         let kind = self.config.provider_kind.as_str();
         let reply = dispatch(
             kind,
@@ -160,6 +180,7 @@ impl ShellTextCompleter {
             policy,
             poster,
             call.check_cancel,
+            rule.is_some(),
         )?;
         Ok(reply)
     }
@@ -214,6 +235,7 @@ fn dispatch(
     policy: TextImageCountPolicy,
     poster: &dyn TextHttpPoster,
     check_cancel: fn() -> Result<(), OptimizeError>,
+    external_round: bool,
 ) -> Result<TextReply, OptimizeError> {
     match kind {
         "text_openai_compat" | "text_volc_ark_compat" | "text_deepseek_compat" | "text_custom" => {
@@ -260,8 +282,8 @@ fn dispatch(
                 temperature: None,
                 max_tokens,
                 thinking,
-                response_format_json: json_mode,
-                has_output_schema: output_schema.is_some(),
+                response_format_json: json_mode && !external_round,
+                has_output_schema: output_schema.is_some() && !external_round,
                 on_audit: None,
             };
             let runner = ShellAdapterTextRunner;
@@ -702,6 +724,7 @@ mod tests {
                     TextImageCountPolicy::AsSubmitted,
                     self.poster,
                     call.check_cancel,
+                    false,
                 )
             }
         }

@@ -18,7 +18,7 @@ SHARED_CRATES = (
     "bgx-text-http", "bgx-video-prompt-contract", "bgx-skill-distribution",
 )
 TEMPLATES = (
-    "image-prompt-optimize", "text-prompt-optimize", "video-source-understanding",
+    "text-prompt-optimize", "video-source-understanding",
     "video-content-optimize", "video-content-review", "video-expression",
     "video-expression-review", "lyric-source-understanding", "shared",
 )
@@ -129,6 +129,8 @@ def main():
     parser.add_argument("--bootstrap", action="store_true")
     parser.add_argument("--video-rules-revision",
                         help="Import the video round resources separately from the standalone host inputs")
+    parser.add_argument("--image-rules-revision",
+                        help="Import the image prompt resources separately from the standalone host inputs")
     args = parser.parse_args()
     previous = json.loads(LOCK.read_text(encoding="utf-8")) if LOCK.exists() else None
     if args.check:
@@ -145,11 +147,17 @@ def main():
         "src-tauri/resources/video-prompt-adapters", "src-tauri/icons/icon.ico",
         "src-tauri/icons/icon.png", "packages/app-contracts/v1",
     ])
-    video_rules_commit = git(args.source, "rev-parse",
-                            f"{args.video_rules_revision or args.revision}^{{commit}}").decode().strip()
-    inputs.update(read_tree(args.source, video_rules_commit, [
-        f"{CRATES}/bgx-internal-prompts/resources/internal-prompt-skills/video-optimize-round",
-    ]))
+    rule_commits = {}
+    for kind, revision, tasks in (
+        ("video", args.video_rules_revision, ("video-optimize-round", "video-optimize-round-v2", "video-rewrite-round")),
+        ("image", args.image_rules_revision, ("image-prompt-optimize", "image-prompt-optimize-round")),
+    ):
+        rules_commit = git(args.source, "rev-parse",
+                           f"{revision or args.revision}^{{commit}}").decode().strip()
+        inputs.update(read_tree(args.source, rules_commit, [
+            f"{CRATES}/bgx-internal-prompts/resources/internal-prompt-skills/{task}" for task in tasks
+        ]))
+        rule_commits[f"{kind}RulesSourceCommit"] = rules_commit
     ui_inputs = read_tree(args.source, commit, [
         "ui/src", "ui/public", "ui/package.json", "contracts", "resources/locales", "runtimes",
     ])
@@ -169,7 +177,7 @@ def main():
         path.write_bytes(data)
     hashes = {name: digest(data) for name, data in sorted(inputs.items())}
     host_version = json.loads(git(args.source, "show", f"{commit}:src-tauri/tauri.conf.json"))["version"]
-    lock = {"sourceCommit": commit, "hostVersion": host_version, "treeSha256": tree_digest(hashes), "videoRulesSourceCommit": video_rules_commit,
+    lock = {"sourceCommit": commit, "hostVersion": host_version, "treeSha256": tree_digest(hashes), **rule_commits,
             "files": hashes}
     LOCK.parent.mkdir(parents=True, exist_ok=True)
     LOCK.write_text(json.dumps(lock, indent=2) + "\n", encoding="utf-8", newline="\n")
