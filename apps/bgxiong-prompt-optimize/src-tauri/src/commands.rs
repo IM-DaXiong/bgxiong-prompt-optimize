@@ -508,8 +508,7 @@ fn run_video_job(
     }
     let language = if input.target.expression_language == "en" { "en" } else { "zh" };
     let round_task = bgx_prompt_optimize::video_run::ROUND_TEMPLATE;
-    let round = skills::freeze_internal_task(&templates, round_task, language)
-        .map_err(|error| error_ui::err("INTERNAL_PROMPT_CONFIG", error.to_string()))?;
+    let round = skills::freeze_internal_task(&templates, round_task, language)?;
     template_set.insert(round_task.to_owned(), round);
     let method = frozen_method_from_skill(
         &format_method,
