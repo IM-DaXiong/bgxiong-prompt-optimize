@@ -19,7 +19,7 @@ use bgx_video_prompt_contract::ProjectionClosedSet;
 use serde_json::{json, Value};
 
 const IMAGE_REQUEST_JSON: &str = include_str!(
-    "../../../bgx-internal-prompts/resources/internal-prompt-skills/image-prompt-optimize/request.json"
+    "../../../bgx-internal-prompts/resources/internal-prompt-skills/image-prompt-optimize-round/request.json"
 );
 const IMAGE_SKILL_ZH: &str = include_str!(
     "../../../bgx-internal-prompts/resources/internal-prompt-skills/image-prompt-optimize/SKILL.md"
@@ -217,7 +217,7 @@ pub fn target_value(profile_id: &str, profile_version: u64, input_mode: &str) ->
 pub fn official_image_template() -> FrozenSkillBytes {
     let files = BTreeMap::from([
         (
-            "image-prompt-optimize/request.json".into(),
+            "image-prompt-optimize-round/request.json".into(),
             IMAGE_REQUEST_JSON.to_owned(),
         ),
         (
@@ -243,8 +243,13 @@ pub fn official_image_template() -> FrozenSkillBytes {
         ("shared/context-heading.en.md".into(), CONTEXT_EN.to_owned()),
         ("shared/output-heading.zh.md".into(), OUTPUT_ZH.to_owned()),
         ("shared/output-heading.en.md".into(), OUTPUT_EN.to_owned()),
+        ("image-prompt-optimize-round/policy.json".into(), include_str!("../../../bgx-internal-prompts/resources/internal-prompt-skills/image-prompt-optimize-round/policy.json").into()),
+        ("image-prompt-optimize-round/prompts/reference-and-delivery.zh.md".into(), include_str!("../../../bgx-internal-prompts/resources/internal-prompt-skills/image-prompt-optimize-round/prompts/reference-and-delivery.zh.md").into()),
+        ("image-prompt-optimize-round/prompts/reference-and-delivery.en.md".into(), include_str!("../../../bgx-internal-prompts/resources/internal-prompt-skills/image-prompt-optimize-round/prompts/reference-and-delivery.en.md").into()),
+        ("image-prompt-optimize-round/prompts/example-heading.zh.md".into(), include_str!("../../../bgx-internal-prompts/resources/internal-prompt-skills/image-prompt-optimize-round/prompts/example-heading.zh.md").into()),
+        ("image-prompt-optimize-round/prompts/example-heading.en.md".into(), include_str!("../../../bgx-internal-prompts/resources/internal-prompt-skills/image-prompt-optimize-round/prompts/example-heading.en.md").into()),
     ]);
-    let snapshot = freeze_from_files(Language::Zh, &["image-prompt-optimize"], &files)
+    let snapshot = freeze_from_files(Language::Zh, &[bgx_prompt_optimize::image_job::IMAGE_PROMPT_TASK], &files)
         .expect("official image template must freeze");
     pack_rules(&snapshot).expect("official image template must pack")
 }

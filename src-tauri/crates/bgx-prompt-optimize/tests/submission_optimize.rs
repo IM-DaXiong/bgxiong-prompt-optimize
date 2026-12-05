@@ -28,10 +28,11 @@ fn frozen_skill_target_and_numbered_media_are_sent_as_one_body_request() {
     assert_eq!(frozen, Some(&skill));
     assert_eq!(call.step_label, "prompt-optimize");
     assert!(call.schema.is_none());
-    assert!(call.messages[0].content.as_str().unwrap().contains(body));
+    assert!(!call.messages[0].content.as_str().unwrap().contains(body));
     let input: serde_json::Value =
         serde_json::from_str(call.messages[1].content.as_str().unwrap()).unwrap();
     assert_eq!(input["originalPrompt"], "Use image one.");
+    assert_eq!(input["selectedMethod"], body);
     assert_eq!(input["target"]["mode"], "reference");
     assert_eq!(input["boundMedia"]["images"], 1);
 }

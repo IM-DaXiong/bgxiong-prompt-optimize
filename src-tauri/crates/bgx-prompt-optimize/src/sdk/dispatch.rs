@@ -152,7 +152,7 @@ pub fn optimize(
             task_id: id.into(),
             user_text: args.source_prompt,
             method,
-            template: materials.template("image-prompt-optimize")?,
+            template: materials.template(crate::image_job::IMAGE_PROMPT_TASK)?,
             language: language.into(),
             reference_image_count: 0,
             images: Vec::new(),

@@ -114,6 +114,53 @@ pub fn execute_until<'a>(
     original: TextCall,
     skills: impl IntoIterator<Item = &'a FrozenSkillBytes>,
     completer: &mut impl TextCompleter,
+    pause_after: impl FnMut(&TextReply) -> bool,
+) -> Result<OptimizationResult, OptimizeError> {
+    let schema = response_schema_with_artifacts(original.schema.as_ref());
+    execute_rounds(skills, completer, original.check_cancel, |completer, state| {
+        let RoundState { round, minimum, limit, previous, feedback } = state;
+        let mut messages = original.messages.clone();
+        messages.push(TextMessage {
+            role: "system".into(),
+            content: json!(format!(
+                "round={round}, minRounds={minimum}, maxRounds={limit}。以上材料定义写作任务和正文。按本次接口指定的方式提交符合下列 schema 的结果值。body 是完整可用正文，passed 是自评结论，continue 是是否再请求一轮，feedback 是下一轮修改意见。若 schema 声明了 artifacts，模板里的结构化数据只能放在该字段内，禁止和 body 并列使用 lines 或 shots。\n{schema}"
+            )),
+        });
+        if let Some((previous_body, previous_reply)) = previous {
+            messages.push(TextMessage {
+                role: "user".into(),
+                content: json!(json!({
+                    "previousBody": previous_body,
+                    "previousArtifacts": serde_json::from_str::<Value>(&previous_reply.content).ok().and_then(|reply| reply.get("artifacts").cloned()),
+                    "feedback": feedback,
+                })
+                .to_string()),
+            });
+        }
+        completer.complete_once(TextCall {
+            messages,
+            json_mode: true,
+            schema: Some(schema.clone()),
+            step_label: original.step_label.clone(),
+            check_cancel: original.check_cancel,
+            image_count_policy: original.image_count_policy,
+        })
+    }, pause_after)
+}
+
+pub(crate) struct RoundState<'a> {
+    pub round: u8,
+    pub minimum: u8,
+    pub limit: u8,
+    pub previous: Option<(&'a str, &'a TextReply)>,
+    pub feedback: &'a str,
+}
+
+pub(crate) fn execute_rounds<'a, C: TextCompleter>(
+    skills: impl IntoIterator<Item = &'a FrozenSkillBytes>,
+    completer: &mut C,
+    check_cancel: fn() -> Result<(), OptimizeError>,
+    mut complete_round: impl FnMut(&mut C, RoundState<'_>) -> Result<TextReply, OptimizeError>,
     mut pause_after: impl FnMut(&TextReply) -> bool,
 ) -> Result<OptimizationResult, OptimizeError> {
     let mut skills = skills.into_iter();
@@ -127,41 +174,21 @@ pub fn execute_until<'a>(
         min_requests, request_limit, requests: 0, stop_reason: StopReason::ModelStopped,
         error_code: None, capacity: None, decision_of_task_id: None, rounds: Vec::new(),
     };
-    let schema = response_schema_with_artifacts(original.schema.as_ref());
     let mut latest: Option<(String, TextReply)> = None;
     let mut feedback = String::new();
     for requests in 1..=request_limit {
-        let mut messages = original.messages.clone();
-        messages.push(TextMessage {
-            role: "system".into(),
-            content: json!(format!(
-                "round={requests}, minRounds={min_requests}, maxRounds={request_limit}。以上材料定义写作任务和正文。按本次接口指定的方式提交符合下列 schema 的结果值。body 是完整可用正文，passed 是自评结论，continue 是是否再请求一轮，feedback 是下一轮修改意见。若 schema 声明了 artifacts，模板里的结构化数据只能放在该字段内，禁止和 body 并列使用 lines 或 shots。\n{schema}"
-            )),
-        });
-        if let Some((previous_body, previous_reply)) = &latest {
-            messages.push(TextMessage {
-                role: "user".into(),
-                content: json!(json!({
-                    "previousBody": previous_body,
-                    "previousArtifacts": serde_json::from_str::<Value>(&previous_reply.content).ok().and_then(|reply| reply.get("artifacts").cloned()),
-                    "feedback": feedback,
-                })
-                .to_string()),
-            });
-        }
         completer.check_cancel()?;
-        (original.check_cancel)()?;
-        completer.round_started(requests, request_limit)?;
+        check_cancel()?;
+        completer.round_started_with_bounds(requests, min_requests, request_limit)?;
         history.requests = requests;
-        let reply = completer.complete_once(TextCall {
-            messages,
-            json_mode: true,
-            schema: Some(schema.clone()),
-            step_label: original.step_label.clone(),
-            check_cancel: original.check_cancel,
-            image_count_policy: original.image_count_policy,
+        let reply = complete_round(completer, RoundState {
+            round: requests,
+            minimum: min_requests,
+            limit: request_limit,
+            previous: latest.as_ref().map(|(body, reply)| (body.as_str(), reply)),
+            feedback: &feedback,
         });
-        (original.check_cancel)()?;
+        check_cancel()?;
         completer.check_cancel()?;
         let round = reply.and_then(|reply| {
             let value = serde_json::from_str::<Value>(&reply.content).ok();

@@ -21,7 +21,7 @@ pub use bgx_prompt_optimize::{
     VIDEO_PROMPT_PROJECTION as HOST_VIDEO_PROJECTION,
 };
 
-pub const TEMPLATE_IMAGE: &str = "image-prompt-optimize";
+pub const TEMPLATE_IMAGE: &str = bgx_prompt_optimize::image_job::IMAGE_PROMPT_TASK;
 pub const TEMPLATE_LITERARY: &str = "text-prompt-optimize";
 pub const TEMPLATE_VIDEO_EXPRESSION: &str = "video-expression";
 pub const TEMPLATE_VIDEO_SOURCE: &str = "video-source-understanding";

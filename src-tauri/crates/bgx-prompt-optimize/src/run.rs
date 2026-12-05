@@ -4,8 +4,8 @@ use serde_json::{json, Value};
 
 use crate::error::{error_codes, OptimizeError};
 use crate::image_job::{
-    assemble_messages, load_template, AssembleVisionFacts,
-    ImageOptimizeRequest, ImageOptimizeResult, VisionChannel,
+    assemble_legacy_messages, load_template, task_context, AssembleVisionFacts,
+    ImageOptimizeRequest, ImageOptimizeResult, ImageRoundTemplate, VisionChannel,
 };
 use crate::text_port::{TextCall, TextCompleter, TextMessage};
 use crate::vision::{
@@ -170,31 +170,42 @@ pub fn run_image<C: TextCompleter>(
     request: ImageOptimizeRequest,
     completer: &mut C,
 ) -> Result<ImageOptimizeResult, OptimizeError> {
-    let _ = load_template(&request)?;
+    let snapshot = load_template(&request)?;
+    let round_template = ImageRoundTemplate::read(&snapshot)?;
     let prepared = prepare_vision(&request)?;
     let facts = AssembleVisionFacts {
         attached_image_count: prepared.attached_image_count,
         attached_image_order: prepared.attached_order.clone(),
         images_read: prepared.images_read,
     };
-    let messages = assemble_messages(&request, &facts)?;
-    let messages = splice_last_user_image_parts(messages, &prepared.data_urls)?;
-    let result = crate::optimization::execute(
-        TextCall {
-            messages,
+    let context = task_context(&request, &facts)?;
+    let step_label = if request.task_id.is_empty() { IMAGE_STEP } else { &request.task_id };
+    let check_cancel = crate::text_port::no_cancel;
+    let build_call = |messages, schema| -> Result<TextCall, OptimizeError> {
+        Ok(TextCall {
+            messages: splice_last_user_image_parts(messages, &prepared.data_urls)?,
+            schema,
             json_mode: true,
-            schema: None,
-            step_label: if request.task_id.is_empty() {
-                IMAGE_STEP.to_owned()
-            } else {
-                request.task_id.clone()
-            },
-            check_cancel: crate::text_port::no_cancel,
+            step_label: step_label.to_owned(),
+            check_cancel,
             image_count_policy: crate::text_port::TextImageCountPolicy::from_vision_channel(request.channel),
-        },
-        request.method.as_ref(),
-        completer,
-    )?;
+        })
+    };
+    let result = match round_template {
+        Some(round) => crate::optimization::execute_rounds(
+            request.method.as_ref(), completer, check_cancel,
+            |completer, state| {
+                let messages = round.render(&snapshot, &context, state)?;
+                let call = build_call(messages, Some(round.schema().clone()))?;
+                completer.complete_external_round(call, round.options())
+            },
+            |_| false,
+        ),
+        None => crate::optimization::execute(
+            build_call(assemble_legacy_messages(&snapshot, context)?, None)?,
+            request.method.as_ref(), completer,
+        ),
+    }?;
     let reply = result.reply;
     Ok(ImageOptimizeResult {
         optimization: result.optimization,
@@ -215,57 +226,13 @@ pub use crate::video_job::run_video_expression;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::image_job::{SubmittedImage, TextVisionCaps, VisionChannel};
+    use crate::image_job::tests::authored_files;
+    use crate::image_job::{SubmittedImage, TextVisionCaps, VisionChannel, IMAGE_PROMPT_TASK, LEGACY_IMAGE_PROMPT_TASK, POLICY_FILE};
     use crate::template::{freeze_from_files, pack_rules, Language};
-    use crate::text_port::{cancelled_error, no_cancel, TextReply};
+    use crate::text_port::{cancelled_error, no_cancel, OutputRoundOptions, TextReply};
     use crate::vision::{MAX_IPC_RELS, VISION_SKIP_NO_VISION};
     use std::collections::BTreeMap;
     use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
-
-    const REQUEST_JSON: &str = include_str!(
-        "../../bgx-internal-prompts/resources/internal-prompt-skills/image-prompt-optimize/request.json"
-    );
-    const SKILL_ZH: &str = include_str!(
-        "../../bgx-internal-prompts/resources/internal-prompt-skills/image-prompt-optimize/SKILL.md"
-    );
-    const METHOD_EN: &str = include_str!(
-        "../../bgx-internal-prompts/resources/internal-prompt-skills/image-prompt-optimize/prompts/method.en.md"
-    );
-    const GUIDANCE_ZH: &str = include_str!(
-        "../../bgx-internal-prompts/resources/internal-prompt-skills/shared/request-guidance.zh.md"
-    );
-    const GUIDANCE_EN: &str = include_str!(
-        "../../bgx-internal-prompts/resources/internal-prompt-skills/shared/request-guidance.en.md"
-    );
-    const CONTEXT_ZH: &str = include_str!(
-        "../../bgx-internal-prompts/resources/internal-prompt-skills/shared/context-heading.zh.md"
-    );
-    const CONTEXT_EN: &str = include_str!(
-        "../../bgx-internal-prompts/resources/internal-prompt-skills/shared/context-heading.en.md"
-    );
-    const OUTPUT_ZH: &str = include_str!(
-        "../../bgx-internal-prompts/resources/internal-prompt-skills/shared/output-heading.zh.md"
-    );
-    const OUTPUT_EN: &str = include_str!(
-        "../../bgx-internal-prompts/resources/internal-prompt-skills/shared/output-heading.en.md"
-    );
-
-    fn authored_files() -> BTreeMap<String, String> {
-        BTreeMap::from([
-            ("image-prompt-optimize/request.json".into(), REQUEST_JSON.to_owned()),
-            ("image-prompt-optimize/SKILL.md".into(), SKILL_ZH.to_owned()),
-            ("image-prompt-optimize/prompts/method.en.md".into(), METHOD_EN.to_owned()),
-            ("shared/source-fidelity.md".into(), include_str!("../../bgx-internal-prompts/resources/internal-prompt-skills/shared/source-fidelity.md").to_owned()),
-            ("shared/media-prompt-layout.zh.md".into(), include_str!("../../bgx-internal-prompts/resources/internal-prompt-skills/shared/media-prompt-layout.zh.md").to_owned()),
-            ("shared/media-prompt-layout.en.md".into(), include_str!("../../bgx-internal-prompts/resources/internal-prompt-skills/shared/media-prompt-layout.en.md").to_owned()),
-            ("shared/request-guidance.zh.md".into(), GUIDANCE_ZH.to_owned()),
-            ("shared/request-guidance.en.md".into(), GUIDANCE_EN.to_owned()),
-            ("shared/context-heading.zh.md".into(), CONTEXT_ZH.to_owned()),
-            ("shared/context-heading.en.md".into(), CONTEXT_EN.to_owned()),
-            ("shared/output-heading.zh.md".into(), OUTPUT_ZH.to_owned()),
-            ("shared/output-heading.en.md".into(), OUTPUT_EN.to_owned()),
-        ])
-    }
 
     fn png_bytes(w: u32, h: u32) -> Vec<u8> {
         let img: image::ImageBuffer<image::Rgb<u8>, Vec<u8>> =
@@ -277,7 +244,7 @@ mod tests {
 
     fn base_request() -> ImageOptimizeRequest {
         let snapshot =
-            freeze_from_files(Language::Zh, &["image-prompt-optimize"], &authored_files()).unwrap();
+            freeze_from_files(Language::Zh, &[IMAGE_PROMPT_TASK], &authored_files()).unwrap();
         ImageOptimizeRequest {
             task_id: "job-1".into(),
             user_text: "把人物换成红衣".into(),
@@ -465,5 +432,163 @@ mod tests {
         let err = run_image(request, &mut completer).unwrap_err();
         assert!(err.message.contains("上限"));
         assert!(!completer.called.load(Ordering::SeqCst));
+    }
+
+    fn install_image_rules(
+        mut request: ImageOptimizeRequest,
+        files: &BTreeMap<String, String>,
+        language: Language,
+    ) -> ImageOptimizeRequest {
+        request.template = pack_rules(&freeze_from_files(language, &[IMAGE_PROMPT_TASK], files).unwrap()).unwrap();
+        request.language = language.key().into();
+        request
+    }
+
+    #[derive(Default)]
+    struct CaptureRounds {
+        calls: Vec<TextCall>,
+        options: Vec<(Option<u32>, Option<String>)>,
+        started: Vec<(u8, u8)>,
+        replies: Vec<TextReply>,
+    }
+
+    impl TextCompleter for CaptureRounds {
+        fn round_started(&mut self, round: u8, limit: u8) -> Result<(), OptimizeError> {
+            self.started.push((round, limit));
+            Ok(())
+        }
+
+        fn complete(&mut self, call: TextCall) -> Result<TextReply, OptimizeError> {
+            let reply = self.replies[self.calls.len()].clone();
+            self.calls.push(call);
+            Ok(reply)
+        }
+
+        fn complete_external_round(&mut self, call: TextCall, options: OutputRoundOptions<'_>) -> Result<TextReply, OptimizeError> {
+            self.options.push((options.output_token_budget, options.adapter_effort.map(str::to_owned)));
+            self.complete(call)
+        }
+    }
+
+    fn call_text(call: &TextCall) -> String {
+        call.messages.iter().map(|message| match &message.content {
+            Value::String(text) => text.clone(),
+            Value::Array(parts) => parts.iter().filter_map(|part| part["text"].as_str()).collect::<Vec<_>>().join("\n"),
+            other => panic!("unexpected message shape: {other}"),
+        }).collect::<Vec<_>>().join("\n")
+    }
+
+    fn example_reply(files: &BTreeMap<String, String>) -> TextReply {
+        let policy: Value = serde_json::from_str(&files[POLICY_FILE]).unwrap();
+        ok_reply(&policy["example"].to_string(), "stop").unwrap()
+    }
+
+    #[test]
+    fn image_configured_round_sends_one_contract_and_accepts_its_example_in_each_language() {
+        let files = authored_files();
+        let expected = example_reply(&files);
+        let example: Value = serde_json::from_str(&expected.content).unwrap();
+        for language in [Language::Zh, Language::En] {
+            let mut request = install_image_rules(base_request(), &files, language);
+            request.reference_image_count = 2;
+            let first = SubmittedImage {bytes: png_bytes(8, 8), declared_order: 1};
+            let second = SubmittedImage {bytes: png_bytes(6, 12), declared_order: 2};
+            request.images = vec![first.clone(), second.clone()];
+            let input = request.user_text.clone();
+            let mut capture = CaptureRounds { replies: vec![expected.clone()], ..Default::default() };
+            let result = run_image(request, &mut capture).unwrap();
+            assert_eq!(result.optimized_prompt, example["body"]);
+            assert_eq!(result.optimization.stop_reason, crate::optimization::StopReason::ModelStopped);
+            assert_eq!(capture.started, [(1, 1)]);
+            assert_eq!(capture.options, [(None, Some("medium".into()))]);
+            let call = &capture.calls[0];
+            assert_eq!(call.messages.len(), 2);
+            let contract = crate::template::stable_json(call.schema.as_ref().unwrap()).unwrap();
+            let user = call.messages[1].content.as_array().unwrap();
+            assert_eq!(user[1]["image_url"]["url"], encode_original_image_bytes(&first.bytes).unwrap().data_url);
+            assert_eq!(user[2]["image_url"]["url"], encode_original_image_bytes(&second.bytes).unwrap().data_url);
+            let model_text = call_text(call);
+            assert_eq!(model_text.matches(&contract).count(), 1);
+            assert_eq!(model_text.matches(&input).count(), 1);
+            assert_eq!(model_text.matches(&expected.content).count(), 1);
+            assert!(model_text.contains("\"previousRound\":null"));
+            assert!(!model_text.contains("outputTokenBudget"));
+        }
+    }
+
+    #[test]
+    fn image_configured_rounds_keep_feedback_and_respect_frozen_budget() {
+        let mut files = authored_files();
+        let fresh_files = {
+            let mut new = files.clone();
+            let mut policy: Value = serde_json::from_str(&new[POLICY_FILE]).unwrap();
+            policy["outputTokenBudget"] = json!(12345);
+            policy["adapterEffort"] = json!("low");
+            policy["schema"]["properties"]["body"]["description"] = json!("Immutable edited contract");
+            new.insert(POLICY_FILE.into(), policy.to_string());
+            new
+        };
+        let body = "---\nname: test\ndescription: Test\nmetadata:\n  bgx-min-model-requests: \"2\"\n  bgx-max-model-requests: \"2\"\n---\nA selected method only once.";
+        let mut base = base_request();
+        base.method = Some(crate::FrozenSkillBytes {
+            stable_id: "test".into(),
+            package_digest: bgx_agent_skills_core::digest::package_digest([("SKILL.md", body.as_bytes())]),
+            body: body.into(),
+            resources: Default::default(),
+        });
+        let frozen = install_image_rules(base.clone(), &files, Language::En);
+        files = fresh_files;
+        let fresh = install_image_rules(base, &files, Language::En);
+        let round1 = ok_reply(r#"{"body":"Short first draft","passed":false,"continue":false,"feedback":"Keep the sequence"}"#, "stop").unwrap();
+        let round2 = example_reply(&files);
+        for (request, expected_options, edited) in [
+            (frozen, (None, Some("medium".into())), false),
+            (fresh, (Some(12345), Some("low".into())), true),
+        ] {
+            let mut capture = CaptureRounds { replies: vec![round1.clone(), round2.clone()], ..Default::default() };
+            let result = run_image(request, &mut capture).unwrap();
+            assert!(result.optimization.rounds[0].forced_continue);
+            assert_eq!(capture.started, [(1, 2), (2, 2)]);
+            assert_eq!(capture.options, [expected_options.clone(), expected_options]);
+            let second = call_text(&capture.calls[1]);
+            assert_eq!(second.matches("Short first draft").count(), 1);
+            assert_eq!(second.matches("Keep the sequence").count(), 1);
+            assert_eq!(second.matches("A selected method only once.").count(), 1);
+            assert!(second.contains("\"round\":2"));
+            assert_eq!(second.contains("Immutable edited contract"), edited);
+        }
+    }
+
+    #[test]
+    fn image_config_rejects_invalid_contract_before_any_round_and_preserves_legacy_snapshot() {
+        let original = authored_files();
+        for (key, invalid_value) in [
+            ("outputTokenBudget", json!(0)),
+            ("schema", json!({"type":"string"})),
+            ("example", json!({"body":"missing decisions"})),
+        ] {
+            let mut invalid = original.clone();
+            let mut policy: Value = serde_json::from_str(&invalid[POLICY_FILE]).unwrap();
+            policy[key] = invalid_value;
+            invalid.insert(POLICY_FILE.into(), policy.to_string());
+            let request = install_image_rules(base_request(), &invalid, Language::En);
+            let mut capture = CaptureRounds::default();
+            assert_eq!(run_image(request, &mut capture).unwrap_err().code, error_codes::INTERNAL_PROMPT_CONFIG);
+            assert!(capture.calls.is_empty());
+            assert!(capture.started.is_empty());
+        }
+        let mut legacy = original.clone();
+        legacy.insert(
+            "image-prompt-optimize/request.json".into(),
+            include_str!("../../bgx-internal-prompts/resources/internal-prompt-skills/image-prompt-optimize/request.json").into(),
+        );
+        let mut request = base_request();
+        request.language = "en".into();
+        request.template = pack_rules(&freeze_from_files(Language::En, &[LEGACY_IMAGE_PROMPT_TASK], &legacy).unwrap()).unwrap();
+        let mut capture = CaptureRounds { replies: vec![example_reply(&original)], ..Default::default() };
+        let result = run_image(request, &mut capture).unwrap();
+        assert_eq!(result.optimization.requests, 1);
+        assert!(capture.options.is_empty());
+        assert_eq!(capture.calls[0].messages.len(), 3);
     }
 }

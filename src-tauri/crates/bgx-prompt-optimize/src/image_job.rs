@@ -4,14 +4,19 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::error::{error_codes, OptimizeError};
+use crate::optimization::RoundState;
 use crate::skill_material::{validate_resource_paths, FrozenSkillBytes};
-use crate::template::{self, FrozenRuleSet, Language};
+use crate::template::{self, Declaration, Encoding, FrozenRuleSet, Language, PartDecl};
 use crate::text_port::TextMessage;
 
 const CONTRACT: &str =
     include_str!("../../../../packages/app-contracts/v1/image-prompt-optimize.json");
 
-pub const IMAGE_PROMPT_TASK: &str = "image-prompt-optimize";
+pub const IMAGE_PROMPT_TASK: &str = "image-prompt-optimize-round";
+pub const LEGACY_IMAGE_PROMPT_TASK: &str = "image-prompt-optimize";
+pub(crate) const REQUEST_FILE: &str = "image-prompt-optimize-round/request.json";
+pub(crate) const POLICY_FILE: &str = "image-prompt-optimize-round/policy.json";
+const ROUND_SLOTS: [&str; 3] = ["outputContract", "outputExample", "taskContext"];
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -147,7 +152,7 @@ pub fn load_template(request: &ImageOptimizeRequest) -> Result<FrozenRuleSet, Op
             ),
         ));
     }
-    if snapshot.sole_task().ok() != Some(IMAGE_PROMPT_TASK) {
+    if !matches!(snapshot.sole_task(), Ok(IMAGE_PROMPT_TASK | LEGACY_IMAGE_PROMPT_TASK)) {
         return Err(OptimizeError::new(
             error_codes::INTERNAL_PROMPT_CONFIG,
             "INTERNAL_PROMPT_CONFIG: frozen task does not match image prompt optimize",
@@ -161,6 +166,19 @@ pub fn assemble_messages(
     facts: &AssembleVisionFacts,
 ) -> Result<Vec<TextMessage>, OptimizeError> {
     let snapshot = load_template(request)?;
+    let context = task_context(request, facts)?;
+    match ImageRoundTemplate::read(&snapshot)? {
+        Some(round) => round.render(&snapshot, &context, RoundState {
+            round: 1, minimum: 1, limit: 1, previous: None, feedback: "",
+        }),
+        None => assemble_legacy_messages(&snapshot, context),
+    }
+}
+
+pub(crate) fn task_context(
+    request: &ImageOptimizeRequest,
+    facts: &AssembleVisionFacts,
+) -> Result<Value, OptimizeError> {
     let user = request.user_text.trim();
     if user.is_empty() {
         return Err(OptimizeError::new(
@@ -168,7 +186,6 @@ pub fn assemble_messages(
             "IMAGE_PROMPT_USER_INPUT_REQUIRED",
         ));
     }
-    let schema = crate::optimization::response_schema();
     let selected = match &request.method {
         Some(method) => Value::String(compose_selected_method(method)?),
         None => Value::Null,
@@ -178,7 +195,7 @@ pub fn assemble_messages(
     } else {
         "text"
     };
-    let context = json!({
+    Ok(json!({
         "userText": user,
         "selectedMethod": selected,
         "referenceImageCount": request.reference_image_count,
@@ -187,13 +204,19 @@ pub fn assemble_messages(
         "inputMode": input_mode,
         "imagesRead": facts.images_read,
         "attachedImageOrder": facts.attached_image_order,
-    });
+    }))
+}
+
+pub(crate) fn assemble_legacy_messages(
+    snapshot: &FrozenRuleSet,
+    context: Value,
+) -> Result<Vec<TextMessage>, OptimizeError> {
     let rendered = template::render_request(
-        &snapshot,
-        IMAGE_PROMPT_TASK,
+        snapshot,
+        LEGACY_IMAGE_PROMPT_TASK,
         &BTreeMap::from([
             ("taskContext".into(), context),
-            ("outputContract".into(), schema),
+            ("outputContract".into(), crate::optimization::response_schema()),
         ]),
     )?;
     let mut messages = rendered
@@ -205,6 +228,140 @@ pub fn assemble_messages(
         .collect();
     crate::reference_guidance::apply(&mut messages, snapshot.language);
     Ok(messages)
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ImageRoundPolicy {
+    output_token_budget: Option<u32>,
+    adapter_effort: Option<String>,
+    schema: Value,
+    example: Value,
+}
+
+pub(crate) struct ImageRoundTemplate {
+    declaration: Declaration,
+    policy: ImageRoundPolicy,
+}
+
+fn invalid_policy(detail: impl std::fmt::Display) -> OptimizeError {
+    template::config_error("image-round-policy", detail.to_string())
+}
+
+fn valid_reply_schema(schema: &Value) -> bool {
+    let mut contract = schema.clone();
+    let Some(object) = contract.as_object_mut() else { return false };
+    if object.remove("description").is_some_and(|value| !value.is_string()) {
+        return false;
+    }
+    if let Some(properties) = object.get_mut("properties").and_then(Value::as_object_mut) {
+        for field in properties.values_mut().filter_map(Value::as_object_mut) {
+            if field.remove("description").is_some_and(|value| !value.is_string()) {
+                return false;
+            }
+        }
+    }
+    let expected = crate::optimization::response_schema();
+    let Some(required) = object.get_mut("required").and_then(Value::as_array_mut) else {
+        return false;
+    };
+    let expected_required = expected["required"].as_array().unwrap();
+    if required.len() != expected_required.len() || !expected_required.iter().all(|field| required.contains(field)) {
+        return false;
+    }
+    required.clone_from(expected_required);
+    contract == expected
+}
+
+fn valid_reply_example(value: &Value) -> bool {
+    value.as_object().is_some_and(|object| object.len() == 4)
+        && value["body"].as_str().is_some_and(|body| !body.trim().is_empty())
+        && value["passed"].is_boolean()
+        && value["continue"].is_boolean()
+        && value["feedback"].is_string()
+}
+
+impl ImageRoundTemplate {
+    pub(crate) fn read(snapshot: &FrozenRuleSet) -> Result<Option<Self>, OptimizeError> {
+        if snapshot.sole_task()? == LEGACY_IMAGE_PROMPT_TASK {
+            return Ok(None);
+        }
+        let raw = snapshot.files.get(REQUEST_FILE).ok_or_else(|| invalid_policy("missing request.json"))?;
+        let mut declaration = template::parse_declaration(raw)?;
+        let Some(index) = declaration.messages.iter().position(|message| message.id == "policy") else {
+            return Err(invalid_policy("configured image request must declare policy.json"));
+        };
+        let policy_message = declaration.messages.remove(index);
+        match policy_message.parts.as_slice() {
+            [PartDecl::File(paths)] if paths.values().all(|path| path == "policy.json") => {}
+            _ => return Err(invalid_policy("policy must reference the same policy.json in both languages")),
+        }
+        let raw = snapshot.files.get(POLICY_FILE).ok_or_else(|| invalid_policy("missing policy.json"))?;
+        let policy: ImageRoundPolicy = serde_json::from_str(raw).map_err(invalid_policy)?;
+        if policy.output_token_budget == Some(0) {
+            return Err(invalid_policy("outputTokenBudget must be null or positive"));
+        }
+        if policy.adapter_effort.as_ref().is_some_and(|effort| effort.trim().is_empty()) {
+            return Err(invalid_policy("adapterEffort must be null or nonempty"));
+        }
+        if !valid_reply_schema(&policy.schema) || !valid_reply_example(&policy.example) {
+            return Err(invalid_policy("schema and example must match the image optimization reply fields"));
+        }
+        let mut slots = Vec::new();
+        for message in &declaration.messages {
+            for part in &message.parts {
+                match part {
+                    PartDecl::Input { name, encoding: Encoding::Json } => slots.push(name.as_str()),
+                    PartDecl::Input { .. } => return Err(invalid_policy("image request inputs must use JSON")),
+                    PartDecl::File(paths) => {
+                        for path in paths.values() {
+                            if template::normalize_resource(IMAGE_PROMPT_TASK, path)? == POLICY_FILE {
+                                return Err(invalid_policy("policy.json is not a model message"));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        slots.sort_unstable();
+        if slots != ROUND_SLOTS || !declaration.messages.iter().any(|message| message.role == "user") {
+            return Err(invalid_policy("declare one JSON slot for each image input and a user message"));
+        }
+        Ok(Some(Self { declaration, policy }))
+    }
+
+    pub(crate) fn schema(&self) -> &Value {
+        &self.policy.schema
+    }
+
+    pub(crate) fn options(&self) -> crate::text_port::OutputRoundOptions<'_> {
+        crate::text_port::OutputRoundOptions {
+            output_token_budget: self.policy.output_token_budget,
+            adapter_effort: self.policy.adapter_effort.as_deref(),
+        }
+    }
+
+    pub(crate) fn render(
+        &self,
+        snapshot: &FrozenRuleSet,
+        context: &Value,
+        state: RoundState<'_>,
+    ) -> Result<Vec<TextMessage>, OptimizeError> {
+        let previous = state.previous.map(|(body, _)| json!({"previousBody": body, "feedback": state.feedback}));
+        let mut context = context.clone();
+        context["roundState"] = json!({"round": state.round, "minRounds": state.minimum, "maxRounds": state.limit});
+        context["previousRound"] = json!(previous);
+        let inputs = BTreeMap::from([
+            ("taskContext".into(), context),
+            ("outputContract".into(), self.policy.schema.clone()),
+            ("outputExample".into(), self.policy.example.clone()),
+        ]);
+        template::render_declaration_request(&self.declaration, snapshot.language, &snapshot.files, &inputs)
+            .map(|messages| messages.into_iter().map(|message| TextMessage {
+                role: message.role,
+                content: Value::String(message.content),
+            }).collect())
+    }
 }
 
 impl FrozenRuleSet {
@@ -220,12 +377,12 @@ impl FrozenRuleSet {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::template::{freeze_from_files, pack_rules, Language};
 
     const REQUEST_JSON: &str = include_str!(
-        "../../bgx-internal-prompts/resources/internal-prompt-skills/image-prompt-optimize/request.json"
+        "../../bgx-internal-prompts/resources/internal-prompt-skills/image-prompt-optimize-round/request.json"
     );
     const SKILL_ZH: &str = include_str!(
         "../../bgx-internal-prompts/resources/internal-prompt-skills/image-prompt-optimize/SKILL.md"
@@ -252,10 +409,10 @@ mod tests {
         "../../bgx-internal-prompts/resources/internal-prompt-skills/shared/output-heading.en.md"
     );
 
-    fn authored_files() -> BTreeMap<String, String> {
+    pub(crate) fn authored_files() -> BTreeMap<String, String> {
         BTreeMap::from([
             (
-                "image-prompt-optimize/request.json".into(),
+                REQUEST_FILE.into(),
                 REQUEST_JSON.to_owned(),
             ),
             ("image-prompt-optimize/SKILL.md".into(), SKILL_ZH.to_owned()),
@@ -272,6 +429,11 @@ mod tests {
             ("shared/context-heading.en.md".into(), CONTEXT_EN.to_owned()),
             ("shared/output-heading.zh.md".into(), OUTPUT_ZH.to_owned()),
             ("shared/output-heading.en.md".into(), OUTPUT_EN.to_owned()),
+            (POLICY_FILE.into(), include_str!("../../bgx-internal-prompts/resources/internal-prompt-skills/image-prompt-optimize-round/policy.json").into()),
+            ("image-prompt-optimize-round/prompts/reference-and-delivery.zh.md".into(), include_str!("../../bgx-internal-prompts/resources/internal-prompt-skills/image-prompt-optimize-round/prompts/reference-and-delivery.zh.md").into()),
+            ("image-prompt-optimize-round/prompts/reference-and-delivery.en.md".into(), include_str!("../../bgx-internal-prompts/resources/internal-prompt-skills/image-prompt-optimize-round/prompts/reference-and-delivery.en.md").into()),
+            ("image-prompt-optimize-round/prompts/example-heading.zh.md".into(), include_str!("../../bgx-internal-prompts/resources/internal-prompt-skills/image-prompt-optimize-round/prompts/example-heading.zh.md").into()),
+            ("image-prompt-optimize-round/prompts/example-heading.en.md".into(), include_str!("../../bgx-internal-prompts/resources/internal-prompt-skills/image-prompt-optimize-round/prompts/example-heading.en.md").into()),
         ])
     }
 
