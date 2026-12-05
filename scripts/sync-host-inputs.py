@@ -129,6 +129,8 @@ def main():
     parser.add_argument("--bootstrap", action="store_true")
     parser.add_argument("--video-rules-revision",
                         help="Import the video round resources separately from the standalone host inputs")
+    parser.add_argument("--text-rules-revision",
+                        help="Import text optimization rules at an independent host revision")
     parser.add_argument("--image-rules-revision",
                         help="Import the image prompt resources separately from the standalone host inputs")
     args = parser.parse_args()
@@ -150,6 +152,7 @@ def main():
     rule_commits = {}
     for kind, revision, tasks in (
         ("video", args.video_rules_revision, ("video-optimize-round", "video-optimize-round-v2", "video-rewrite-round")),
+        ("text", args.text_rules_revision, ("text-prompt-optimize",)),
         ("image", args.image_rules_revision, ("image-prompt-optimize", "image-prompt-optimize-round")),
     ):
         rules_commit = git(args.source, "rev-parse",
