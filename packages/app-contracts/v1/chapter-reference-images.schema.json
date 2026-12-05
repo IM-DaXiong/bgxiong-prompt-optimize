@@ -5,7 +5,6 @@
     "properties": {
       "chapterId": {
         "type": "string",
-        "description": "The chapter determines its story. Pass chapterId here; use storyId for story.references.list. Use returned previewArgs to view the attached image.",
         "minLength": 1
       },
       "cursor": {

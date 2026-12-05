@@ -23,7 +23,7 @@ export type UiChromeSelectProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, 
   /** stacked = label above control (default); inline = label left of control */
   labelLayout?: UiChromeSelectLabelLayout;
   /** Use the full-height form control geometry in settings and dialogs. */
-  controlSize?: "compact" | "form" | "workbench";
+  controlSize?: "compact" | "form";
   /** 列壳样式；默认随 labelLayout */
   fieldColStyle?: CSSProperties;
   /** 悬停提示挂在列壳上（disabled select 仍可显示） */
@@ -48,9 +48,8 @@ export function UiChromeSelect({
   const selectId = id ?? generatedId;
   const inline = labelLayout === "inline";
   const formSize = controlSize === "form";
-  const workbench = controlSize === "workbench";
   const mergedStyle: CSSProperties = {
-    ...(formSize ? { ...UI_FORM_CONTROL_STYLE, paddingRight: 28, opacity: disabled ? 0.6 : 1 } : uiChromeSelectStyle(disabled, workbench)),
+    ...(formSize ? { ...UI_FORM_CONTROL_STYLE, paddingRight: 28, opacity: disabled ? 0.6 : 1 } : uiChromeSelectStyle(disabled)),
     ...(inline ? { flex: "1 1 auto", minWidth: 0, width: "auto" } : null),
     ...style,
   };
@@ -60,7 +59,7 @@ export function UiChromeSelect({
       {...selectProps}
       id={selectId}
       disabled={disabled}
-      data-ui-form-select={formSize || workbench ? "true" : undefined}
+      data-ui-form-select={formSize ? "true" : undefined}
       aria-label={hideLabel ? label : selectProps["aria-label"]}
       style={mergedStyle}
     >

@@ -656,21 +656,6 @@
       "replaySemantics": "readCurrent"
     },
     {
-      "toolId": "node.search",
-      "actionType": null,
-      "receiptKind": "observation",
-      "outcomeStates": [
-        "observed",
-        "partial",
-        "failed"
-      ],
-      "transactionGrade": "none",
-      "receiptMapper": "creator_tools::query",
-      "scopeMapper": "none",
-      "refreshRequirement": "none",
-      "replaySemantics": "readCurrent"
-    },
-    {
       "toolId": "resource.search",
       "actionType": null,
       "receiptKind": "observation",
@@ -2328,21 +2313,6 @@
       ],
       "transactionGrade": "none",
       "receiptMapper": "creator_tools::local_source",
-      "scopeMapper": "none",
-      "refreshRequirement": "none",
-      "replaySemantics": "readCurrent"
-    },
-    {
-      "toolId": "montaduo.storySources.list",
-      "actionType": null,
-      "receiptKind": "observation",
-      "outcomeStates": [
-        "observed",
-        "partial",
-        "failed"
-      ],
-      "transactionGrade": "none",
-      "receiptMapper": "creator_tools::montaduo_story_sources_actions",
       "scopeMapper": "none",
       "refreshRequirement": "none",
       "replaySemantics": "readCurrent"
@@ -4644,24 +4614,6 @@
     },
     {
       "toolId": "canvas.change.prepare",
-      "actionType": "audio.drive.set",
-      "receiptKind": "plan",
-      "outcomeStates": [
-        "prepared",
-        "previewReady",
-        "rejected"
-      ],
-      "transactionGrade": "singleDbTransaction",
-      "receiptMapper": "creator_tools::canvas_actions",
-      "scopeMapper": "planActions",
-      "refreshRequirement": "none",
-      "replaySemantics": "planToken",
-      "scopeCollections": [
-        "fcProjectGraph"
-      ]
-    },
-    {
-      "toolId": "canvas.change.prepare",
       "actionType": "edge.connect",
       "receiptKind": "plan",
       "outcomeStates": [
@@ -6911,72 +6863,6 @@
     },
     {
       "toolId": "video.speech.submit",
-      "actionType": null,
-      "receiptKind": "taskAccepted",
-      "outcomeStates": [
-        "accepted"
-      ],
-      "transactionGrade": "irreversible",
-      "receiptMapper": "creator_tools::canvas_workbench",
-      "scopeMapper": "toolScope",
-      "refreshRequirement": "scopes",
-      "replaySemantics": "idempotentReceipt",
-      "scopeCollections": [
-        "taskList",
-        "clipsWork",
-        "fcProjectGraph"
-      ]
-    },
-    {
-      "toolId": "video.speech.review.get",
-      "actionType": null,
-      "receiptKind": "observation",
-      "outcomeStates": [
-        "observed",
-        "partial",
-        "failed"
-      ],
-      "transactionGrade": "none",
-      "receiptMapper": "creator_tools::canvas_workbench",
-      "scopeMapper": "none",
-      "refreshRequirement": "none",
-      "replaySemantics": "readCurrent"
-    },
-    {
-      "toolId": "video.speech.review.adopt",
-      "actionType": null,
-      "receiptKind": "observation",
-      "outcomeStates": [
-        "observed",
-        "partial",
-        "failed"
-      ],
-      "transactionGrade": "none",
-      "receiptMapper": "creator_tools::canvas_workbench",
-      "scopeMapper": "none",
-      "refreshRequirement": "none",
-      "replaySemantics": "readCurrent"
-    },
-    {
-      "toolId": "video.speech.review.regenerate",
-      "actionType": null,
-      "receiptKind": "taskAccepted",
-      "outcomeStates": [
-        "accepted"
-      ],
-      "transactionGrade": "irreversible",
-      "receiptMapper": "creator_tools::canvas_workbench",
-      "scopeMapper": "toolScope",
-      "refreshRequirement": "scopes",
-      "replaySemantics": "idempotentReceipt",
-      "scopeCollections": [
-        "taskList",
-        "clipsWork",
-        "fcProjectGraph"
-      ]
-    },
-    {
-      "toolId": "video.speech.review.confirmAssemble",
       "actionType": null,
       "receiptKind": "taskAccepted",
       "outcomeStates": [

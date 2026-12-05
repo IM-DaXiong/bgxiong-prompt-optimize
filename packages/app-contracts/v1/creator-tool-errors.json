@@ -31,12 +31,6 @@
     {"code":"DIRECTOR_OBJECT_NOT_FOUND","userSpeechKey":"creator.error.directorObjectNotFound","userSpeech":"指定人物或资产不存在，请重新读取场景中的对象编号。"},
     {"code":"DIRECTOR_ASSET_UNAVAILABLE","userSpeechKey":"creator.error.directorAssetUnavailable","userSpeech":"指定资产或版本不可用，请从当前资产目录选择。"},
     {"code":"DIRECTOR_CATALOG_CURSOR_STALE","userSpeechKey":"creator.error.directorCatalogCursorStale","userSpeech":"目录游标与本次查询不一致，请从目录第一页重新读取。"},
-    {"code":"CAPABILITY_SEARCH_PAGE_TOO_LARGE","userSpeechKey":"creator.error.capabilitySearchPageTooLarge","userSpeech":"本次能力搜索回执超过单页容量，请单独重新搜索。"},
-    {"code":"DISCOVERY_RULES_UNAVAILABLE","userSpeechKey":"creator.error.discoveryRulesUnavailable","userSpeech":"能力搜索规则无法读取，请恢复规则文件后重试。"},
-    {"code":"NODE_SEARCH_SCOPE_UNAVAILABLE","userSpeechKey":"creator.error.nodeSearchScopeUnavailable","userSpeech":"此连接没有可用的画布搜索范围。"},
-    {"code":"NODE_SEARCH_TOO_BROAD","userSpeechKey":"creator.error.nodeSearchTooBroad","userSpeech":"匹配项过多，请缩小搜索范围。"},
-    {"code":"NODE_SEARCH_PAGE_TOO_LARGE","userSpeechKey":"creator.error.nodeSearchPageTooLarge","userSpeech":"当前结果超过单页容量，请缩小范围后重试。"},
-    {"code":"NODE_SEARCH_FAILED","userSpeechKey":"creator.error.nodeSearchFailed","userSpeech":"节点搜索未完成，请重试。"},
     {"code":"DIRECTOR_OPERATION_EXPIRED","userSpeechKey":"creator.error.directorOperationExpired","userSpeech":"准备的场景操作已失效，请读取当前场景后重新规划。"},
     {"code":"DIRECTOR_HISTORY_EMPTY","userSpeechKey":"creator.error.directorHistoryEmpty","userSpeech":"当前会话没有可执行的撤销或重做步骤。"},
     {"code":"DIRECTOR_TARGET_MISMATCH","userSpeechKey":"creator.error.directorTargetMismatch","userSpeech":"当前工程没有可更新的图片目标，请保存到新节点。"},
@@ -3387,18 +3381,6 @@
       "code": "SOUND_DESIGN_UNAVAILABLE",
       "userSpeechKey": "creator.error.soundDesignUnavailable",
       "userSpeech": "音效设计服务暂不可用，请重新打开软件后重试。"
-    },
-    {
-      "code": "VIDEO_SPEECH_BACKEND_PROBE_UNAVAILABLE",
-      "userSpeechKey": "creator.error.videoSpeechProbeUnavailable",
-      "userSpeech": "本次预检未入队。可直接提交工作台准备好的请求，由任务启动所需后端。",
-      "userSpeechLocales": {"zh-CN":"本次预检未入队。可直接提交工作台准备好的请求，由任务启动所需后端。","en":"The check did not queue a job. Submit the prepared request directly so the job can start its backend."}
-    },
-    {
-      "code": "VIDEO_SPEECH_REQUEST_REJECTED",
-      "userSpeechKey": "creator.error.videoSpeechRequestRejected",
-      "userSpeech": "语音驱动请求未完成，详细原因已随回执返回。",
-      "userSpeechLocales": {"zh-CN":"语音驱动请求未完成，详细原因已随回执返回。","en":"The speech video request could not be completed. The response includes the reason."}
     },
     {
       "code": "CANVAS_WORKBENCH_FAILED",

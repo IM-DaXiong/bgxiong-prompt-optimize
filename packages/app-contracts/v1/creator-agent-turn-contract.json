@@ -16,9 +16,7 @@
       "video.speech.capabilities.list",
       "video.speech.workbench.read",
       "video.speech.preflight",
-      "video.speech.submit",
-      "video.speech.review.regenerate",
-      "video.speech.review.confirmAssemble"
+      "video.speech.submit"
     ]
   },
   "localAccess": "open",
@@ -320,7 +318,6 @@
     "requestControl",
     "sessionControl",
     "refreshDelivery",
-    "batchSummary",
     "unclassifiedLegacy"
   ],
   "taskStates": [
@@ -6212,11 +6209,7 @@
           "video.speech.capabilities.list",
           "video.speech.workbench.read",
           "video.speech.preflight",
-          "video.speech.submit",
-          "video.speech.review.get",
-          "video.speech.review.adopt",
-          "video.speech.review.regenerate",
-          "video.speech.review.confirmAssemble"
+          "video.speech.submit"
         ]
       },
       {

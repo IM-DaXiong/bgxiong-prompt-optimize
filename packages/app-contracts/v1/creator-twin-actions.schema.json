@@ -924,7 +924,6 @@
               "minLength": 1
             },
             "sourceIsStoryDesc": {
-              "description": "Append fills a blank story description from nonblank META.storyDesc. Set true to explicitly replace the existing description. In new mode true uses META.storyDesc.",
               "type": "boolean"
             },
             "roleBriefResolution": {
@@ -932,11 +931,6 @@
                 "object",
                 "null"
               ]
-            },
-            "roleActorBindings": {
-              "type": "object",
-              "description": "Map exact ROLE names to explicitly selected actor node IDs. Existing bindings to a different actor are preserved and cause the import to fail atomically.",
-              "additionalProperties": {"type":"string","minLength":1}
             },
             "clipGraph": {
               "type": "object",
@@ -954,7 +948,6 @@
                       "kind": { "type": "string", "enum": ["text", "image", "audio", "video", "group"] },
                       "title": { "type": "string" },
                       "promptText": { "type": "string" },
-                      "estimatedSeconds": { "type": "integer", "minimum": 1, "maximum": 4294967295, "description": "Estimated seconds for a video node. Specify explicitly when this node corresponds to a shot with a known duration." },
                       "chapterIndex": { "type": "integer", "minimum": 0, "description": "Zero-based index into the chapters in this import. Required for every clip node kind." },
                       "x": { "type": "number" },
                       "y": { "type": "number" }
@@ -1127,11 +1120,9 @@
               ]
             },
             "op": {
-              "description": "stopIdle releases only the idle managed TTS GPU slot. Set engine=tts and omit engineType for stopIdle.",
               "enum": [
                 "start",
-                "stop",
-                "stopIdle"
+                "stop"
               ]
             },
             "engineType": {
@@ -1717,9 +1708,7 @@
       "required": [
         "type",
         "actionId",
-        "selection",
-        "input",
-        "sources"
+        "request"
       ],
       "additionalProperties": false,
       "properties": {
@@ -1730,101 +1719,42 @@
           "type": "string",
           "minLength": 1
         },
-        "selection": {
+        "request": {
           "type": "object",
-          "additionalProperties": false,
           "required": [
-            "pluginId",
-            "version",
-            "modelId",
-            "capabilityKey",
-            "operationId",
-            "operationVersion",
-            "inputSchemaDigest"
+            "mode"
           ],
+          "description": "MusicGenerationRequestV1 (camelCase, same payload as the music workbench music_generate IPC)",
           "properties": {
-            "pluginId": {
-              "type": "string",
-              "minLength": 1
+            "mode": {
+              "enum": [
+                "generate",
+                "cover",
+                "repaint",
+                "extract",
+                "lego",
+                "complete"
+              ]
             },
-            "version": {
-              "type": "string",
-              "minLength": 1
+            "prompt": {
+              "type": "string"
             },
-            "modelId": {
-              "type": "string",
-              "minLength": 1
+            "lyrics": {
+              "type": "string"
             },
-            "capabilityKey": {
-              "const": "music.generate"
+            "durationSec": {
+              "type": "number"
             },
-            "operationId": {
-              "type": "string",
-              "minLength": 1
+            "providerKind": {
+              "type": "string"
             },
-            "operationVersion": {
-              "type": "integer",
-              "minimum": 1
-            },
-            "inputSchemaDigest": {
-              "type": "string",
-              "pattern": "^[a-f0-9]{64}$"
+            "engineType": {
+              "type": "string"
             }
           }
-        },
-        "input": {
-          "type": "object",
-          "description": "Use the selected installed operation's input schema."
-        },
-        "sources": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "role",
-              "path"
-            ],
-            "properties": {
-              "role": {
-                "type": "string",
-                "minLength": 1
-              },
-              "path": {
-                "type": "string",
-                "minLength": 1
-              }
-            }
-          }
-        },
-          "admission": {
-            "type": "string",
-            "enum": ["window", "queue"]
-          },
-          "requestKey": {
-            "type": "string",
-            "minLength": 1
-          },
-          "budgetCents": {
-            "type": "integer"
-          },
-          "quoteCents": {
-            "type": "integer"
-          },
-          "montaduoProjectPath": {
-            "type": "string"
-          },
-          "montaduoProjectId": {
-            "type": "string"
-          },
-          "montaduoSequenceId": {
-            "type": "string"
-          },
-          "montaduoRunId": {
-            "type": "string"
-          }
+        }
       },
-      "description": "Local installed music adapter operation. admission=window (default) requires the UI-held Music slot. admission=queue waits on the shared FIFO and acquires GPU after grant; it does not impersonate a window."
+      "description": "Local music sidecar; requires the Music GPU slot held by the UI (same gate as the button)."
     },
     "sfx_generate": {
       "type": "object",

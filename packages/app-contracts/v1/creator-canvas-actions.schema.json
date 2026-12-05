@@ -13,65 +13,6 @@
       "minItems": 1,
       "items": {
         "oneOf": [
-          {
-            "type": "object",
-            "description": "Persist the speech driving audio for this video. Connect or reuse its reference edge, retaining all existing edges and finished video versions. Ordinary voice_timbre and soundtrack_copy are not implicit driving inputs.",
-            "additionalProperties": false,
-            "required": [
-              "type",
-              "actionId",
-              "projectId",
-              "nodeId",
-              "audioNodeId",
-              "expectedGraphRevision"
-            ],
-            "properties": {
-              "type": {
-                "const": "audio.drive.set"
-              },
-              "actionId": {
-                "type": "string",
-                "minLength": 1
-              },
-              "projectId": {
-                "oneOf": [
-                  {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  {
-                    "$ref": "#/$defs/actionRef"
-                  }
-                ]
-              },
-              "nodeId": {
-                "oneOf": [
-                  {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  {
-                    "$ref": "#/$defs/actionRef"
-                  }
-                ]
-              },
-              "audioNodeId": {
-                "oneOf": [
-                  {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  {
-                    "$ref": "#/$defs/actionRef"
-                  }
-                ]
-              },
-              "expectedGraphRevision": {
-                "type": "string",
-                "minLength": 1
-              }
-            }
-          },
             {
               "type": "object",
               "required": [
@@ -454,9 +395,9 @@
               "actionId",
               "projectId",
               "nodeId",
-              "title"
+              "title",
+              "expectedRevision"
             ],
-            "oneOf":[{"required":["expectedRevision"]},{"required":["expectedGraphRevision"]}],
             "additionalProperties": false,
             "properties": {
               "type": {
@@ -492,7 +433,6 @@
                 "type": "string",
                 "description": "Next header text. Whitespace clears displayTitle on text/image/audio/video. Group title is stored as given, including an empty string."
               },
-              "expectedGraphRevision":{"type":"string","pattern":"^fcg:[^\\s]+$","description":"Compare the edge-set graphRevision from resource.children. For concurrent edits to the title use expectedRevision."},
               "expectedRevision": {
                 "type": "string",
                 "minLength": 5,
@@ -574,7 +514,6 @@
           },
           {
             "type": "object",
-            "description": "Move the explicitly named node to reversible trash, including its canvas edges. Other nodes and their media versions are retained. To keep this node and only clear its active media, use media.clearActive.",
             "required": [
               "type",
               "actionId",
@@ -1134,7 +1073,7 @@
           },
           {
             "type": "object",
-            "description": "Clear only the current media selection on this node. Keeps the node, all media versions and their files. resource.get returns found, graphRevision and activeMediaVersion.",
+            "description": "W5B A505: fc_service::clear_active_media; compensation re-activates previous version.",
             "required": [
               "type",
               "actionId",

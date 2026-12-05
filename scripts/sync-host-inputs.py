@@ -20,7 +20,7 @@ SHARED_CRATES = (
 TEMPLATES = (
     "image-prompt-optimize", "text-prompt-optimize", "video-source-understanding",
     "video-content-optimize", "video-content-review", "video-expression",
-    "video-expression-review", "video-optimize-round", "lyric-source-understanding", "shared",
+    "video-expression-review", "lyric-source-understanding", "shared",
 )
 METHODS = (
     "generic-video-prompt-writing", "h3-image-prompt-writing", "h3-prompt-writing",
@@ -127,6 +127,8 @@ def main():
     parser.add_argument("--source", type=Path)
     parser.add_argument("--revision", default="HEAD")
     parser.add_argument("--bootstrap", action="store_true")
+    parser.add_argument("--video-rules-revision",
+                        help="Import the video round resources separately from the standalone host inputs")
     args = parser.parse_args()
     previous = json.loads(LOCK.read_text(encoding="utf-8")) if LOCK.exists() else None
     if args.check:
@@ -143,6 +145,11 @@ def main():
         "src-tauri/resources/video-prompt-adapters", "src-tauri/icons/icon.ico",
         "src-tauri/icons/icon.png", "packages/app-contracts/v1",
     ])
+    video_rules_commit = git(args.source, "rev-parse",
+                            f"{args.video_rules_revision or args.revision}^{{commit}}").decode().strip()
+    inputs.update(read_tree(args.source, video_rules_commit, [
+        f"{CRATES}/bgx-internal-prompts/resources/internal-prompt-skills/video-optimize-round",
+    ]))
     ui_inputs = read_tree(args.source, commit, [
         "ui/src", "ui/public", "ui/package.json", "contracts", "resources/locales", "runtimes",
     ])
@@ -162,7 +169,8 @@ def main():
         path.write_bytes(data)
     hashes = {name: digest(data) for name, data in sorted(inputs.items())}
     host_version = json.loads(git(args.source, "show", f"{commit}:src-tauri/tauri.conf.json"))["version"]
-    lock = {"sourceCommit": commit, "hostVersion": host_version, "treeSha256": tree_digest(hashes), "files": hashes}
+    lock = {"sourceCommit": commit, "hostVersion": host_version, "treeSha256": tree_digest(hashes), "videoRulesSourceCommit": video_rules_commit,
+            "files": hashes}
     LOCK.parent.mkdir(parents=True, exist_ok=True)
     LOCK.write_text(json.dumps(lock, indent=2) + "\n", encoding="utf-8", newline="\n")
     if args.bootstrap:

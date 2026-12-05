@@ -779,3 +779,38 @@ fn capacity_is_decided_from_the_first_reply_across_content_methods() {
     }
     assert!(!ESTIMATION_GUIDE.contains("回合") && !ESTIMATION_GUIDE.contains("招式"));
 }
+
+#[test]
+fn external_round_contract_and_draft_are_sent_once() {
+    use bgx_prompt_optimize::template::{freeze_from_files, pack_rules, Language};
+    use bgx_prompt_optimize::video_run::ROUND_TEMPLATE;
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../bgx-internal-prompts/resources/internal-prompt-skills");
+    let paths = [
+        "video-optimize-round/request.json", "video-optimize-round/policy.json",
+        "video-optimize-round/round.zh.md", "shared/request-guidance.zh.md",
+        "shared/context-heading.zh.md", "shared/output-heading.zh.md",
+        "video-expression/SKILL.md", "video-content-optimize/SKILL.md",
+    ];
+    let files = paths.into_iter().map(|path|
+        (path.to_owned(), std::fs::read_to_string(root.join(path)).unwrap())
+    ).collect();
+    let rules = pack_rules(&freeze_from_files(Language::Zh, &[ROUND_TEMPLATE], &files).unwrap()).unwrap();
+    let unique = "UNIQUE_SOURCE__687";
+    let mut request = optimize_case("generic", 1, "text_to_video", &[], Vec::new());
+    request.source_text = unique.into();
+    request.mother_author.as_mut().unwrap().task_context = serde_json::json!({
+        "currentDraft": unique, "frozenSource": {"originalText": unique},
+    });
+    request.templates.insert(ROUND_TEMPLATE.into(), rules);
+    let mut completer = RecordingCompleter::new(vec![round_reply(MOTHER_AUTHOR_REPLY, VALID_EXPRESSION_REPLY)]);
+    let result = run_video_optimize(request, &mut completer).unwrap();
+    assert!(result.final_prompt.is_some());
+    assert_eq!(completer.calls.len(), 1);
+    let call = &completer.calls[0];
+    let outbound = call.contents.join("\n");
+    assert_eq!(outbound.matches(unique).count(), 1);
+    assert_eq!(outbound.matches("\"required\":[\"body\",\"passed\",\"continue\",\"feedback\"]").count(), 1);
+    assert_eq!(outbound.matches("# 本次请求的共同约定").count(), 1);
+    assert!(!outbound.contains("outputTokenBudget"));
+}

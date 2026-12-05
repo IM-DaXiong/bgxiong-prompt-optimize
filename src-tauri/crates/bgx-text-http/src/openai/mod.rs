@@ -21,13 +21,13 @@ pub use shared::{
     ThinkingCapability, ThinkingParamFamily, ThinkingRequest,
 };
 pub use url::{
-    build_chat_url_by_kind, build_openai_compat_chat_url,
+    build_chat_url_by_kind, build_openai_compat_chat_url, build_qwen_chat_url,
     resolved_chat_completions_url,
 };
 
 use shared::{
     decorate_text_http_error_mapped, maybe_wrap_thinking_error, apply_thinking_fields,
-    detect_thinking_capability, MAX_CHAT_COMPLETION_POSTS,
+    detect_thinking_capability, MAX_CHAT_COMPLETION_POSTS, TEXT_KIND_QWEN,
 };
 
 fn json_object_support_cache() -> &'static Mutex<HashMap<(String, String), bool>> {
@@ -214,6 +214,34 @@ pub async fn chat_completion_with_max_tokens_on(
     poster: &dyn TextHttpPoster,
     error_mapper: Option<&crate::types::TextHttpErrorMapper>,
 ) -> Result<ChatCompletionOutput, String> {
+    if service.provider_kind() == TEXT_KIND_QWEN {
+        let qwen_messages: Vec<crate::qwen::QwenMessage> = messages
+            .into_iter()
+            .map(|m| crate::qwen::QwenMessage {
+                role: m.role,
+                content: m.content,
+                reasoning_content: None,
+            })
+            .collect();
+        let out = crate::qwen::qwen_chat_completion_on(
+            service,
+            qwen_messages,
+            temperature,
+            thinking,
+            response_format_json,
+            max_tokens,
+            poster,
+            error_mapper,
+        )
+        .await?;
+        return Ok(ChatCompletionOutput {
+            content: out.content,
+            raw: out.raw,
+            finish_reason: out.finish_reason,
+            reasoning_content: out.reasoning_content,
+        });
+    }
+
     let api_key = service.require_api_key()?;
     let model = service.require_model()?.to_string();
     let url = resolved_chat_completions_url(service)?;
@@ -451,15 +479,15 @@ mod tests {
     }
 
     #[test]
-    fn compatible_text_root_appends_v1_chat_completions() {
+    fn deepseek_openai_root_base_gets_v1_chat_completions() {
         let svc = TextServiceConfig {
-            base_url: Some("https://llm.example.org".into()),
-            provider: Some("text_openai_compat".into()),
+            base_url: Some("https://api.deepseek.com".into()),
+            provider: Some("text_deepseek_compat".into()),
             ..Default::default()
         };
         assert_eq!(
             resolved_chat_completions_url(&svc).unwrap(),
-            "https://llm.example.org/v1/chat/completions"
+            "https://api.deepseek.com/v1/chat/completions"
         );
     }
 

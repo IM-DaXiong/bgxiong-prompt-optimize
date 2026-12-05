@@ -8,15 +8,6 @@ import { UI_FIELD_LABEL_STYLE } from "../common/form/fieldLabelStyle";
 
 /** 与 select 对齐的控件统一高度 */
 export const UI_CHROME_SELECT_CONTROL_HEIGHT_PX = 28;
-export const UI_WORKBENCH_SELECT_MIN_HEIGHT_PX = 32;
-export const UI_WORKBENCH_SELECT_PAD_X_PX = 8;
-export const UI_WORKBENCH_SELECT_TRIGGER_BOX: React.CSSProperties = {
-  minHeight: UI_WORKBENCH_SELECT_MIN_HEIGHT_PX,
-  fontSize: typographyRefs.textSm,
-  borderRadius: "var(--radius)",
-  border: "1px solid var(--border)",
-  boxSizing: "border-box",
-};
 
 /** 顶栏/工具条 Btn 与 UiChromeSelect 同高（Clips/Voice/PanelHeader.actions 正例） */
 export const UI_TOOLBAR_CONTROL_HEIGHT_PX = UI_CHROME_SELECT_CONTROL_HEIGHT_PX;
@@ -86,15 +77,11 @@ export const UI_CHROME_SELECT_LABEL_INLINE_STYLE: React.CSSProperties = {
 };
 
 /** select 完整样式（含 disabled 态）；固定 height 与 number 等单行控件对齐（禁写入 BASE，只读折行框需可增高） */
-export function uiChromeSelectStyle(disabled?: boolean, workbench = false): React.CSSProperties {
+export function uiChromeSelectStyle(disabled?: boolean): React.CSSProperties {
   return {
     ...UI_CHROME_SELECT_BASE_STYLE,
-    ...(workbench ? {
-      ...UI_WORKBENCH_SELECT_TRIGGER_BOX,
-      height: UI_WORKBENCH_SELECT_MIN_HEIGHT_PX,
-      padding: `6px 28px 6px ${UI_WORKBENCH_SELECT_PAD_X_PX}px`,
-    } : { height: UI_CHROME_SELECT_CONTROL_HEIGHT_PX }),
-    ...(workbench ? { backgroundColor: "var(--surface2)" } : { background: disabled ? "var(--surface2)" : "var(--surface)" }),
+    height: UI_CHROME_SELECT_CONTROL_HEIGHT_PX,
+    background: disabled ? "var(--surface2)" : "var(--surface)",
     color: "var(--text1)",
     opacity: disabled ? 0.6 : 1,
   };

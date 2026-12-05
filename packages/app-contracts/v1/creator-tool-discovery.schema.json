@@ -35,15 +35,12 @@
             "cursor": {
               "type": "string",
               "minLength": 1
-            },
-            "group": {
-              "type": "string",
-              "minLength": 1,
-              "description": "Optional exact catalog group, for example clipWorkflow."
             }
           },
           "required": [
-            "query"
+            "mode",
+            "query",
+            "searchScope"
           ]
         },
         {
@@ -58,11 +55,6 @@
             "cursor": {
               "type": "string",
               "minLength": 1
-            },
-            "group": {
-              "type": "string",
-              "minLength": 1,
-              "description": "Optional exact catalog group, for example clipWorkflow."
             }
           },
           "required": [
@@ -97,18 +89,6 @@
                 "minLength": 1
               },
               "maxItems": 32
-            },
-            "schemaView": {
-              "enum": [
-                "full",
-                "input"
-              ],
-              "description": "input returns complete input schemas without the shared output schema and reports unpublished IDs in unknownToolIds. The default returns full descriptors and isolates unknown IDs. Explicit full is strict."
-            },
-            "actionType": {
-              "type": "string",
-              "minLength": 1,
-              "description": "Return only exact action or change branches from each requested tool, with their schema pointers."
             },
             "schemasCursor": {
               "type": "string",
@@ -349,10 +329,6 @@
             "browse"
           ]
         },
-        "searchRevision": {
-          "type": "string",
-          "minLength": 1
-        },
         "scopeUsed": {
           "enum": [
             "loaded",
@@ -397,14 +373,6 @@
               },
               "exactMatch": {
                 "const": true
-              },
-              "targetKinds": {
-                "type": "array",
-                "minItems": 1,
-                "items": {
-                  "type": "string",
-                  "minLength": 1
-                }
               },
               "actionHints": {
                 "type": "array",
