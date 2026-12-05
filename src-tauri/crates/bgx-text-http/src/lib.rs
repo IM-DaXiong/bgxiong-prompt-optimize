@@ -7,12 +7,13 @@
 //! `outbound_http` retry/proxy window. [`ReqwestPoster`] is only a crate-local
 //! fallback and is not the production host path.
 
+/// Absolute safety limit for a cloud generation response, in seconds.
+pub const CLOUD_GENERATION_WAIT_SECS: u64 = 3 * 24 * 60 * 60;
+
 pub mod adapter;
 pub mod local_gguf;
-pub mod minimax;
 pub mod minimax_result;
 pub mod openai;
-pub mod qwen;
 pub mod types;
 
 pub use types::{
@@ -34,40 +35,11 @@ pub use openai::{
 
 pub use openai::shared::map_text_http_error_to_user_facing_wire;
 
-pub use qwen::{
-    QwenMessage, QwenOutput, qwen_chat_completion, qwen_chat_completion_multimodal,
-    qwen_chat_completion_multimodal_on, qwen_chat_completion_on,
-};
-
-pub use minimax::{messages_completion_prepared, messages_completion_prepared_on};
-
 use std::path::Path;
 
 use serde_json::Value;
 
-/// Frozen plan name for the MiniMax Anthropic Messages exit.
-/// The implementation is [`messages_completion_prepared`]; thinking, multimodal
-/// transport, audit, and structured-output hook must not be dropped.
-pub async fn minimax_m3_messages_completion_prepared(
-    service: &TextServiceConfig,
-    messages: &[TextTransportMessage],
-    temperature: Option<f32>,
-    thinking: Option<ThinkingRequest>,
-    max_tokens: Option<u32>,
-    response_format_json: bool,
-    on_audit: Option<&(dyn Fn(&str) + Sync)>,
-) -> Result<ChatCompletionOutput, String> {
-    messages_completion_prepared(
-        service,
-        messages,
-        temperature,
-        thinking,
-        max_tokens,
-        response_format_json,
-        on_audit,
-    )
-    .await
-}
+
 
 /// Frozen plan name for local GGUF text. Synchronous, matching the host port.
 /// The host/shell owns the runtime lifecycle and passes occupancy explicitly.

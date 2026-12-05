@@ -417,6 +417,12 @@ fn expression_language_wire(
     }
 }
 
+#[path = "video_round.rs"]
+mod video_round;
+
+pub use video_round::ROUND_TEMPLATE;
+use video_round::RoundCompleter;
+
 /// Shared optimize entry. Hosts must not call this for `compress_only`.
 pub fn run_video_optimize<C: TextCompleter>(
     request: VideoOptimizeRequest,
@@ -489,14 +495,6 @@ pub fn run_video_optimize<C: TextCompleter>(
         artifact_schema["properties"]["capacity"] = crate::capacity::schema();
     }
     let response_schema = crate::optimization::response_schema_with_artifacts(Some(&artifact_schema));
-    let mut messages = Vec::new();
-    if let Some((bind, _)) = &mother_context {
-        messages.extend(render_stage(
-            &request.templates, STAGE_CONTENT,
-            bgx_video_prompt_contract::project_mother_input(&bind.task_context),
-            &response_schema,
-        )?);
-    }
     let expression_context = json!({
         "sourceText": request.source_text,
         "speakerVoiceBinding": voice_offer,
@@ -516,27 +514,50 @@ pub fn run_video_optimize<C: TextCompleter>(
         "expansionPolicy": request.expansion_policy,
         "negativeContext": request.negative_context,
     });
-    messages.extend(render_stage(
-        &request.templates, STAGE_EXPRESSION, expression_context,
-        &response_schema,
-    )?);
-    messages.push(TextMessage {
-        role: "system".into(),
-        content: json!("在同一轮提供目标格式的完整正文 body 和结构化 artifacts。有已有母版时以它为底稿，否则同时生成 artifacts.mother。按 expansionPolicy 处理扩写；允许扩写时，新增事实写在 artifacts.expression.proposedFacts，正文引用该事实。表达对象写入 artifacts.expression，引用同一母版的事实与引文 ID，素材引用用输入给出的编号。有内容方法时按内容方法本轮清单自评内容，按格式 Skill 自评格式。"),
-    });
-    let round = crate::capacity::execute(
-        TextCall {
+    let configured = request.templates.get(ROUND_TEMPLATE).map(|material| {
+        RoundCompleter::new(
+            completer,
+            material,
+            mother_context.as_ref().map(|(bind, _)|
+                bgx_video_prompt_contract::project_mother_input(&bind.task_context)),
+            expression_context.clone(),
+            request.capacity.as_ref(),
+        )
+    }).transpose()?;
+    let messages = if configured.is_some() {
+        Vec::new()
+    } else {
+        let mut messages = Vec::new();
+        if let Some((bind, _)) = &mother_context {
+            messages.extend(render_stage(
+                &request.templates, STAGE_CONTENT,
+                bgx_video_prompt_contract::project_mother_input(&bind.task_context),
+                &response_schema,
+            )?);
+        }
+        messages.extend(render_stage(
+            &request.templates, STAGE_EXPRESSION, expression_context,
+            &response_schema,
+        )?);
+        messages.push(TextMessage {
+            role: "system".into(),
+            content: json!("在同一轮提供目标格式的完整正文 body 和结构化 artifacts。有已有母版时以它为底稿，否则同时生成 artifacts.mother。按 expansionPolicy 处理扩写；允许扩写时，新增事实写在 artifacts.expression.proposedFacts，正文引用该事实。表达对象写入 artifacts.expression，引用同一母版的事实与引文 ID，素材引用用输入给出的编号。有内容方法时按内容方法本轮清单自评内容，按格式 Skill 自评格式。"),
+        });
+        messages
+    };
+    let call = TextCall {
             messages,
             json_mode: true,
             schema: Some(artifact_schema),
             step_label: "video-optimize".into(),
             check_cancel: no_cancel,
             image_count_policy: crate::text_port::TextImageCountPolicy::ModelCapability,
-        },
-        request.content_method.iter().chain(std::iter::once(&request.format_method)),
-        completer,
-        request.capacity.as_ref(),
-    )?;
+    };
+    let skills = request.content_method.iter().chain(std::iter::once(&request.format_method));
+    let round = match configured {
+        Some(mut model) => crate::capacity::execute(call, skills, &mut model, request.capacity.as_ref())?,
+        None => crate::capacity::execute(call, skills, completer, request.capacity.as_ref())?,
+    };
     if round.optimization.stop_reason == crate::StopReason::Paused {
         let mut result = body_only_video_result(round.body, round.optimization);
         result.final_prompt = None;

@@ -259,7 +259,7 @@
                         }
                       },
                       "required": ["type", "expectedConfigDigest", "fields"],
-                      "description": "Set a declared image aspectRatio. Read effectiveParameterFields and configDigest first. Use as the only change for this node. Prepare verifies the actual generation parameter; apply persists and verifies it again without submitting generation."
+                      "description": "Set a declared image aspectRatio. Read effectiveParameterFields and configDigest first. Use alone or immediately after model.select in the same two-change request. Use the digest from the saved state. The proposed model determines the valid aspect ratios. Prepare verifies the actual generation parameter; apply persists and verifies it again without submitting generation."
                     },
                     {
                       "type": "object",

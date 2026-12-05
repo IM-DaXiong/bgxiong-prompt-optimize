@@ -34,7 +34,8 @@ impl ClientFingerprint {
     pub fn long_running(request_timeout_secs: Option<u64>) -> Self {
         Self {
             connect_timeout_ms: 30_000,
-            request_timeout_ms: request_timeout_secs.filter(|&s| s > 0).map(|s| s * 1000),
+            request_timeout_ms: Some(request_timeout_secs.filter(|&s| s > 0)
+                .unwrap_or(crate::CLOUD_GENERATION_WAIT_SECS).min(crate::CLOUD_GENERATION_WAIT_SECS) * 1000),
             http1_only: false,
             redirect: RedirectMode::Limited,
             bypass_proxy: false,

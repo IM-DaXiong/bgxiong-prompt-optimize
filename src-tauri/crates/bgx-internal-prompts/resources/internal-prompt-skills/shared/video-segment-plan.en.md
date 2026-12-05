@@ -7,3 +7,5 @@ Establish whose view we share, the framing and the visible subject. Describe obs
 Supply N+1 recognizable still states in handoffStates. Track the position, eyeline, hand or prop that matters at the cut. If a folded letter is still in hand at the cut, the next shot can open on a fingertip lifting its fold. Show each action once. When given an individual segment draft and segment context, write a complete video prompt for its allotted duration, from its opening state through the change to the outgoing image. Keep the neighboring shots outside its scope.
 
 Example of action detail: Close on the hands beside the open camera back. Fingers press it shut until the latch catches, then draw out the paper, bring its edges together along the old crease and smooth it with a thumb. End on the thumb holding the crease. Use the actual source for the subject, action and timing.
+
+When writing a child shot, use the current shot’s material numbers and purposes. Original numbers only identify the source. Express a retained image with its current number and omit reference markers for images absent from this shot.

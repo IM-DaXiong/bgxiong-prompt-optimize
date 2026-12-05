@@ -35,16 +35,7 @@ pub fn build_openai_compat_chat_url(provider_kind: &str, base_url: &str) -> Resu
     }
 }
 
-/// DashScope native text-generation URL. Prefer [`crate::qwen::qwen_native_http_url`]
-/// for model-aware routing (qwen3.8-max uses multimodal-generation).
-pub fn build_qwen_chat_url(base_url: &str) -> String {
-    let trimmed = base_url.trim().trim_end_matches('/');
-    if trimmed.is_empty() {
-        return "https://dashscope.aliyuncs.com/api/v1/services/aigc/text-generation/generation"
-            .to_string();
-    }
-    format!("{trimmed}/api/v1/services/aigc/text-generation/generation")
-}
+
 
 pub fn build_chat_url_by_kind(
     service: &TextServiceConfig,
@@ -52,7 +43,7 @@ pub fn build_chat_url_by_kind(
 ) -> Result<String, String> {
     let base = service.base_url.as_deref().unwrap_or("");
     match provider_kind {
-        "text_qwen" => Ok(build_qwen_chat_url(base)),
+        "text_qwen" | "text_deepseek_compat" | "text_minimax_m3" => Err("请使用对应文本适配器".into()),
         "text_local_model" => {
             Err("本地模型 URL 由 llama-server 自动管理，不走 HTTP 构建".to_string())
         }
@@ -165,10 +156,11 @@ mod tests {
     }
 
     #[test]
-    fn resolved_url_with_provider_kind() {
-        let svc = svc_with_kind("https://api.deepseek.com", "text_deepseek_compat");
-        let url = resolved_chat_completions_url(&svc).unwrap();
-        assert!(url.ends_with("/v1/chat/completions"), "{url}");
+    fn retired_text_providers_require_the_installed_adapter() {
+        for kind in ["text_qwen", "text_deepseek_compat", "text_minimax_m3"] {
+            let service = svc_with_kind("https://api.example.org", kind);
+            assert!(resolved_chat_completions_url(&service).unwrap_err().contains("适配器"));
+        }
     }
 
     #[test]

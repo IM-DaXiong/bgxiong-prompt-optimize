@@ -8,6 +8,8 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "speechModelId": {"type":"string","minLength":1,"description":"Installed encoded audio.synthesize operation returned by video.speech.capabilities.list with kind=tts. Omit to use the current speech binding."},
+        "canvasSource": {"type":"object","additionalProperties":false,"required":["projectId","nodeId"],"properties":{"title":{"type":"string","minLength":1,"description":"New audio node title. Defaults to the opening of its spoken text."},"projectId":{"type":"string","minLength":1},"nodeId":{"type":"string","minLength":1}},"description":"Free canvas text node whose current text equals prompt. Omit storyId. Creates a new audio result node in the same project."},
         "voiceId": { "type": "string" },
         "referenceAudioRelativePath": {
           "type": "string",

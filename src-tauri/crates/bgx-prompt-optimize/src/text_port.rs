@@ -67,6 +67,12 @@ pub trait TextCompleter {
         self.complete(call)
     }
 
+    fn complete_configured_round(
+        &mut self, call: TextCall, _output_budget: Option<u32>,
+    ) -> Result<TextReply, OptimizeError> {
+        self.complete_once(call)
+    }
+
     /// Frozen `run_*` signatures no longer take a cancel callback.
     /// Hosts should override this so pre/post `complete` checks still work.
     /// `TextCall.check_cancel` remains available inside `complete`.

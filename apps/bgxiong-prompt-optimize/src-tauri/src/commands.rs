@@ -506,6 +506,11 @@ fn run_video_job(
             "找不到 video-expression 内部模板。",
         ));
     }
+    let language = if input.target.expression_language == "en" { "en" } else { "zh" };
+    let round_task = bgx_prompt_optimize::video_run::ROUND_TEMPLATE;
+    let round = skills::freeze_internal_task(&templates, round_task, language)
+        .map_err(|error| error_ui::err("INTERNAL_PROMPT_CONFIG", error.to_string()))?;
+    template_set.insert(round_task.to_owned(), round);
     let method = frozen_method_from_skill(
         &format_method,
         &input.target.profile_id,

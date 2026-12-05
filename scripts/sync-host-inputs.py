@@ -20,7 +20,7 @@ SHARED_CRATES = (
 TEMPLATES = (
     "image-prompt-optimize", "text-prompt-optimize", "video-source-understanding",
     "video-content-optimize", "video-content-review", "video-expression",
-    "video-expression-review", "lyric-source-understanding", "shared",
+    "video-expression-review", "video-optimize-round", "lyric-source-understanding", "shared",
 )
 METHODS = (
     "generic-video-prompt-writing", "h3-image-prompt-writing", "h3-prompt-writing",
