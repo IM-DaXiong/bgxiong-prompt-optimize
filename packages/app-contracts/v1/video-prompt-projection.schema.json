@@ -515,7 +515,8 @@
           "type": "string"
         },
         "intentInputMode": {
-          "type": "string"
+          "type": "string",
+          "description": "Canonical video input mode ID supported by the target model/workflow (common values: text_to_video, image_to_video, first_last_frame, multi_image_to_video, reference_to_video). On VIDEO_PROMPT_INPUT_MODE_UNSUPPORTED, issue.detail lists supportedInputModes for that target."
         },
         "durationSeconds": {
           "type": "number",
@@ -806,7 +807,8 @@
           }
         },
         "intentInputMode": {
-          "type": "string"
+          "type": "string",
+          "description": "Canonical video input mode ID supported by the target model/workflow (common values: text_to_video, image_to_video, first_last_frame, multi_image_to_video, reference_to_video). On VIDEO_PROMPT_INPUT_MODE_UNSUPPORTED, issue.detail lists supportedInputModes for that target."
         },
         "referenceMediaInventory": {
           "type": "array",

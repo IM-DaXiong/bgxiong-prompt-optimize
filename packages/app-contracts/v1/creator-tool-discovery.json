@@ -5,6 +5,7 @@
     "capabilities.get",
     "capabilities.rules.get",
     "context.get",
+    "node.search",
     "conversation.get",
     "request.get",
     "request.resume",
@@ -64,6 +65,8 @@
     "CURSOR_INVALID",
     "CURSOR_STALE",
     "TOOL_DESCRIPTOR_TOO_LARGE",
+    "CAPABILITY_SEARCH_PAGE_TOO_LARGE",
+    "DISCOVERY_RULES_UNAVAILABLE",
     "TOOL_CONTEXT_BUDGET_EXCEEDED",
     "CREATOR_CONTRACT_INVALID",
     "TOOL_RULE_TOO_LARGE"

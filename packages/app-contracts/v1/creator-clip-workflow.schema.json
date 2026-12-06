@@ -10,7 +10,7 @@
         "query": {
           "type": "string",
           "minLength": 1,
-          "description": "Optional UI node title or exact ID search inside a story/workspace directory. Returns all matching candidates with pagination; never selects one. Not used with target.kind=node or projectionSync."
+          "description": "Optional UI node title or exact ID search inside a story/workspace directory. Titles support substring matching. IDs require equality. matchStatus is exact, contains or none. Returns all matching candidates with pagination; never selects one. Not used with target.kind=node or projectionSync."
         },
         "target": {
           "oneOf": [
@@ -73,6 +73,7 @@
           ]
         },
         "fields": {
+          "description": "For workspace directories or a single node, select row fields directly (e.g. [\"nodeId\",\"title\",\"mediaRel\"]) or with nodes./node. prefixes. For directory placement select layout or x,y,w,h,z,orderIdx. A null layout means unplaced. Request node or nodes explicitly for full objects. Use workspaceRevision alongside node.promptState for a guarded edit. Single-node reads omit raw paramsJson and payloadJson unless explicitly selected. Select startState, endState, estimatedSeconds, shotEstimate or video selfCheck. Copy promptState into expectedPromptState for edits. promptDigest and the node envelope digest hash the UTF-8 text only. Unknown single-node selections are listed in unknownFields.",
           "type": "array",
           "items": {
             "type": "string",
@@ -81,11 +82,11 @@
           "maxItems": 32
         },
         "includeBodies": {
-          "description": "Workspace/story: false returns a paged directory of node titles and matching entry/episode identities, without source/review bodies or graph edges. True reads the complete graph projection for UI/export. For one prompt use target.kind=node; inspect actual submission inputs with canvas.workbench.read.",
+          "description": "Lightweight workspace directories return the current node page and its corresponding entries and edges. Merge pages by stable ID. Body hydration returns the complete graph metadata on the terminal page. Use clipRange for prompts, bindings and timing for a numbered chapter sequence.",
           "type": "boolean"
         },
         "pageSize": {
-          "description": "Nodes or episodes in this page. No maximum; a larger request is not shortened.",
+          "description": "Lightweight node directory defaults to 40 rows and 65536 bytes. With explicit maxBytes alone, rows are limited only by that budget. Follow nextCursor and merge node-page entries and edges by ID; entriesComplete identifies a single complete page. Body hydration retains its separate terminal graph metadata.",
           "type": "integer",
           "minimum": 1
         },
@@ -136,9 +137,10 @@
           "enum": [
             "nodes",
             "episodes",
-            "chapterReferences"
+            "chapterReferences",
+            "layoutRevision"
           ],
-          "description": "Use episodes for every ordered episode including empty ones. Use chapterReferences with chapterId for the selected script references and their active media versions. Use nodes (default) for the node directory. Continue with nextCursor."
+          "description": "Use layoutRevision with a workspace target (and optional layout address) to fetch workspaceRevision and layoutRevision without loading nodes. Use episodes for every ordered episode including empty ones. Use chapterReferences with chapterId for the selected script references and their active media versions. Use nodes (default) for the node directory. Continue with nextCursor."
         },
         "chapterId": {
           "type": "string",
@@ -147,13 +149,176 @@
         },
         "layoutSurface": {
           "type": "string",
-          "enum": ["clips", "chapterImages"],
+          "enum": [
+            "clips",
+            "chapterImages"
+          ],
           "description": "Which saved layout to project. Omit only for the existing full clip workspace, which is clips."
         },
         "layoutScopeKey": {
           "type": "string",
           "minLength": 1,
           "description": "Viewport scope for layoutSurface. clips accepts all, unassigned, or episode:<id>. chapterImages accepts only episode:<id> and requires the same chapterId."
+        },
+        "nodeIds": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1},
+          "description": "Select arbitrary video nodes from target and chapterId in play order. Pass nodeIds or clipRange. Unknown or out-of-chapter IDs are returned in missingNodeIds."
+        },
+        "clipRange": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "by": {
+              "enum": [
+                "titleNumber",
+                "playOrder",
+                "localNumber"
+              ]
+            },
+            "start": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "end": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "by",
+            "start",
+            "end"
+          ],
+          "description": "Read one chapter sequence with actual promptState, bindings, timing, neighbors and unbound reference IDs. Optional fields selects exact clip keys, for example nodeId, promptText, estimatedSeconds, references (compact bindings), promptState, selfCheck. Use title, kind, estimatedSeconds, mediaRel, bindingCount and promptExcerpt for a compact chapter outline. titleNumber includes 片段 N and letter-suffixed titles such as 9A and 9B in play order. Request splitMeta and restructureSources to identify split children and their original nodes."
+        },
+        "editPreview": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "description": "Read-only diff of proposed chapter edits. For a split or merge send one restructure with the same request as clip.graph.change. Compare diff[].beforeOrder / afterOrder (workspace playlist), removedFromPlaybackNodeIds, createdNodes and before/after references. Pass prepareArgs to clip.workflow.change.prepare to adopt. Undo credentials are issued upon commit. Other edits support patchAuthoring, patchPrompt, setEstimatedSeconds and references. Pass only target, chapterId, editPreview.",
+          "items": {
+            "oneOf": [
+              {"$ref": "#/definitions/RestructureChange"},
+              {"$ref": "#/definitions/PatchAuthoringChange"},
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "type": {
+                    "const": "patchPrompt"
+                  },
+                  "nodeId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "promptText": {
+                    "type": "string"
+                  },
+                  "expectedPromptState": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "type",
+                  "nodeId",
+                  "promptText",
+                  "expectedPromptState"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "type": {
+                    "const": "replaceReference"
+                  },
+                  "targetNodeId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "edgeId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "sourceNodeId": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "type",
+                  "targetNodeId",
+                  "edgeId",
+                  "sourceNodeId"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "type": {
+                    "const": "createReference"
+                  },
+                  "targetNodeId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "kind": {
+                    "enum": [
+                      "image",
+                      "audio"
+                    ]
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "promptText": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "targetNodeId",
+                  "kind",
+                  "title",
+                  "promptText"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "type": {
+                    "const": "setEstimatedSeconds"
+                  },
+                  "nodeId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "estimatedSeconds": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "type",
+                  "nodeId",
+                  "estimatedSeconds"
+                ]
+              }
+            ]
+          }
+        },
+        "referenceQuery": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Search chapter material nodes and the story role/prop registry by visible name. Pass only target, chapterId, referenceQuery. Node results with an active image return previewArgs for resource.get. Registry IDs identify entities, not canvas bindings."
         }
       },
       "required": [
@@ -521,11 +686,9 @@
         "kind",
         "promptText",
         "title",
-        "x",
-        "y",
         "chapterId"
       ],
-      "description": "Create one explicitly named node with the supplied kind, title and optional draft text. 创建节点；允许先保存空稿，不选择模型、不连线、不生成媒体。生图模型、画幅和分辨率不在这里写，用 canvas.configuration.change 的 model.select。"
+      "description": "Create one explicitly named node with the supplied kind, title and optional draft text. x/y are optional search origins (default 0). Supply layoutSurface, layoutScopeKey and expectedLayoutRevision on the enclosing request. 创建节点；允许先保存空稿，不选择模型、不连线、不生成媒体。生图模型、画幅和分辨率不在这里写，用 canvas.configuration.change 的 model.select。"
     },
     "PatchChange": {
       "type": "object",
@@ -638,7 +801,7 @@
     "AppendReferencesChange": {
       "type": "object",
       "additionalProperties": false,
-      "description": "Append ordered reference sources to one clip node in a single graph action. Host validates endpoints, assigns visual ports and preserves existing references. Send as the sole change in this action.",
+      "description": "Append ordered reference sources to one clip node in a single graph action. Host validates endpoints, assigns visual ports and preserves existing references. May follow creation of a same-action reference node.",
       "required": [
         "type",
         "targetNodeId",
@@ -1040,19 +1203,29 @@
               },
               {
                 "$ref": "#/definitions/PasteSubgraphChange"
+              },
+              {
+                "$ref": "#/definitions/PatchAuthoringChange"
+              },
+              {
+                "$ref": "#/definitions/SetEstimatedSecondsChange"
               }
             ]
           }
         },
         "layoutSurface": {
           "type": "string",
-          "enum": ["clips", "chapterImages"]
+          "enum": [
+            "clips",
+            "chapterImages"
+          ]
         },
         "layoutScopeKey": {
           "type": "string",
           "minLength": 1
         },
         "expectedLayoutRevision": {
+          "description": "For geometry writes copy the directory layoutRevision into actions[i].request.expectedLayoutRevision, with actions[i].request.layoutSurface and actions[i].request.layoutScopeKey from that same read. The three fields are siblings of workspaceId, expectedRevision and changes.",
           "type": "integer",
           "minimum": 0
         }
@@ -1156,6 +1329,11 @@
           "type": "string",
           "minLength": 1
         },
+        "promptReferenceLabelBasis": {
+          "enum": ["before", "after"],
+          "default": "before",
+          "description": "For an action that disconnects video-clip reference edges, before interprets promptText using the labels at the start of the action and preserves surviving citations by source. A citation to a removed source rejects the entire change set. Use after when the caller supplies the final labels itself."
+        },
         "request": {
           "$ref": "#/definitions/GraphChangeRequest"
         }
@@ -1165,7 +1343,7 @@
         "actionId",
         "request"
       ],
-      "description": "Apply only the caller supplied graph changes with workspace revision protection. 按明确操作创建、修改、连接或断开节点；不推理故事关系或生成后续片段。"
+      "description": "Apply explicit graph changes with workspace revision protection. For a disconnect, write promptText using the pre-action labels so the host can update ordinals atomically. 按明确操作创建、修改、连接或断开节点。"
     },
     "ViewPreferenceAction": {
       "type": "object",
@@ -1272,16 +1450,45 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "shotEstimate": {
+          "type":"object","additionalProperties":false,"required":["count","explanation"],
+          "properties":{"count":{"type":"integer","minimum":1,"maximum":4294967295},"explanation":{"type":"string","minLength":1}},
+          "description":"Authored shot count and explanation stored with the new draft."
+        },
         "splitMeta": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["index", "total", "durationSec", "startState", "endState"],
+          "required": [
+            "index",
+            "total",
+            "durationSec",
+            "startState",
+            "endState"
+          ],
           "properties": {
-            "index": { "type": "integer", "minimum": 1, "maximum": 8 },
-            "total": { "type": "integer", "minimum": 2, "maximum": 8 },
-            "durationSec": { "type": "integer", "minimum": 1, "maximum": 15 },
-            "startState": { "type": "string", "minLength": 1 },
-            "endState": { "type": "string", "minLength": 1 }
+            "index": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8
+            },
+            "total": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 8
+            },
+            "durationSec": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 15
+            },
+            "startState": {
+              "type": "string",
+              "minLength": 1
+            },
+            "endState": {
+              "type": "string",
+              "minLength": 1
+            }
           }
         },
         "nodeId": {
@@ -1323,6 +1530,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "replaceSource": {"type":"boolean","description":"Replace source entries in playback order when true. Source canvas nodes and media remain available. Omit to keep splitMeta sources on the playlist and replace ordinary draft sources in playback order. Undo the committed graph edit using receipt.undoToken."},
         "operationId": {
           "type": "string",
           "minLength": 1
@@ -1376,11 +1584,23 @@
     "SplitFromTaskChange": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["type", "nodeId", "taskId"],
+      "required": [
+        "type",
+        "nodeId",
+        "taskId"
+      ],
       "properties": {
-        "type": { "const": "splitFromTask" },
-        "nodeId": { "type": "string", "minLength": 1 },
-        "taskId": { "type": "string", "minLength": 1 }
+        "type": {
+          "const": "splitFromTask"
+        },
+        "nodeId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "taskId": {
+          "type": "string",
+          "minLength": 1
+        }
       }
     },
     "UndoRestructureChange": {
@@ -1481,10 +1701,14 @@
       "type": "object"
     },
     "EnsureSurfaceSlotsChange": {
-      "required": ["type"],
+      "required": [
+        "type"
+      ],
       "additionalProperties": false,
       "properties": {
-        "type": { "const": "ensureSurfaceSlots" }
+        "type": {
+          "const": "ensureSurfaceSlots"
+        }
       },
       "type": "object",
       "description": "Give the requested surface a position only for nodes that do not have one yet."
@@ -1705,6 +1929,14 @@
             }
           }
         },
+        "promptReferenceRewritesByNodeId": {
+          "type": "object",
+          "description": "Only labels actually rewritten in the saved prompt, keyed by video node ID, then by old canonical label. Values are the new canonical labels.",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": { "type": "string" }
+          }
+        },
         "nodeOutcomes": {
           "type": "array",
           "description": "Frozen committed membership of created, pasted, reassigned, edited, deleted, or connected nodes addressed by this action. Null chapterId identifies existing legacy unassigned data; new nodes require an episode.",
@@ -1757,6 +1989,86 @@
           }
         }
       }
+    },
+    "PatchAuthoringChange": {
+      "description": "Patch any nonempty subset of promptText, estimatedSeconds, shotEstimate, startState and endState. Omitted values are preserved. Use the promptState from the same node read. Other authored fields and the original model input are preserved. change.apply returns per-node selfChecksByNodeId, any referenceLabelChangesByNodeId, and refreshArgs for ui.view.refresh.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "patchAuthoring"
+        },
+        "nodeId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "expectedPromptState": {
+          "type": "string",
+          "minLength": 1
+        },
+        "promptText": {
+          "type": "string",
+          "minLength": 1
+        },
+        "estimatedSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "shotEstimate": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4294967295
+            },
+            "explanation": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "count",
+            "explanation"
+          ]
+        },
+        "startState": {
+          "type": "string",
+          "minLength": 1
+        },
+        "endState": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": ["type", "nodeId", "expectedPromptState"],
+      "anyOf": [
+        {"required": ["promptText"]}, {"required": ["estimatedSeconds"]}, {"required": ["shotEstimate"]},
+        {"required": ["startState"]}, {"required": ["endState"]}
+      ]
+    },
+    "SetEstimatedSecondsChange": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "setEstimatedSeconds"
+        },
+        "nodeId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "estimatedSeconds": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "type",
+        "nodeId",
+        "estimatedSeconds"
+      ]
     }
   }
 }

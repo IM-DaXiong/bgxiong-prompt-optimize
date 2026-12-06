@@ -77,7 +77,7 @@ type BtnPropsBase = {
   "aria-label"?: string;
   "aria-pressed"?: boolean;
   "aria-expanded"?: boolean;
-  "aria-haspopup"?: "listbox";
+  "aria-haspopup"?: "listbox" | "menu";
   "aria-selected"?: boolean;
   "data-testid"?: string;
   role?: "tab";

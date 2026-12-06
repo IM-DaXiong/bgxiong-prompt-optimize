@@ -1,0 +1,38 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["query"],
+  "properties": {
+    "query": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 8192,
+      "pattern": "\\S",
+      "description": "Enter the visible node name alone. Full title matches precede local substring suggestions. Keep the exact spelling, spacing and punctuation. Example 九门提督立于盘龙亭外."
+    },
+    "nodeKinds": {
+      "type": "array",
+      "description": "Optional node types. Omit to search all supported types.",
+      "minItems": 1,
+      "maxItems": 5,
+      "uniqueItems": true,
+      "items": {"enum": ["image", "video", "audio", "text", "group"]}
+    },
+    "storyId": {
+      "type": "string", "minLength": 1, "maxLength": 512, "pattern": "\\S",
+      "description": "Restrict search to this story. When chapterId is supplied it must belong to this story."
+    },
+    "chapterId": {
+      "type": "string", "minLength": 1, "maxLength": 512, "pattern": "\\S",
+      "description": "Restrict search to a stable chapter ID, e.g. c2. A display ordinal such as 第2集 is resolved from the story directory first."
+    },
+    "projectId": {
+      "type": "string", "minLength": 1, "maxLength": 512, "pattern": "\\S",
+      "description": "Restrict search to a free canvas project. Omit storyId and chapterId."
+    },
+    "cursor": {
+      "type": "string", "minLength": 1, "maxLength": 256,
+      "description": "Opaque nextCursor returned by the previous page. Repeat the original filters and query."
+    }
+  }
+}

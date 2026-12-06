@@ -17,7 +17,12 @@
         "additionalProperties": false
       }
     },
-    "temperature": {"type": "number", "minimum": 0, "maximum": 2}
+    "temperature": {"type": "number", "minimum": 0, "maximum": 2},
+    "bindingId": {"type": "string", "minLength": 1},
+    "modelId": {"type": "string", "minLength": 1},
+    "jsonMode": {"type": "boolean"},
+    "schema": {"type": "object"},
+    "maxOutputTokens": {"type": "integer", "minimum": 1}
   },
   "additionalProperties": false
 }

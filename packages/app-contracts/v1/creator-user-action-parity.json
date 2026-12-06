@@ -1042,6 +1042,32 @@
       "billingClass": "none",
       "undoClass": "none",
       "status": "published",
+      "actionId": "tool.node.search",
+      "surface": "resource",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "creator_tools::query",
+      "creatorToolId": "node.search",
+      "creatorActionType": "node.search",
+      "contextRequirements": [],
+      "schemaRef": "creator-node-search.schema.json",
+      "tests": [
+        "creator_tools::node_search::tests::node_search_finds_exact_in_other_chapter_then_reads_prompt",
+        "creator_tools::node_search::tests::node_search_paginates_ambiguity_and_keeps_first_page_snapshot"
+      ],
+      "parityCategory": "persistentData",
+      "wave": "W1",
+      "owner": "creator_tools::query",
+      "evidence": "docs/dev/plans/20261203-PLAN-MCP节点按名定位与能力搜索瘦身.md"
+    },
+    {
+      "effectClass": "read",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "published",
       "actionId": "tool.resource.get",
       "surface": "resource",
       "userTriggerOwners": [
@@ -4365,7 +4391,7 @@
       "userTriggerOwners": [
         "MusicWorkbench"
       ],
-      "applicationPort": "TwinPort (AppTwinPort) -> the same UI command [tauri:music_generate]",
+      "applicationPort": "TwinPort (AppTwinPort) -> the same UI command [tauri:submit_music_adapter_operation]",
       "creatorToolId": "audio.change.prepare",
       "creatorActionType": "music.generate",
       "contextRequirements": [],
@@ -4377,7 +4403,7 @@
       "parityCategory": "generationTasks",
       "wave": "W7",
       "owner": "creator_tools::host_twin",
-      "evidence": "2026-09-25 W10 closure: local twin audio.change.prepare{type:music.generate} -> commands::music::music_generate (same fn as the workbench; same request validation; UI-held Music GPU occupancy required); no host -> HOST_APP_UNAVAILABLE",
+      "evidence": "2026-09-25 W10 closure: local twin audio.change.prepare{type:music.generate} -> commands::music::music_generate (same fn as the workbench; same request validation; workbench default admission=window needs UI-held Music slot; admission=queue waits on shared FIFO with optional MontaDuo run guard); no host -> HOST_APP_UNAVAILABLE",
       "remaining": "W9 A908: live run needs the local ACE-Step music sidecar + GPU slot on the Windows host."
     },
     {
@@ -10181,6 +10207,110 @@
       "wave": "CLIP",
       "owner": "creator_tools::canvas_workbench",
       "evidence": "Catalog, canonical schema and first-party registry assembly checked together. Live speech generation is accepted separately."
+    },
+    {
+      "effectClass": "read",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "published",
+      "actionId": "tool.video.speech.review.get",
+      "surface": "resource",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "creator_tools::canvas_workbench",
+      "creatorToolId": "video.speech.review.get",
+      "creatorActionType": "video.speech.review.get",
+      "contextRequirements": [],
+      "schemaRef": "canonical:video.speech.review.get",
+      "tests": [
+        "creator_tools::module_registry::tests::s88_first_party_modules_assemble_and_cover_catalog",
+        "creator_tools::module_registry::tests::speech_review_tools_are_published_and_canvas_workbench_assembles"
+      ],
+      "parityCategory": "persistentData",
+      "wave": "CLIP",
+      "owner": "creator_tools::canvas_workbench",
+      "evidence": "Catalog, effect policy and canvasWorkbench registry assembly checked together. Live speech segment review is accepted separately."
+    },
+    {
+      "effectClass": "read",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "published",
+      "actionId": "tool.video.speech.review.adopt",
+      "surface": "resource",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "creator_tools::canvas_workbench",
+      "creatorToolId": "video.speech.review.adopt",
+      "creatorActionType": "video.speech.review.adopt",
+      "contextRequirements": [],
+      "schemaRef": "canonical:video.speech.review.adopt",
+      "tests": [
+        "creator_tools::module_registry::tests::s88_first_party_modules_assemble_and_cover_catalog",
+        "creator_tools::module_registry::tests::speech_review_tools_are_published_and_canvas_workbench_assembles"
+      ],
+      "parityCategory": "persistentData",
+      "wave": "CLIP",
+      "owner": "creator_tools::canvas_workbench",
+      "evidence": "Catalog, effect policy and canvasWorkbench registry assembly checked together. Live speech segment review is accepted separately."
+    },
+    {
+      "effectClass": "apply",
+      "billingClass": "remoteMetered",
+      "undoClass": "externalIrreversible",
+      "status": "published",
+      "actionId": "tool.video.speech.review.regenerate",
+      "surface": "resource",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "creator_tools::canvas_workbench",
+      "creatorToolId": "video.speech.review.regenerate",
+      "creatorActionType": "video.speech.review.regenerate",
+      "contextRequirements": [],
+      "schemaRef": "canonical:video.speech.review.regenerate",
+      "tests": [
+        "creator_tools::module_registry::tests::s88_first_party_modules_assemble_and_cover_catalog",
+        "creator_tools::module_registry::tests::speech_review_tools_are_published_and_canvas_workbench_assembles"
+      ],
+      "parityCategory": "persistentData",
+      "wave": "CLIP",
+      "owner": "creator_tools::canvas_workbench",
+      "evidence": "Catalog, effect policy and canvasWorkbench registry assembly checked together. Live speech segment review is accepted separately."
+    },
+    {
+      "effectClass": "apply",
+      "billingClass": "localFree",
+      "undoClass": "tombstone",
+      "status": "published",
+      "actionId": "tool.video.speech.review.confirmAssemble",
+      "surface": "resource",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "creator_tools::canvas_workbench",
+      "creatorToolId": "video.speech.review.confirmAssemble",
+      "creatorActionType": "video.speech.review.confirmAssemble",
+      "contextRequirements": [],
+      "schemaRef": "canonical:video.speech.review.confirmAssemble",
+      "tests": [
+        "creator_tools::module_registry::tests::s88_first_party_modules_assemble_and_cover_catalog",
+        "creator_tools::module_registry::tests::speech_review_tools_are_published_and_canvas_workbench_assembles"
+      ],
+      "parityCategory": "persistentData",
+      "wave": "CLIP",
+      "owner": "creator_tools::canvas_workbench",
+      "evidence": "Catalog, effect policy and canvasWorkbench registry assembly checked together. Live speech segment review is accepted separately."
     },
     {
       "effectClass": "read",

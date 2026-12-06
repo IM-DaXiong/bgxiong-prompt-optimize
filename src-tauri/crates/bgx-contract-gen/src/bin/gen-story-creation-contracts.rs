@@ -1,8 +1,9 @@
-//! Writes/checks only the generated TypeScript twin; never builds the application.
+//! Generates story creation contracts without building the application.
 fn main() -> Result<(), String> {
-    let mode = std::env::args().nth(1).ok_or("expected --write, --check, --stdout or --dump-definitions")?;
-    if !matches!(mode.as_str(), "--write" | "--check" | "--stdout" | "--dump-definitions") {
-        return Err("expected --write, --check, --stdout or --dump-definitions".into());
+    let modes = "expected --write, --check, --stdout, --dump-definitions or --rust-out";
+    let mode = std::env::args().nth(1).ok_or(modes)?;
+    if !matches!(mode.as_str(), "--write" | "--check" | "--stdout" | "--dump-definitions" | "--rust-out") {
+        return Err(modes.into());
     }
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
     if mode == "--dump-definitions" {
@@ -13,6 +14,10 @@ fn main() -> Result<(), String> {
         return Ok(());
     }
     let generated = bgx_contract_gen::story_creation::generate(&root.join("packages/app-contracts/v1"))?;
+    if mode == "--rust-out" {
+        let out = std::env::args().nth(2).ok_or("missing output path")?;
+        return std::fs::write(out, generated.rust).map_err(|error| error.to_string());
+    }
     let path = root.join(bgx_contract_gen::story_creation::TS_TARGET);
     let clip = bgx_contract_gen::story_creation::clip_typescript(&root.join("packages/app-contracts/v1"))?;
     let clip_path = root.join(bgx_contract_gen::story_creation::CLIP_TS_TARGET);

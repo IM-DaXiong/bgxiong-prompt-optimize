@@ -547,6 +547,48 @@
         "vertexCount": 46323,
         "triangleCount": 86856,
         "subdivisionVertexCounts": [179461, 706305]
+      },
+      "human-v6-male:male": {
+        "baseDigest": "659685c41db40de13ea9079896838854cafad27d7869e0101e27ab0fcb69e742",
+        "vertexCount": 46323,
+        "triangleCount": 86856,
+        "subdivisionVertexCounts": [179461, 706305]
+      },
+      "human-v6-female:female": {
+        "baseDigest": "f58041f10a35200aea01763fb4ea430dc6b1dab62b1806790f639f9401c5b88f",
+        "vertexCount": 46323,
+        "triangleCount": 86856,
+        "subdivisionVertexCounts": [179461, 706305]
+      },
+      "human-v7-female:female": {
+        "baseDigest": "ea15d99b866c844cf0eae8b1c1ca5292d013482ccb0868421555920a4cc0f30e",
+        "vertexCount": 46323,
+        "triangleCount": 86856,
+        "subdivisionVertexCounts": [179461, 706305]
+      },
+      "human-v8-female:female": {
+        "baseDigest": "61f29811dbf672354948b5e7c8c55387d7e0bf9438894771f7795b216c966a18",
+        "vertexCount": 51547,
+        "triangleCount": 97130,
+        "subdivisionVertexCounts": [200183, 788845]
+      },
+      "human-v9-female:female": {
+        "baseDigest": "e1f69068b4f851586828ed3fcee5cce130695cfe803497120bb590a272510fe6",
+        "vertexCount": 51547,
+        "triangleCount": 97130,
+        "subdivisionVertexCounts": [200183, 788845]
+      },
+      "human-v10-female:female": {
+        "baseDigest": "9aaab8df7feacc50339810df94e5b589b5b9bada5eb94efeab9ecaad4d592a37",
+        "vertexCount": 51547,
+        "triangleCount": 97130,
+        "subdivisionVertexCounts": [200183, 788845]
+      },
+      "human-v11-female:female": {
+        "baseDigest": "6252ddd6efa22c75b936c2180a547d66608ac0c7ab6cc34ad8b40ac6c97230d0",
+        "vertexCount": 51547,
+        "triangleCount": 97130,
+        "subdivisionVertexCounts": [200183, 788845]
       }
     }
   },
@@ -1093,7 +1135,7 @@
             },
             "scale": {
               "type": "number",
-              "minimum": 0.35,
+              "minimum": 0.1,
               "maximum": 2.5
             },
             "hip": {
@@ -1216,7 +1258,7 @@
             },
             "scale": {
               "type": "number",
-              "minimum": 0.35,
+              "minimum": 0.1,
               "maximum": 2.5
             },
             "hip": {
@@ -1532,7 +1574,7 @@
           "properties": {
             "modelVersion": {
               "type": "string",
-              "enum": ["mannequin-v1", "human-v2", "human-v3-female", "human-v4-female", "human-v4-male"]
+              "enum": ["mannequin-v1", "human-v2", "human-v3-female", "human-v4-female", "human-v4-male", "human-v6-female", "human-v6-male", "human-v7-female", "human-v8-female", "human-v9-female", "human-v10-female", "human-v11-female"]
             },
             "bodyType": {
               "type": "string",

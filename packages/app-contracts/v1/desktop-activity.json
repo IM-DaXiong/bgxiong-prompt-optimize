@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "endpoint": "/client/v1/ops/activity/batch",
+  "product": "bgxiong-ai-story",
+  "channels": ["release", "debug"],
+  "kinds": ["foreground", "manual_save", "generation_result", "export_success"],
+  "maxBatch": 32,
+  "maxBytes": 16384,
+  "maxAgeMs": 604800000,
+  "maxFutureMs": 300000
+}
