@@ -6,9 +6,7 @@ Use the supplied method and capability information rather than guessing from mod
 
 Return the complete expression in the supplied shape. Presentation advice must not withhold the output or initiate generation/rewrite loops.
 
-For generic, the compiler joins lines.text and inserts the exact speech for referenced quotes. Lines are pieces of one finished clip. Put the selected method’s document sections and labels inside text in document order, once per section. For example, one line can open the shot section and the next can continue that same section with the next shot. Apply the method using frozen reference roles.
-
-For H3, the compiler supplies the fixed section headings. The complete body includes the finished headings. The text in structured expression lines supplies the contents that the compiler places under each heading.
+When the contract requests body, put the complete document written with the selected method in body. For generic projection, provide the corresponding passages in lines.text in order. The compiler inserts the exact speech for referenced quotes. Lines are pieces of one finished clip. Put the selected method’s document sections and labels inside text in document order, once per section. For example, one line can open the shot section and the next can continue that same section with the next shot. Apply the method using frozen reference roles.
 
 Every lines item must have nonempty natural-language text. When the mother has no structured quotes, keep the speaker, exact words and moment of speech together in text, with an empty quoteIds array. Never emit a quote-only or blank text item.
 

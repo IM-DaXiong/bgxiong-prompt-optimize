@@ -131,6 +131,8 @@ def main():
                         help="Import the video round resources separately from the standalone host inputs")
     parser.add_argument("--text-rules-revision",
                         help="Import text optimization rules at an independent host revision")
+    parser.add_argument("--format-rules-revision",
+                        help="Pin the expression delivery contract and selectable format methods together")
     parser.add_argument("--image-rules-revision",
                         help="Import the image prompt resources separately from the standalone host inputs")
     args = parser.parse_args()
@@ -161,6 +163,14 @@ def main():
             f"{CRATES}/bgx-internal-prompts/resources/internal-prompt-skills/{task}" for task in tasks
         ]))
         rule_commits[f"{kind}RulesSourceCommit"] = rules_commit
+    if args.format_rules_revision:
+        revision = git(args.source, "rev-parse", f"{args.format_rules_revision}^{{commit}}").decode().strip()
+        roots = [f"{CRATES}/bgx-internal-prompts/resources/internal-prompt-skills/video-expression",
+                 *(f"src-tauri/resources/builtin-agent-skills/{name}" for name in METHODS)]
+        prefixes = tuple(root + "/" for root in roots)
+        inputs = {name: data for name, data in inputs.items() if not name.startswith(prefixes)}
+        inputs.update(read_tree(args.source, revision, roots))
+        rule_commits["formatRulesSourceCommit"] = revision
     ui_inputs = read_tree(args.source, commit, [
         "ui/src", "ui/public", "ui/package.json", "contracts", "resources/locales", "runtimes",
     ])
