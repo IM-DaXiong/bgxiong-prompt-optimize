@@ -634,7 +634,17 @@ pub fn run_video_optimize<C: TextCompleter>(
             finish_reason: round.reply.finish_reason.clone(), raw_json: None }),
     );
     match result {
-        Ok(result) if result.final_prompt.is_some() => {
+        Ok(mut result) if result.final_prompt.is_some() => {
+            // With no projector-owned output, the selected method's complete body is the
+            // deliverable. The structured lines still describe the mother and its references.
+            if target.profile_id == "generic"
+                && request.method.selection_kind == bgx_video_prompt_contract::projection::VideoPromptSelectionKind::Custom
+                && result.source_map.iter().all(|span| matches!(span.origin, crate::projectors::port::ProjectionSpanOrigin::ExpressionLine { .. }))
+                && result.final_prompt.as_deref() != Some(round.body.as_str())
+            {
+                result.final_prompt = Some(round.body);
+                result.source_map.clear(); // Offsets in the joined lines do not address the body.
+            }
             let mother = match &result.draft {
                 Some(draft) => bgx_video_prompt_contract::expanded_document(&mother, draft, request.expansion_policy.as_ref())
                     .map_err(|code| OptimizeError::new(code.clone(), code))?,

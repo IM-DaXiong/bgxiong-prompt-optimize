@@ -419,6 +419,21 @@ fn unknown_reference_and_missing_row_stop_before_format_review() {
 }
 
 #[test]
+fn manual_format_preserves_the_finished_body_when_expression_lines_only_summarize_it() {
+    let request = optimize_case("generic", 1, "multi_image_to_video", &[], vec![]);
+    let mut reply = round_reply(MOTHER_AUTHOR_REPLY, VALID_EXPRESSION_REPLY).unwrap();
+    let mut value: serde_json::Value = serde_json::from_str(&reply.content).unwrap();
+    let body = "detailed_description:\n[Shot 1] She walks.\n[Shot 2] At 00:05.400, the camera cuts to the door.";
+    value["body"] = body.into();
+    reply.content = value.to_string();
+    let mut model = RecordingCompleter::new(vec![Ok(reply)]);
+    let result = run_video_optimize(request, &mut model).unwrap();
+    assert_eq!(result.final_prompt.as_deref(), Some(body));
+    assert!(result.draft.is_some());
+    assert!(result.source_map.is_empty());
+}
+
+#[test]
 fn ordinary_speech_flows_inline_to_a_single_h3_document() {
     let source = "Worker: 把箱子放这里。 Her colleague moves the box. Worker: 谢谢。";
     let request = || {
