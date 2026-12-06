@@ -268,6 +268,84 @@ fn description_only(text: &str) -> (String, bool) {
     (result, closing_quote.is_none())
 }
 
+/// Well-formed H3 vocal slots become a single space. A recognized `<d>` / `</d>`
+/// that does not pair is an error. Callers decide whether this grammar applies.
+fn mask_vocal_slots(text: &str) -> Result<String, ()> {
+    let mut out = String::new();
+    let mut rest = text;
+    loop {
+        match (rest.find("<d>"), rest.find("</d>")) {
+            (None, None) => {
+                out.push_str(rest);
+                return Ok(out);
+            }
+            (Some(open), Some(close)) if open < close => {
+                out.push_str(&rest[..open]);
+                out.push(' ');
+                rest = &rest[close + "</d>".len()..];
+            }
+            _ => return Err(()),
+        }
+    }
+}
+
+fn section_header(line: &str, section: &str) -> bool {
+    let line = line.trim();
+    line == format!("<{section}>")
+        || line
+            .strip_prefix(section)
+            .is_some_and(|rest| rest.starts_with(':'))
+}
+
+fn any_section_header(description: &str, sections: &[String]) -> bool {
+    description
+        .lines()
+        .any(|line| sections.iter().any(|section| section_header(line, section)))
+}
+
+/// `(every required header is present in order, at least one header was found before a gap)`.
+fn scan_sections(description: &str, sections: &[String]) -> (bool, bool) {
+    let mut lines = description.lines();
+    let mut any_found = false;
+    for section in sections {
+        if lines.any(|line| section_header(line, section)) {
+            any_found = true;
+        } else {
+            return (false, any_found);
+        }
+    }
+    (true, any_found)
+}
+
+fn alphabetic_len(text: &str) -> usize {
+    text.chars().filter(|ch| ch.is_alphabetic()).count()
+}
+
+fn machine_timecode(description: &str) -> bool {
+    description.match_indices('[').any(|(index, _)| {
+        let item = description[index + 1..].split(']').next().unwrap_or_default();
+        let segments: Vec<&str> = item.split(':').collect();
+        (2..=3).contains(&segments.len())
+            && segments
+                .iter()
+                .all(|segment| !segment.is_empty() && segment.bytes().all(|byte| byte.is_ascii_digit()))
+    })
+}
+
+fn prose_letter_count(description: &str, sections: &[String]) -> usize {
+    alphabetic_len(
+        &description
+            .lines()
+            .filter(|line| {
+                !sections
+                    .iter()
+                    .any(|section| line.trim() == format!("<{section}>"))
+            })
+            .collect::<Vec<_>>()
+            .join("\n"),
+    )
+}
+
 fn valid_references(text: &str, media: MediaCounts, syntax: MediaSyntax) -> bool {
     let forms = [
         ("@图", "", media.images, true),
@@ -309,49 +387,39 @@ pub fn inspect(rules: &ModeRules, prompt: &str, media: MediaCounts) -> FormatSta
     if !valid_references(&description, media, rules.media_syntax) {
         return FormatStatus::Suggest;
     }
-    let mut lines = description.lines();
-    for section in &rules.sections {
-        if !lines.any(|line| {
-            let line = line.trim();
-            line == format!("<{section}>")
-                || line
-                    .strip_prefix(section)
-                    .is_some_and(|rest| rest.starts_with(':'))
-        }) {
-            return if description.chars().filter(|ch| ch.is_alphabetic()).count() >= 12 {
-                FormatStatus::Suggest
-            } else {
-                FormatStatus::Unknown
-            };
-        }
+    let (sections_ok, _) = scan_sections(&description, &rules.sections);
+    if !sections_ok {
+        return if alphabetic_len(&description) >= 12 {
+            FormatStatus::Suggest
+        } else {
+            FormatStatus::Unknown
+        };
     }
-    if matches!(rules.time_notation, TimeNotation::SecondsLabels)
-        && description.match_indices('[').any(|(i, _)| {
-            let item = description[i + 1..].split(']').next().unwrap_or_default();
-            let segments: Vec<&str> = item.split(':').collect();
-            (2..=3).contains(&segments.len())
-                && segments
-                    .iter()
-                    .all(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()))
-        })
+    if matches!(rules.time_notation, TimeNotation::SecondsLabels) && machine_timecode(&description)
     {
         return FormatStatus::Suggest;
     }
-    let prose = description
-        .lines()
-        .filter(|line| {
-            !rules
-                .sections
-                .iter()
-                .any(|section| line.trim() == format!("<{section}>"))
-        })
-        .collect::<Vec<_>>()
-        .join("\n");
-    if !paired || prose.chars().filter(|ch| ch.is_alphabetic()).count() < 12 {
+    let prose_letters = prose_letter_count(&description, &rules.sections);
+    if !paired || prose_letters < 12 {
         return FormatStatus::Unknown;
     }
     if matches!(rules.description_languages, DescriptionLanguages::English) {
-        if prose.chars().filter(|ch| matches!(ch, '\u{3400}'..='\u{9fff}' | '\u{3040}'..='\u{30ff}' | '\u{ac00}'..='\u{d7af}')).count() >= 4 {
+        let prose: String = description
+            .lines()
+            .filter(|line| {
+                !rules
+                    .sections
+                    .iter()
+                    .any(|section| line.trim() == format!("<{section}>"))
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        if prose
+            .chars()
+            .filter(|ch| matches!(ch, '\u{3400}'..='\u{9fff}' | '\u{3040}'..='\u{30ff}' | '\u{ac00}'..='\u{d7af}'))
+            .count()
+            >= 4
+        {
             return FormatStatus::Suggest;
         }
         if prose
@@ -363,6 +431,46 @@ pub fn inspect(rules: &ModeRules, prompt: &str, media: MediaCounts) -> FormatSta
         {
             return FormatStatus::Unknown;
         }
+    }
+    FormatStatus::Match
+}
+
+/// Pre-submit status. `video` is the host's actual video/image identity.
+/// H3 vocal slots apply only when that identity is video; `mediaSyntax: h3` on an
+/// image profile does not enable them. Writing advice (length, wording, language)
+/// stays in [`inspect`] and never becomes [`FormatStatus::Suggest`] here.
+pub fn submission_status(
+    rules: &ModeRules,
+    prompt: &str,
+    media: MediaCounts,
+    video: bool,
+) -> FormatStatus {
+    let (quoted, paired) = description_only(prompt);
+    let description = if video {
+        match mask_vocal_slots(&quoted) {
+            Ok(masked) => masked,
+            Err(()) => return FormatStatus::Suggest,
+        }
+    } else {
+        quoted
+    };
+    if !valid_references(&description, media, rules.media_syntax) {
+        return FormatStatus::Suggest;
+    }
+    let (sections_ok, _) = scan_sections(&description, &rules.sections);
+    let determined = any_section_header(&description, &rules.sections) || alphabetic_len(&description) >= 12;
+    if !sections_ok && determined {
+        return FormatStatus::Suggest;
+    }
+    if !sections_ok {
+        return FormatStatus::Unknown;
+    }
+    if matches!(rules.time_notation, TimeNotation::SecondsLabels) && machine_timecode(&description)
+    {
+        return FormatStatus::Suggest;
+    }
+    if !paired || prose_letter_count(&description, &rules.sections) < 12 {
+        return FormatStatus::Unknown;
     }
     FormatStatus::Match
 }

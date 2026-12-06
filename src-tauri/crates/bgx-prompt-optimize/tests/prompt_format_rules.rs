@@ -1,5 +1,5 @@
 use bgx_prompt_optimize::prompt_format::{
-    inspect, resolve, FormatStatus, MediaCounts, Profile, Target,
+    inspect, resolve, submission_status, FormatStatus, MediaCounts, Profile, Target,
 };
 use serde_json::json;
 
@@ -77,6 +77,15 @@ fn references_dialogue_and_machine_timecodes_are_checked_independently() {
     ] {
         assert_eq!(inspect(rules, prompt, media), status, "{prompt}");
     }
+    assert_eq!(
+        submission_status(rules, "穿红衣的人沿街奔跑，三秒后转身。", media, false),
+        Match
+    );
+    assert_eq!(submission_status(rules, "改红。", media, false), Unknown);
+    assert_eq!(
+        submission_status(rules, "<Picture 2>", media, false),
+        Suggest
+    );
 }
 
 #[test]
@@ -116,4 +125,115 @@ fn workflow_digest_and_operation_mode_are_checked_against_the_registered_route()
     let (_, selector, rules) = resolve([&profile], &target).unwrap();
     assert_eq!(selector.canonical_target_id, "adapter-first-frame");
     assert_eq!(rules.modes, ["first-frame"]);
+}
+
+fn draft_profile(sections: &[&str], time: &str) -> Profile {
+    Profile::parse(
+        &serde_json::to_vec(&json!({
+            "schemaVersion": 1, "profileId": "video", "skillId": "method",
+            "targets": [{"canonicalTargetId": "adapter-model", "adapterId": "adapter", "operationId": "generate"}],
+            "modes": [{
+                "modes": ["reference"], "mediaSyntax": "h3",
+                "descriptionLanguages": "english", "timeNotation": time, "sections": sections
+            }],
+            "fixtures": [{"mode": "reference", "media": {"images": 1, "videos": 0, "audio": 0},
+              "prompt": "A cyclist enters the room.", "source": "Method", "expected": "match"}]
+        }))
+        .unwrap(),
+    )
+    .unwrap()
+}
+
+fn three_sections(body: &str) -> String {
+    format!(
+        "<integrated_multimodal_description>\n{body}\n</integrated_multimodal_description>\n<overall_soundscape>\nRain falls against the windows.\n</overall_soundscape>\n<non_diegetic_music>\nN/A\n</non_diegetic_music>"
+    )
+}
+
+#[test]
+fn submission_asks_only_for_a_confirmed_format_error() {
+    let profile = draft_profile(
+        &[
+            "integrated_multimodal_description",
+            "overall_soundscape",
+            "non_diegetic_music",
+        ],
+        "secondsLabels",
+    );
+    let rules = profile.rules("reference").unwrap();
+    let one = MediaCounts { images: 1, ..Default::default() };
+    let spoken = three_sections(
+        "The dancer in a 深海蓝色 coat sits and says <d>[Chinese] 她轻声说 [00:03] 再见</d>.",
+    );
+    assert_eq!(inspect(rules, &spoken, one), FormatStatus::Suggest);
+    assert_eq!(submission_status(rules, &spoken, one, true), FormatStatus::Match);
+    assert_eq!(
+        submission_status(
+            rules,
+            &three_sections("The dancer says “[00:03]” and then sits down in the blue chair."),
+            one,
+            true,
+        ),
+        FormatStatus::Match
+    );
+    assert_eq!(
+        submission_status(
+            rules,
+            &three_sections("[00:03] The dancer sits down in the blue chair."),
+            one,
+            true,
+        ),
+        FormatStatus::Suggest
+    );
+    let quoted_title = "<d>integrated_multimodal_description: 她轻声说</d>\n<overall_soundscape>\nRain falls against the windows.\n</overall_soundscape>\n<non_diegetic_music>\nN/A\n</non_diegetic_music>";
+    assert_eq!(submission_status(rules, quoted_title, one, true), FormatStatus::Suggest);
+    let missing = spoken.replace("<overall_soundscape>\nRain falls against the windows.\n</overall_soundscape>\n", "");
+    assert_eq!(submission_status(rules, &missing, one, true), FormatStatus::Suggest);
+    let swapped = spoken.replace(
+        "<overall_soundscape>\nRain falls against the windows.\n</overall_soundscape>\n<non_diegetic_music>\nN/A\n</non_diegetic_music>",
+        "<non_diegetic_music>\nN/A\n</non_diegetic_music>\n<overall_soundscape>\nRain falls against the windows.\n</overall_soundscape>",
+    );
+    assert_eq!(submission_status(rules, &swapped, one, true), FormatStatus::Suggest);
+    let colon = "integrated_multimodal_description: The dancer sits and says <d>[Chinese] 再见</d>.\noverall_soundscape: Rain falls against the windows.\nnon_diegetic_music: N/A";
+    assert_eq!(submission_status(rules, colon, one, true), FormatStatus::Match);
+    let inside = three_sections("Keep the actor in <d><Picture 2></d> and the room unchanged.");
+    assert_eq!(submission_status(rules, &inside, one, true), FormatStatus::Match);
+    assert_eq!(submission_status(rules, &inside, one, false), FormatStatus::Suggest);
+    let broken = three_sections("The dancer says <d>[Chinese] 再见");
+    assert_eq!(submission_status(rules, &broken, one, true), FormatStatus::Suggest);
+    assert_eq!(submission_status(rules, &broken, one, false), FormatStatus::Match);
+    let open_time = draft_profile(&[], "unrestricted");
+    let open_rules = open_time.rules("reference").unwrap();
+    assert_eq!(
+        submission_status(open_rules, "[00:03] The dancer sits down in the blue chair.", one, true),
+        FormatStatus::Match
+    );
+    let referenced = three_sections("The dancer from <Picture 1> sits down in the blue chair.");
+    assert_eq!(submission_status(rules, &referenced, one, true), FormatStatus::Match);
+    assert_eq!(
+        submission_status(rules, &referenced, MediaCounts::default(), true),
+        FormatStatus::Suggest
+    );
+
+    let six = draft_profile(
+        &[
+            "subject_definitions",
+            "summary",
+            "retention_analysis",
+            "detailed_description",
+            "overall_soundscape",
+            "non_diegetic_music",
+        ],
+        "secondsLabels",
+    );
+    let six_rules = six.rules("reference").unwrap();
+    let six_prompt = "\
+subject_definitions: The dancer from <Picture 1>.
+summary: She sits down.
+retention_analysis: The room stays as shown.
+detailed_description: She says <d>[Chinese] 她轻声说再见</d> and remains seated.
+overall_soundscape: Rain falls against the windows.
+non_diegetic_music: N/A";
+    assert_eq!(inspect(six_rules, six_prompt, one), FormatStatus::Suggest);
+    assert_eq!(submission_status(six_rules, six_prompt, one, true), FormatStatus::Match);
 }
