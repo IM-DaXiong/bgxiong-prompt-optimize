@@ -30,7 +30,8 @@ use serde_json::Value;
 
 use crate::adapter_package;
 use crate::adapter_runner::ShellAdapterTextRunner;
-use crate::config::{ShellConfig, ADAPTER_PROVIDER_KIND, LOCAL_PROVIDER_KIND};
+use crate::bigbear_gateway::{self, BigBearChatRequest};
+use crate::config::{ShellConfig, ADAPTER_PROVIDER_KIND, BIGBEAR_PROVIDER_KIND, LOCAL_PROVIDER_KIND};
 use crate::error_map;
 use crate::error_ui;
 use crate::local_runtime::ShellLocalTextRuntime;
@@ -43,17 +44,42 @@ use crate::text_thinking;
 pub const VIDEO_INPUT_UNSUPPORTED: &str =
     "当前文本厂商不支持视频输入；请改用 MiniMax-M3（text_minimax_m3），或移除视频附件后重试";
 
+#[derive(Debug, Clone)]
+pub struct BigBearRuntimeTarget {
+    pub base_url: String,
+    pub binding_id: Option<String>,
+    pub model_id: Option<String>,
+    pub supports_stream: bool,
+}
+
 pub struct ShellTextCompleter {
     pub config: ShellConfig,
     pub has_video_attachments: bool,
+    pub bigbear_override: Option<BigBearRuntimeTarget>,
+    pub stream_callback: Option<bigbear_gateway::StreamCallback>,
 }
 
 impl ShellTextCompleter {
     pub fn new(config: ShellConfig, has_video_attachments: bool) -> Result<Self, OptimizeError> {
-        config.validate()?;
+        Self::with_runtime(config, has_video_attachments, None, None)
+    }
+
+    pub fn with_runtime(
+        config: ShellConfig,
+        has_video_attachments: bool,
+        bigbear_override: Option<BigBearRuntimeTarget>,
+        stream_callback: Option<bigbear_gateway::StreamCallback>,
+    ) -> Result<Self, OptimizeError> {
+        if bigbear_override.is_none() {
+            config.validate()?;
+        } else if config.provider_kind == BIGBEAR_PROVIDER_KIND {
+            config.validate()?;
+        }
         Ok(Self {
             config,
             has_video_attachments,
+            bigbear_override,
+            stream_callback,
         })
     }
 
@@ -167,7 +193,38 @@ impl ShellTextCompleter {
             (Some(requested), Some(cap)) => Some(requested.min(cap)),
             (budget, cap) => budget.or(cap),
         };
+        if let Some(target) = self.bigbear_override.as_ref() {
+            return complete_via_bigbear_target(
+                target,
+                &messages,
+                json_mode,
+                call.schema.as_ref(),
+                max_tokens,
+                self.config.request_timeout_secs(),
+                call.check_cancel,
+                self.stream_callback.as_ref(),
+            );
+        }
         let kind = self.config.provider_kind.as_str();
+        if kind == BIGBEAR_PROVIDER_KIND {
+            let base = bigbear_gateway::resolve_gateway_base_url(None);
+            let target = BigBearRuntimeTarget {
+                base_url: base,
+                binding_id: self.config.bigbear_binding_id.clone(),
+                model_id: self.config.bigbear_model_id.clone(),
+                supports_stream: true,
+            };
+            return complete_via_bigbear_target(
+                &target,
+                &messages,
+                json_mode,
+                call.schema.as_ref(),
+                max_tokens,
+                self.config.request_timeout_secs(),
+                call.check_cancel,
+                self.stream_callback.as_ref(),
+            );
+        }
         let reply = dispatch(
             kind,
             &self.config,
@@ -181,6 +238,7 @@ impl ShellTextCompleter {
             poster,
             call.check_cancel,
             rule.is_some(),
+            self.stream_callback.as_ref(),
         )?;
         Ok(reply)
     }
@@ -223,6 +281,38 @@ impl TextHttpPoster for SingleRequestPoster {
     }
 }
 
+fn complete_via_bigbear_target(
+    target: &BigBearRuntimeTarget,
+    messages: &[TextTransportMessage],
+    json_mode: bool,
+    output_schema: Option<&Value>,
+    max_tokens: Option<u32>,
+    timeout_secs: Option<u64>,
+    check_cancel: fn() -> Result<(), OptimizeError>,
+    on_stream: Option<&bigbear_gateway::StreamCallback>,
+) -> Result<TextReply, OptimizeError> {
+    if let Some(cb) = on_stream {
+        cb(bigbear_gateway::StreamEvent {
+            kind: "reset".into(),
+            text: String::new(),
+            status: None,
+        });
+    }
+    bigbear_gateway::complete_via_bigbear(BigBearChatRequest {
+        base_url: &target.base_url,
+        binding_id: target.binding_id.as_deref(),
+        model_id: target.model_id.as_deref(),
+        messages,
+        json_mode,
+        output_schema,
+        max_output_tokens: max_tokens,
+        supports_stream: target.supports_stream,
+        timeout_secs,
+        check_cancel,
+        on_stream,
+    })
+}
+
 fn dispatch(
     kind: &str,
     shell: &ShellConfig,
@@ -236,12 +326,49 @@ fn dispatch(
     poster: &dyn TextHttpPoster,
     check_cancel: fn() -> Result<(), OptimizeError>,
     external_round: bool,
+    on_stream: Option<&bigbear_gateway::StreamCallback>,
 ) -> Result<TextReply, OptimizeError> {
     match kind {
         "text_openai_compat" | "text_volc_ark_compat" | "text_deepseek_compat" | "text_custom" => {
+            if let Some(cb) = on_stream {
+                if transport_is_text_only(messages) {
+                    match openai_complete_stream(
+                        &service,
+                        messages,
+                        json_mode,
+                        thinking,
+                        max_tokens,
+                        check_cancel,
+                        cb,
+                    ) {
+                        Ok(reply) => return Ok(reply),
+                        Err(err) => {
+                            tracing::warn!(
+                                error = %err.message,
+                                "standalone openai stream failed; falling back"
+                            );
+                        }
+                    }
+                }
+            }
             let fut = openai_complete(&service, messages, json_mode, thinking, max_tokens, poster);
             let output = block_on_cancellable(fut, check_cancel, service.timeout_secs)?;
-            Ok(reply_from_chat(output))
+            let reply = reply_from_chat(output);
+            if let Some(cb) = on_stream {
+                cb(bigbear_gateway::StreamEvent {
+                    kind: "reset".into(),
+                    text: String::new(),
+                    status: None,
+                });
+                if !reply.content.is_empty() {
+                    cb(bigbear_gateway::StreamEvent {
+                        kind: "delta".into(),
+                        text: reply.content.clone(),
+                        status: None,
+                    });
+                }
+            }
+            Ok(reply)
         }
         kind if kind == TEXT_KIND_QWEN || kind == "text_qwen" => {
             let fut = qwen_complete(&service, messages, json_mode, thinking, max_tokens, policy, poster);
@@ -372,6 +499,149 @@ async fn openai_complete(
         )
         .await
     }
+}
+
+
+fn openai_complete_stream(
+    service: &TextServiceConfig,
+    messages: &[TextTransportMessage],
+    json_mode: bool,
+    thinking: Option<ThinkingRequest>,
+    max_tokens: Option<u32>,
+    check_cancel: fn() -> Result<(), OptimizeError>,
+    on_stream: &bigbear_gateway::StreamCallback,
+) -> Result<TextReply, OptimizeError> {
+    (check_cancel)()?;
+    on_stream(bigbear_gateway::StreamEvent {
+        kind: "reset".into(),
+        text: String::new(),
+        status: None,
+    });
+    on_stream(bigbear_gateway::StreamEvent {
+        kind: "status".into(),
+        text: String::new(),
+        status: Some("generating".into()),
+    });
+    let base = service
+        .base_url
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(error_ui::text_not_configured)?;
+    let model = service
+        .model
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(error_ui::text_not_configured)?;
+    let api_key = service
+        .api_key
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(error_ui::text_not_configured)?;
+    let url = format!("{}/chat/completions", base.trim_end_matches('/'));
+    let chat: Vec<serde_json::Value> = messages
+        .iter()
+        .map(|message| {
+            serde_json::json!({
+                "role": message.role,
+                "content": flatten_text(&message.content),
+            })
+        })
+        .collect();
+    let mut body = serde_json::json!({
+        "model": model,
+        "messages": chat,
+        "stream": true,
+    });
+    if json_mode {
+        body["response_format"] = serde_json::json!({ "type": "json_object" });
+    }
+    if let Some(max_tokens) = max_tokens {
+        body["max_tokens"] = serde_json::json!(max_tokens);
+    }
+    let _ = thinking;
+    let timeout = service.timeout_secs.filter(|s| *s > 0).map(Duration::from_secs);
+    let client = reqwest::blocking::Client::builder()
+        .connect_timeout(CONNECT_TIMEOUT)
+        .timeout(timeout.unwrap_or(Duration::from_secs(600)))
+        .no_proxy()
+        .build()
+        .map_err(|err| error_ui::err("TEXT_HTTP_CLIENT", format!("无法创建流式客户端：{err}")))?;
+    let response = client
+        .post(&url)
+        .header("Authorization", format!("Bearer {api_key}"))
+        .header("Content-Type", "application/json")
+        .json(&body)
+        .send()
+        .map_err(|err| error_ui::err("TEXT_HTTP_ERROR", format!("流式请求失败：{err}")))?;
+    if !response.status().is_success() {
+        let status = response.status().as_u16();
+        let err_body = response.text().unwrap_or_default();
+        return Err(error_ui::err(
+            "TEXT_HTTP_ERROR",
+            format!(
+                "流式请求返回 {status}：{}",
+                err_body.chars().take(240).collect::<String>()
+            ),
+        ));
+    }
+    let mut assembled = String::new();
+    let mut buffer = String::new();
+    let mut reader = response;
+    let mut chunk = [0u8; 2048];
+    loop {
+        (check_cancel)()?;
+        let n = std::io::Read::read(&mut reader, &mut chunk)
+            .map_err(|err| error_ui::err("TEXT_STREAM_READ", format!("读取流式响应失败：{err}")))?;
+        if n == 0 {
+            break;
+        }
+        buffer.push_str(&String::from_utf8_lossy(&chunk[..n]));
+        while let Some(idx) = buffer.find('\n') {
+            let mut line = buffer[..idx].to_string();
+            buffer.drain(..=idx);
+            if line.ends_with('\r') {
+                line.pop();
+            }
+            let line = line.trim();
+            if line.is_empty() {
+                continue;
+            }
+            let Some(payload) = line.strip_prefix("data:") else {
+                continue;
+            };
+            let payload = payload.trim();
+            if payload == "[DONE]" {
+                break;
+            }
+            let Ok(value) = serde_json::from_str::<serde_json::Value>(payload) else {
+                continue;
+            };
+            let delta = value
+                .pointer("/choices/0/delta/content")
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            if delta.is_empty() {
+                continue;
+            }
+            assembled.push_str(delta);
+            on_stream(bigbear_gateway::StreamEvent {
+                kind: "delta".into(),
+                text: delta.to_string(),
+                status: None,
+            });
+        }
+    }
+    if assembled.is_empty() {
+        return Err(error_ui::err("TEXT_STREAM_EMPTY", "流式响应没有返回正文。"));
+    }
+    Ok(TextReply {
+        content: assembled,
+        finish_reason: Some("stop".into()),
+        raw_json: None,
+    })
 }
 
 async fn qwen_complete(
@@ -725,6 +995,7 @@ mod tests {
                     self.poster,
                     call.check_cancel,
                     false,
+                    None,
                 )
             }
         }

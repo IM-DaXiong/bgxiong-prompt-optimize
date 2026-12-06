@@ -225,3 +225,11 @@ body {
   gap: 12px;
   margin-top: 8px;
 }
+
+
+.service-status {
+  align-self: center;
+  color: var(--muted, #6b7280);
+  font-size: 12px;
+  white-space: nowrap;
+}

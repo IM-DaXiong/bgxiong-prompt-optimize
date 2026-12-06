@@ -22,6 +22,7 @@ pub const CLOUD_PROVIDER_KINDS: &[&str] = &[
 
 pub const LOCAL_PROVIDER_KIND: &str = "text_local_model";
 pub const ADAPTER_PROVIDER_KIND: &str = "text_vendor_adapter";
+pub const BIGBEAR_PROVIDER_KIND: &str = "bigbear_gateway";
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "camelCase", default)]
@@ -43,6 +44,13 @@ pub struct ShellConfig {
     pub local_model_path: Option<String>,
     pub language: Option<String>,
     pub supports_vision: bool,
+    #[serde(default)]
+    pub bigbear_binding_id: Option<String>,
+    #[serde(default)]
+    pub bigbear_model_id: Option<String>,
+    /// When true, skip auto BigBear probe and use standalone channel settings.
+    #[serde(default)]
+    pub prefer_standalone: bool,
 }
 
 impl ShellConfig {
@@ -103,6 +111,9 @@ impl ShellConfig {
             local_model_path: self.local_model_path.clone(),
             language: self.language.clone(),
             supports_vision: self.supports_vision,
+            bigbear_binding_id: self.bigbear_binding_id.clone(),
+            bigbear_model_id: self.bigbear_model_id.clone(),
+            prefer_standalone: self.prefer_standalone,
         }
     }
 
@@ -185,6 +196,7 @@ impl ShellConfig {
                 let path = PathBuf::from(self.adapter_package_root.as_deref().unwrap_or(""));
                 paths::require_absolute(&path, "适配包目录")?;
             }
+            BIGBEAR_PROVIDER_KIND => {}
             _ => {
                 return Err(error_ui::err(
                     "TEXT_PROVIDER_UNKNOWN",
@@ -232,6 +244,9 @@ pub struct ShellConfigPublic {
     pub local_model_path: Option<String>,
     pub language: Option<String>,
     pub supports_vision: bool,
+    pub bigbear_binding_id: Option<String>,
+    pub bigbear_model_id: Option<String>,
+    pub prefer_standalone: bool,
 }
 
 fn has_text(value: &Option<String>) -> bool {
@@ -320,5 +335,13 @@ mod tests {
         let json = r#"{"providerKind":"text_local_model"}"#;
         let err = ShellConfig::from_json(json).expect_err("path required");
         assert_eq!(err.message, "未指定本地模型");
+    }
+
+    #[test]
+    fn bigbear_gateway_needs_no_key() {
+        let json = r#"{"providerKind":"bigbear_gateway","bigbearModelId":"m1"}"#;
+        let cfg = ShellConfig::from_json(json).expect("bigbear needs no key");
+        assert_eq!(cfg.provider_kind, BIGBEAR_PROVIDER_KIND);
+        assert_eq!(cfg.prefer_standalone, false);
     }
 }

@@ -11,6 +11,7 @@ import type {
   VideoProfileDto,
   VideoTargetForm,
   ReferenceItem,
+  BigBearProbeResult,
 } from "./types";
 
 export function listOptimizeTargets(): Promise<OptimizeTarget[]> {
@@ -65,12 +66,19 @@ export async function saveConfig(input: ShellConfigInput): Promise<ShellConfigPu
       localModelPath: emptyToNull(input.localModelPath),
       language: input.language,
       supportsVision: input.supportsVision,
+      bigbearBindingId: emptyToNull(input.bigbearBindingId),
+      bigbearModelId: emptyToNull(input.bigbearModelId),
+      preferStandalone: input.preferStandalone,
     },
   });
 }
 
 export async function listTextChannels(): Promise<TextChannel[]> {
   return invoke("list_text_channels");
+}
+
+export async function probeBigBearGateway(): Promise<BigBearProbeResult> {
+  return invoke("probe_bigbear_gateway");
 }
 
 export async function listSkills(host: string): Promise<SkillListItem[]> {

@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import * as api from "./api";
 import SettingsDialog from "./SettingsDialog";
-import { IMAGE_HOST, LITERARY_HOST, type OptimizeTarget, type ShellConfigInput,
-  type ShellConfigPublic, type SkillListItem, type TextChannel } from "./types";
+import { IMAGE_HOST, LITERARY_HOST, type BigBearProbeResult, type OptimizeStreamEvent,
+  type OptimizeTarget, type ShellConfigInput, type ShellConfigPublic, type SkillListItem,
+  type TextChannel } from "./types";
 import { Btn, UI_FORM_CONTROL_STYLE, UiChromeSelect } from "./uiChrome";
 
 const emptyConfig: ShellConfigInput = {
@@ -19,6 +20,9 @@ const emptyConfig: ShellConfigInput = {
   localModelPath: "",
   language: "zh",
   supportsVision: false,
+  bigbearBindingId: "",
+  bigbearModelId: "",
+  preferStandalone: false,
 };
 
 function publicToInput(
@@ -36,8 +40,11 @@ function publicToInput(
     internalTemplateRoot: saved.internalTemplateRoot ?? "",
     adapterPackageRoot: saved.adapterPackageRoot ?? "",
     localModelPath: saved.localModelPath ?? "",
-    language: saved.language === "en" ? "en" : "zh",
+    language: saved?.language === "en" ? "en" : "zh",
     supportsVision: saved.supportsVision,
+    bigbearBindingId: saved.bigbearBindingId ?? "",
+    bigbearModelId: saved.bigbearModelId ?? "",
+    preferStandalone: Boolean(saved.preferStandalone),
   };
 }
 
@@ -58,8 +65,11 @@ export default function App() {
   const [showOptions, setShowOptions] = useState(false);
   const [legacyMethod, setLegacyMethod] = useState("");
   const [images, setImages] = useState<string[]>([]);
+  const [bigbear, setBigbear] = useState<BigBearProbeResult | null>(null);
+  const [streamStatus, setStreamStatus] = useState<string | null>(null);
   const running = useRef(false);
   const cancelled = useRef(false);
+  const activeJobId = useRef<string | null>(null);
   const selected = targets.find(target => target.targetId === targetId);
   const legacyHost = targetId === "image/general" ? IMAGE_HOST : targetId === "literary/general" ? LITERARY_HOST : null;
   const savedServiceMatches = saved?.providerKind === settings?.providerKind
@@ -67,19 +77,49 @@ export default function App() {
     && (saved?.adapterPackageRoot ?? "") === settings?.adapterPackageRoot;
 
   useEffect(() => {
-    const unlisten = listen<string>("optimize-started", event => {
-      if (running.current) setJobId(event.payload);
+    const unlistenStarted = listen<string>("optimize-started", event => {
+      if (running.current) {
+        setJobId(event.payload);
+        activeJobId.current = event.payload;
+      }
     });
-    void Promise.all([api.loadConfig(), api.listTextChannels(), api.listOptimizeTargets()])
-      .then(([config, textChannels, choices]) => {
+    const unlistenStream = listen<OptimizeStreamEvent>("optimize-stream", event => {
+      const payload = event.payload;
+      if (!running.current || !activeJobId.current || payload.jobId !== activeJobId.current) {
+        return;
+      }
+      if (payload.kind === "reset") {
+        setResultText("");
+        setStreamStatus(null);
+        return;
+      }
+      if (payload.kind === "status") {
+        setStreamStatus(payload.status ?? (payload.text || null));
+        return;
+      }
+      if (payload.kind === "delta" && payload.text) {
+        setResultText(current => current + payload.text);
+      }
+    });
+    void Promise.all([
+      api.loadConfig(),
+      api.listTextChannels(),
+      api.listOptimizeTargets(),
+      api.probeBigBearGateway().catch(() => null),
+    ])
+      .then(([config, textChannels, choices, probe]) => {
         setSaved(config);
         setChannels(textChannels);
         setTargets(choices);
+        setBigbear(probe);
         setTargetId(choices.find(choice => choice.targetId === "image/qwen-image-2.1" && choice.availability === "ready")?.targetId
           ?? choices.find(choice => choice.availability === "ready")?.targetId ?? "");
       })
       .catch(err => setError(api.errorMessage(err)));
-    return () => { void unlisten.then(dispose => dispose()); };
+    return () => {
+      void unlistenStarted.then(dispose => dispose());
+      void unlistenStream.then(dispose => dispose());
+    };
   }, []);
 
   useEffect(() => {
@@ -111,36 +151,43 @@ export default function App() {
       setError("请先填写原始提示词。");
       return;
     }
-    if (!saved?.providerKind) {
+    const bigbearReady = Boolean(bigbear?.available) && !saved?.preferStandalone;
+    if (!saved?.providerKind && !bigbearReady) {
       setSettings(emptyConfig);
       return;
     }
     running.current = true;
     cancelled.current = false;
+    activeJobId.current = null;
     setBusy(true);
     setCopied(false);
     setError(null);
+    setStreamStatus(null);
     try {
       let next: string;
       if (legacyHost === IMAGE_HOST && (legacyMethod || images.length)) {
         next = (await api.optimizeImage({
-          userText: source, methodId: legacyMethod || null, language: saved.language === "en" ? "en" : "zh",
+          userText: source, methodId: legacyMethod || null, language: saved?.language === "en" ? "en" : "zh",
           imagePaths: images,
         })).text;
       } else if (legacyHost === LITERARY_HOST && legacyMethod) {
         next = (await api.optimizeLiterary({
-          sourceText: source, creativeMethodId: legacyMethod, language: saved.language === "en" ? "en" : "zh",
+          sourceText: source, creativeMethodId: legacyMethod, language: saved?.language === "en" ? "en" : "zh",
         })).text;
       } else {
         next = (await api.optimizePrompt({
           targetId, sourcePrompt: source, expectedMethodDigest: selected.methodDigest ?? undefined,
         })).optimizedPrompt;
       }
-      if (!cancelled.current) setResultText(next);
+      if (!cancelled.current) {
+        setResultText(next);
+        setStreamStatus(null);
+      }
     } catch (err) {
       if (!cancelled.current) setError(api.errorMessage(err));
     } finally {
       running.current = false;
+      activeJobId.current = null;
       setBusy(false);
       setJobId(null);
     }
@@ -198,6 +245,20 @@ export default function App() {
           ))}
         </UiChromeSelect>
         <div className="toolbar-actions">
+          {bigbear?.available && !saved?.preferStandalone ? (
+            <span className="service-status" title={bigbear.baseUrl}>
+              已连比格熊
+              {(() => {
+                const selected = bigbear.models.find(model =>
+                  model.bindingId === saved?.bigbearBindingId && model.id === saved?.bigbearModelId
+                ) ?? bigbear.models.find(model => model.isDefault) ?? bigbear.models[0];
+                return selected ? ` · ${selected.displayName}` : "";
+              })()}
+            </span>
+          ) : saved?.providerKind ? (
+            <span className="service-status">独立配置</span>
+          ) : null}
+          {streamStatus && busy ? <span className="service-status">{streamStatus}</span> : null}
           <Btn type="button" variant="secondary" disabled={busy}
             onClick={() => { setShowSkillSettings(false); setSettings(saved ? publicToInput(saved, "") : emptyConfig); }}>
             设置
@@ -267,6 +328,8 @@ export default function App() {
         <SettingsDialog config={settings} channels={channels}
           savedModels={savedServiceMatches ? saved?.savedModels ?? [] : []}
           hasApiKey={Boolean(savedServiceMatches && saved?.hasApiKey)}
+          bigbear={bigbear}
+          onBigbearChange={setBigbear}
           error={error}
           checkSkillsOnOpen={showSkillSettings}
           onSkillsChanged={async () => setTargets(await api.listOptimizeTargets())}

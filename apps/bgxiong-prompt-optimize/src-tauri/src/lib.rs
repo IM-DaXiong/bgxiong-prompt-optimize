@@ -3,6 +3,7 @@
 mod attachments;
 use prompt_optimize_runtime::cancel;
 mod commands;
+use prompt_optimize_runtime::bigbear_gateway;
 use prompt_optimize_runtime::config;
 use prompt_optimize_runtime::error_ui;
 mod paths;
@@ -34,6 +35,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::load_config,
             commands::save_config,
+            commands::probe_bigbear_gateway,
             commands::list_text_channels,
             commands::list_skills,
             commands::list_video_profiles,

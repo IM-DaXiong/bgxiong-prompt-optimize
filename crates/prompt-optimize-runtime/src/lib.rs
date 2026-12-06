@@ -1,6 +1,7 @@
 mod adapter_package;
 mod adapter_runner;
 pub mod cancel;
+pub mod bigbear_gateway;
 pub mod config;
 mod error_map;
 pub mod error_ui;

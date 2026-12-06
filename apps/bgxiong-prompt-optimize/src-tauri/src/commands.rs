@@ -20,12 +20,15 @@ use bgx_prompt_optimize::video_run::{
 use bgx_prompt_optimize::{
     compress_video_prompt as shared_compress_video_prompt, production_registry,
     reject_if_over_submitted_cap, run_image, run_literary, run_video_optimize, FrozenSkillBytes,
-    OptimizeError, TextCompleter, MAX_IPC_RELS,
+    OptimizeError, TextCompleter,
 };
 
 use crate::attachments::{self, PickedPathSet, ReferencePick};
 use crate::cancel;
-use crate::config::{ShellConfig, ShellConfigPublic};
+use crate::config::{ShellConfig, ShellConfigPublic, BIGBEAR_PROVIDER_KIND};
+use crate::bigbear_gateway::{self, BigBearProbeResult, StreamCallback, StreamEvent};
+use crate::text_port::BigBearRuntimeTarget;
+use std::sync::Arc;
 use crate::error_ui;
 use crate::paths;
 use crate::profiles::{self, VideoProfileDto};
@@ -54,6 +57,109 @@ fn map_err(error: OptimizeError) -> String {
 fn load_cfg(app: &AppHandle) -> Result<ShellConfig, OptimizeError> {
     let path = paths::config_path(app)?;
     ShellConfig::load_file(&path)
+}
+
+fn load_cfg_raw(app: &AppHandle) -> Result<ShellConfig, OptimizeError> {
+    let path = paths::config_path(app)?;
+    if !path.is_file() {
+        return Ok(ShellConfig::default());
+    }
+    let text = std::fs::read_to_string(&path)
+        .map_err(|_| error_ui::err("SHELL_CONFIG_READ", "无法读取配置文件。"))?;
+    serde_json::from_str(&text)
+        .map_err(|_| error_ui::err("SHELL_CONFIG_INVALID", "配置文件不是有效的 JSON。"))
+}
+
+#[derive(Debug, Clone)]
+struct ExecutionPlan {
+    config: ShellConfig,
+    bigbear: Option<BigBearRuntimeTarget>,
+}
+
+fn resolve_execution_config(app: &AppHandle) -> Result<ExecutionPlan, OptimizeError> {
+    let raw = load_cfg_raw(app)?;
+    let prefer_standalone = raw.prefer_standalone
+        && raw.provider_kind != BIGBEAR_PROVIDER_KIND
+        && !raw.provider_kind.trim().is_empty();
+
+    if prefer_standalone {
+        let cfg = load_cfg(app)?;
+        return Ok(ExecutionPlan {
+            config: cfg,
+            bigbear: None,
+        });
+    }
+
+    let should_probe = !raw.prefer_standalone
+        || raw.provider_kind == BIGBEAR_PROVIDER_KIND
+        || raw.provider_kind.trim().is_empty();
+    if should_probe {
+        let probe = bigbear_gateway::probe_gateway(None);
+        if probe.available {
+            let selected = probe
+                .resolve_selection(
+                    raw.bigbear_binding_id.as_deref(),
+                    raw.bigbear_model_id.as_deref(),
+                )
+                .cloned()
+                .ok_or_else(error_ui::text_not_configured)?;
+            let mut cfg = raw.clone();
+            cfg.provider_kind = BIGBEAR_PROVIDER_KIND.to_string();
+            cfg.bigbear_binding_id = Some(selected.binding_id.clone());
+            cfg.bigbear_model_id = Some(selected.id.clone());
+            cfg.prefer_standalone = false;
+            cfg.validate()?;
+            return Ok(ExecutionPlan {
+                config: cfg,
+                bigbear: Some(BigBearRuntimeTarget {
+                    base_url: probe.base_url,
+                    binding_id: Some(selected.binding_id),
+                    model_id: Some(selected.id),
+                    supports_stream: probe.supports_stream,
+                }),
+            });
+        }
+        match load_cfg(app) {
+            Ok(cfg) if cfg.provider_kind != BIGBEAR_PROVIDER_KIND => {
+                return Ok(ExecutionPlan {
+                    config: cfg,
+                    bigbear: None,
+                });
+            }
+            _ => return Err(error_ui::text_not_configured()),
+        }
+    }
+
+    let cfg = load_cfg(app)?;
+    Ok(ExecutionPlan {
+        config: cfg,
+        bigbear: None,
+    })
+}
+
+fn make_stream_callback(app: AppHandle, job_id: String) -> StreamCallback {
+    Arc::new(move |event: StreamEvent| {
+        let payload = serde_json::json!({
+            "jobId": job_id,
+            "kind": event.kind,
+            "text": event.text,
+            "status": event.status,
+        });
+        let _ = app.emit("optimize-stream", payload);
+    })
+}
+
+fn build_completer(
+    plan: &ExecutionPlan,
+    has_video: bool,
+    stream: Option<StreamCallback>,
+) -> Result<ShellTextCompleter, OptimizeError> {
+    ShellTextCompleter::with_runtime(
+        plan.config.clone(),
+        has_video,
+        plan.bigbear.clone(),
+        stream,
+    )
 }
 
 fn sdk_materials(app: &AppHandle, cfg: &ShellConfig) -> Result<StandaloneMaterials, OptimizeError> {
@@ -104,14 +210,15 @@ pub async fn install_prompt_skill(
 
 #[tauri::command]
 pub async fn optimize_prompt(app: AppHandle, input: OptimizeArgs) -> Result<sdk::OptimizeOutput, String> {
-    let cfg = load_cfg(&app).map_err(map_err)?;
-    let materials = sdk_materials(&app, &cfg).map_err(map_err)?;
+    let plan = resolve_execution_config(&app).map_err(map_err)?;
+    let materials = sdk_materials(&app, &plan.config).map_err(map_err)?;
     let job_id = cancel::start_job().map_err(map_err)?;
     let _ = app.emit("optimize-started", &job_id);
     let worker_id = job_id.clone();
+    let stream = Some(make_stream_callback(app.clone(), job_id.clone()));
     let result = tauri::async_runtime::spawn_blocking(move || {
-        let mut text = ShellTextCompleter::new(cfg.clone(), false)?;
-        sdk::optimize(&worker_id, input, cfg.language(), &materials, &mut text)
+        let mut text = build_completer(&plan, false, stream)?;
+        sdk::optimize(&worker_id, input, plan.config.language(), &materials, &mut text)
     }).await;
     cancel::finish_job(&job_id);
     result.map_err(|_| "优化任务意外中断。".to_owned())?.map_err(map_err)
@@ -180,6 +287,9 @@ pub fn load_config(app: AppHandle) -> Result<ShellConfigPublic, String> {
             local_model_path: None,
             language: Some("zh".into()),
             supports_vision: false,
+            bigbear_binding_id: None,
+            bigbear_model_id: None,
+            prefer_standalone: false,
         }),
         Err(error) => Err(map_err(error)),
     }
@@ -188,7 +298,12 @@ pub fn load_config(app: AppHandle) -> Result<ShellConfigPublic, String> {
 #[tauri::command]
 pub fn save_config(app: AppHandle, mut config: ShellConfig) -> Result<ShellConfigPublic, String> {
     let path = paths::config_path(&app).map_err(map_err)?;
-    config.remember_model(ShellConfig::load_file(&path).ok());
+    if config.provider_kind == BIGBEAR_PROVIDER_KIND {
+        config.prefer_standalone = false;
+    } else if !config.provider_kind.trim().is_empty() {
+        config.prefer_standalone = true;
+    }
+    config.remember_model(ShellConfig::load_file(&path).ok().or_else(|| load_cfg_raw(&app).ok()));
     config.save_file(&path).map_err(map_err)?;
     tracing::info!(
         model = config.model.as_deref().unwrap_or(""),
@@ -199,8 +314,14 @@ pub fn save_config(app: AppHandle, mut config: ShellConfig) -> Result<ShellConfi
 }
 
 #[tauri::command]
+pub fn probe_bigbear_gateway() -> BigBearProbeResult {
+    bigbear_gateway::probe_gateway(None)
+}
+
+#[tauri::command]
 pub fn list_text_channels() -> Vec<TextChannelDto> {
     vec![
+        TextChannelDto::new("bigbear_gateway", "比格熊本地服务（自动连接）", false, "bigbear"),
         TextChannelDto::new("text_openai_compat", "OpenAI 兼容", true, "cloud"),
         TextChannelDto::new("text_volc_ark_compat", "火山方舟（OpenAI 兼容）", true, "cloud"),
         TextChannelDto::new("text_deepseek_compat", "DeepSeek（OpenAI 兼容）", true, "cloud"),
@@ -317,10 +438,27 @@ pub async fn optimize_image(
     state: State<'_, ShellState>,
     input: ImageOptimizeInput,
 ) -> Result<OptimizeOutput, String> {
-    let cfg = load_cfg(&app).map_err(map_err)?;
+    let plan = resolve_execution_config(&app).map_err(map_err)?;
+    for path in &input.image_paths {
+        attachments::require_picked_path(&state.picked, Path::new(path)).map_err(map_err)?;
+    }
+    let allow = PickedPathSet::default();
+    allow.remember(
+        &input
+            .image_paths
+            .iter()
+            .map(PathBuf::from)
+            .collect::<Vec<_>>(),
+    );
     let job_id = cancel::start_job().map_err(map_err)?;
     let _ = app.emit("optimize-started", &job_id);
-    let result = run_image_job(&app, &state, &cfg, input);
+    let stream = Some(make_stream_callback(app.clone(), job_id.clone()));
+    let app_run = app.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        run_image_job(&app_run, &allow, &plan, input, stream)
+    })
+    .await
+    .map_err(|_| "优化任务意外中断。".to_owned())?;
     cancel::finish_job(&job_id);
     result
         .map(|mut output| {
@@ -332,10 +470,12 @@ pub async fn optimize_image(
 
 fn run_image_job(
     app: &AppHandle,
-    state: &ShellState,
-    cfg: &ShellConfig,
+    picked: &PickedPathSet,
+    plan: &ExecutionPlan,
     input: ImageOptimizeInput,
+    stream: Option<StreamCallback>,
 ) -> Result<OptimizeOutput, OptimizeError> {
+    let cfg = &plan.config;
     if input.user_text.trim().is_empty() {
         return Err(error_ui::err(
             "IMAGE_PROMPT_USER_INPUT_REQUIRED",
@@ -350,7 +490,7 @@ fn run_image_job(
         None => None,
     };
     for path in &input.image_paths {
-        attachments::require_picked_path(&state.picked, Path::new(path))?;
+        attachments::require_picked_path(picked, Path::new(path))?;
     }
     let language = input.language.unwrap_or_else(|| cfg.language().to_string());
     let request = ImageOptimizeRequest {
@@ -367,7 +507,7 @@ fn run_image_job(
         channel: VisionChannel::ReferenceOnly,
     };
     bgx_prompt_optimize::reject_if_over_submitted_cap(request.reference_image_count)?;
-    let mut completer = ShellTextCompleter::new(cfg.clone(), false)?;
+    let mut completer = build_completer(plan, false, stream)?;
     invoke_run_image(request, &mut completer)
 }
 
@@ -407,10 +547,27 @@ pub async fn optimize_video(
     state: State<'_, ShellState>,
     input: VideoOptimizeInput,
 ) -> Result<OptimizeOutput, String> {
-    let cfg = load_cfg(&app).map_err(map_err)?;
+    let plan = resolve_execution_config(&app).map_err(map_err)?;
+    for item in &input.references {
+        attachments::require_picked_path(&state.picked, Path::new(&item.path)).map_err(map_err)?;
+    }
+    let allow = PickedPathSet::default();
+    allow.remember(
+        &input
+            .references
+            .iter()
+            .map(|item| PathBuf::from(&item.path))
+            .collect::<Vec<_>>(),
+    );
     let job_id = cancel::start_job().map_err(map_err)?;
     let _ = app.emit("optimize-started", &job_id);
-    let result = run_video_job(&app, &state, &cfg, input);
+    let stream = Some(make_stream_callback(app.clone(), job_id.clone()));
+    let app_run = app.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        run_video_job(&app_run, &allow, &plan, input, stream)
+    })
+    .await
+    .map_err(|_| "优化任务意外中断。".to_owned())?;
     cancel::finish_job(&job_id);
     result
         .map(|mut output| {
@@ -422,10 +579,12 @@ pub async fn optimize_video(
 
 fn run_video_job(
     app: &AppHandle,
-    state: &ShellState,
-    cfg: &ShellConfig,
+    picked: &PickedPathSet,
+    plan: &ExecutionPlan,
     input: VideoOptimizeInput,
+    stream: Option<StreamCallback>,
 ) -> Result<OptimizeOutput, OptimizeError> {
+    let cfg = &plan.config;
     if input.source_text.trim().is_empty() {
         return Err(error_ui::err(
             "VIDEO_SOURCE_REQUIRED",
@@ -464,7 +623,7 @@ fn run_video_job(
     let mut has_video = false;
     for (index, item) in input.references.iter().enumerate() {
         let path = Path::new(&item.path);
-        attachments::require_picked_path(&state.picked, path)?;
+        attachments::require_picked_path(picked, path)?;
         let item_id = format!("ref-{}", index + 1);
         if item.media_kind == "reference_video" || item.usage.contains("video") {
             has_video = true;
@@ -549,7 +708,7 @@ fn run_video_job(
         allow_inferred: false,
         existing_mother: None,
     };
-    let mut completer = ShellTextCompleter::new(cfg.clone(), has_video)?;
+    let mut completer = build_completer(plan, has_video, stream)?;
     completer.reject_unsupported_video()?;
     invoke_run_video(request, &mut completer)
 }
@@ -663,10 +822,16 @@ pub struct LiteraryOptimizeInput {
 
 #[tauri::command]
 pub async fn optimize_literary(app: AppHandle, input: LiteraryOptimizeInput) -> Result<OptimizeOutput, String> {
-    let cfg = load_cfg(&app).map_err(map_err)?;
+    let plan = resolve_execution_config(&app).map_err(map_err)?;
     let job_id = cancel::start_job().map_err(map_err)?;
     let _ = app.emit("optimize-started", &job_id);
-    let result = run_literary_job(&app, &cfg, input);
+    let stream = Some(make_stream_callback(app.clone(), job_id.clone()));
+    let app_run = app.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        run_literary_job(&app_run, &plan, input, stream)
+    })
+    .await
+    .map_err(|_| "优化任务意外中断。".to_owned())?;
     cancel::finish_job(&job_id);
     result
         .map(|mut output| {
@@ -678,9 +843,11 @@ pub async fn optimize_literary(app: AppHandle, input: LiteraryOptimizeInput) -> 
 
 fn run_literary_job(
     app: &AppHandle,
-    cfg: &ShellConfig,
+    plan: &ExecutionPlan,
     input: LiteraryOptimizeInput,
+    stream: Option<StreamCallback>,
 ) -> Result<OptimizeOutput, OptimizeError> {
+    let cfg = &plan.config;
     if input.source_text.trim().is_empty() {
         return Err(error_ui::err(
             "LITERARY_SOURCE_REQUIRED",
@@ -713,7 +880,7 @@ fn run_literary_job(
         output_contract: Some(bgx_prompt_optimize::literary_job::literary_output_contract()?),
         image_data_urls: Vec::new(),
     };
-    let mut completer = ShellTextCompleter::new(cfg.clone(), false)?;
+    let mut completer = build_completer(plan, false, stream)?;
     invoke_run_literary(request, &mut completer)
 }
 
@@ -748,10 +915,15 @@ pub async fn compress_video_prompt(
     app: AppHandle,
     input: VideoCompressInput,
 ) -> Result<OptimizeOutput, String> {
-    let cfg = load_cfg(&app).map_err(map_err)?;
+    let plan = resolve_execution_config(&app).map_err(map_err)?;
     let job_id = cancel::start_job().map_err(map_err)?;
     let _ = app.emit("optimize-started", &job_id);
-    let result = run_compress_job(&cfg, input);
+    let stream = Some(make_stream_callback(app.clone(), job_id.clone()));
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        run_compress_job(&plan, input, stream)
+    })
+    .await
+    .map_err(|_| "优化任务意外中断。".to_owned())?;
     cancel::finish_job(&job_id);
     result
         .map(|mut output| {
@@ -762,8 +934,9 @@ pub async fn compress_video_prompt(
 }
 
 fn run_compress_job(
-    cfg: &ShellConfig,
+    plan: &ExecutionPlan,
     input: VideoCompressInput,
+    stream: Option<StreamCallback>,
 ) -> Result<OptimizeOutput, OptimizeError> {
     if input.source_text.trim().is_empty() {
         return Err(error_ui::err(
@@ -782,7 +955,7 @@ fn run_compress_job(
         source_text: input.source_text,
         target_max_chars: input.target_max_chars,
     };
-    let mut completer = ShellTextCompleter::new(cfg.clone(), false)?;
+    let mut completer = build_completer(plan, false, stream)?;
     let result = shared_compress_video_prompt(request, &mut completer)?;
     Ok(output_from_compress(result))
 }
@@ -878,24 +1051,46 @@ mod tests {
         assert_eq!(output.text, "literary-out");
     }
 
+
+    fn empty_optimization() -> bgx_prompt_optimize::OptimizationHistory {
+        serde_json::from_value(serde_json::json!({
+            "budgetSkill":null,"minRequests":1,"requestLimit":1,"requests":1,"stopReason":"modelStopped",
+            "rounds":[{"round":1,"passed":true,"proceed":false,"forcedContinue":false,"feedback":"","body":"draft","bodyTruncated":false}]
+        })).unwrap()
+    }
+
+    fn video_opt_from_expr(value: bgx_prompt_optimize::VideoExpressionResult) -> VideoOptimizeResult {
+        VideoOptimizeResult {
+            optimization: empty_optimization(),
+            draft: value.draft,
+            rejected: value.rejected,
+            final_prompt: value.final_prompt,
+            mother: None,
+            pending: None,
+            source_map: value.source_map,
+            diagnostics: value.diagnostics,
+            mother_review_raw: None,
+            expression_review_raw: None,
+            expression_review_resolved: None,
+        }
+    }
     #[test]
     fn video_output_requires_final_prompt_and_does_not_use_draft() {
         let err = output_from_video(
-            bgx_prompt_optimize::VideoExpressionResult {
+            video_opt_from_expr(bgx_prompt_optimize::VideoExpressionResult {
                 draft: None,
                 rejected: None,
                 final_prompt: None,
                 source_map: Vec::new(),
                 diagnostics: Vec::new(),
-            }
-            .into(),
+            }),
             Some("ltx".into()),
             Some(1),
         )
         .unwrap_err();
         assert_eq!(err.message, error_ui::VIDEO_NO_FINAL_PROMPT);
         let rejected = output_from_video(
-            bgx_prompt_optimize::VideoExpressionResult {
+            video_opt_from_expr(bgx_prompt_optimize::VideoExpressionResult {
                 draft: None,
                 rejected: Some(bgx_prompt_optimize::video_job::VideoExpressionRejected {
                     code: "VIDEO_PROMPT_PROJECTOR_MISSING".into(),
@@ -905,8 +1100,7 @@ mod tests {
                 final_prompt: None,
                 source_map: Vec::new(),
                 diagnostics: Vec::new(),
-            }
-            .into(),
+            }),
             None,
             None,
         )
@@ -914,14 +1108,13 @@ mod tests {
         assert_eq!(rejected.code, "VIDEO_PROMPT_PROJECTOR_MISSING");
         assert_eq!(rejected.message, error_ui::VIDEO_NO_FINAL_PROMPT);
         let ok = output_from_video(
-            bgx_prompt_optimize::VideoExpressionResult {
+            video_opt_from_expr(bgx_prompt_optimize::VideoExpressionResult {
                 draft: None,
                 rejected: None,
                 final_prompt: Some("final".into()),
                 source_map: Vec::new(),
                 diagnostics: Vec::new(),
-            }
-            .into(),
+            }),
             Some("h3".into()),
             Some(1),
         )

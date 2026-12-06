@@ -31,6 +31,9 @@ export type ShellConfigPublic = {
   localModelPath: string | null;
   language: string | null;
   supportsVision: boolean;
+  bigbearBindingId: string | null;
+  bigbearModelId: string | null;
+  preferStandalone: boolean;
 };
 
 export type ShellConfigInput = {
@@ -47,13 +50,44 @@ export type ShellConfigInput = {
   localModelPath: string;
   language: "zh" | "en";
   supportsVision: boolean;
+  bigbearBindingId: string;
+  bigbearModelId: string;
+  preferStandalone: boolean;
 };
 
 export type TextChannel = {
   providerKind: string;
   label: string;
   needsBaseUrl: boolean;
-  group: "cloud" | "local" | "adapter" | string;
+  group: "cloud" | "local" | "adapter" | "bigbear" | string;
+};
+
+export type BigBearModel = {
+  id: string;
+  bindingId: string;
+  provider: string;
+  displayName: string;
+  accountName: string | null;
+  supportsVision: boolean;
+  isDefault: boolean;
+};
+
+export type BigBearProbeResult = {
+  connected: boolean;
+  available: boolean;
+  baseUrl: string;
+  supportsStream: boolean;
+  models: BigBearModel[];
+  defaultModelId: string | null;
+  defaultBindingId: string | null;
+  reason: string | null;
+};
+
+export type OptimizeStreamEvent = {
+  jobId: string;
+  kind: string;
+  text: string;
+  status?: string | null;
 };
 
 export type SkillListItem = {

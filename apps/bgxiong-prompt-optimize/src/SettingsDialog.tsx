@@ -5,13 +5,15 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import * as api from "./api";
 import { Btn, UiChromeSelect } from "./uiChrome";
-import type { ShellConfigInput, SkillCandidate, TextChannel } from "./types";
+import type { BigBearProbeResult, ShellConfigInput, SkillCandidate, TextChannel } from "./types";
 
 type SettingsDialogProps = {
   config: ShellConfigInput;
   channels: TextChannel[];
   hasApiKey: boolean;
   savedModels: string[];
+  bigbear: BigBearProbeResult | null;
+  onBigbearChange: (next: BigBearProbeResult | null) => void;
   error: string | null;
   checkSkillsOnOpen: boolean;
   onSkillsChanged: () => Promise<void>;
@@ -25,6 +27,8 @@ export default function SettingsDialog({
   channels,
   hasApiKey,
   savedModels,
+  bigbear,
+  onBigbearChange,
   error,
   checkSkillsOnOpen,
   onSkillsChanged,
@@ -36,10 +40,15 @@ export default function SettingsDialog({
   const [candidates, setCandidates] = useState<SkillCandidate[] | null>(null);
   const [checking, setChecking] = useState(false);
   const [skillError, setSkillError] = useState<string | null>(null);
+  const [probing, setProbing] = useState(false);
   const selectedChannel = channels.find(channel => channel.providerKind === config.providerKind);
+  const isBigbear = selectedChannel?.group === "bigbear" || config.providerKind === "bigbear_gateway";
   const isLocal = selectedChannel?.group === "local";
   const modelChoice = isLocal ? config.localModelPath : config.model;
-  const customModel = addModel || (modelChoice !== "" && !savedModels.includes(modelChoice));
+  const customModel = !isBigbear && (addModel || (modelChoice !== "" && !savedModels.includes(modelChoice)));
+  const bigbearModelValue = config.bigbearBindingId && config.bigbearModelId
+    ? `${config.bigbearBindingId}::${config.bigbearModelId}`
+    : "";
 
   async function checkSkills() {
     setChecking(true);
@@ -65,6 +74,36 @@ export default function SettingsDialog({
       setSkillError(api.errorMessage(err));
     } finally {
       setChecking(false);
+    }
+  }
+
+  async function refreshBigbear() {
+    setProbing(true);
+    setSkillError(null);
+    try {
+      const probe = await api.probeBigBearGateway();
+      onBigbearChange(probe);
+      if (probe.available) {
+        const selected = probe.models.find(model =>
+          model.bindingId === config.bigbearBindingId && model.id === config.bigbearModelId
+        ) ?? probe.models.find(model => model.isDefault) ?? probe.models[0];
+        if (selected) {
+          patch({
+            providerKind: "bigbear_gateway",
+            preferStandalone: false,
+            bigbearBindingId: selected.bindingId,
+            bigbearModelId: selected.id,
+            model: selected.displayName,
+            baseUrl: "",
+            apiKey: "",
+            supportsVision: selected.supportsVision,
+          });
+        }
+      }
+    } catch (err) {
+      setSkillError(api.errorMessage(err));
+    } finally {
+      setProbing(false);
     }
   }
 
@@ -99,13 +138,30 @@ export default function SettingsDialog({
             value={config.providerKind}
             onChange={(event: ChangeEvent<HTMLSelectElement>) => {
               setAddModel(false);
+              const nextKind = event.target.value;
+              if (nextKind === "bigbear_gateway") {
+                patch({
+                  providerKind: nextKind,
+                  preferStandalone: false,
+                  model: "",
+                  localModelPath: "",
+                  baseUrl: "",
+                  apiKey: "",
+                  maxOutputTokens: "",
+                });
+                void refreshBigbear();
+                return;
+              }
               patch({
-                providerKind: event.target.value,
+                providerKind: nextKind,
+                preferStandalone: true,
                 model: "",
                 localModelPath: "",
                 baseUrl: "",
                 apiKey: "",
                 maxOutputTokens: "",
+                bigbearBindingId: "",
+                bigbearModelId: "",
               });
             }}
           >
@@ -116,7 +172,44 @@ export default function SettingsDialog({
               </option>
             ))}
           </UiChromeSelect>
-          {selectedChannel && (
+          {isBigbear && (
+            <>
+              <div className="settings-field">
+                <span>比格熊状态</span>
+                <div className="toolbar-actions">
+                  <span>{bigbear?.available ? "在线" : (bigbear?.reason || "未连接")}</span>
+                  <Btn type="button" variant="secondary" disabled={probing} onClick={() => void refreshBigbear()}>
+                    {probing ? "刷新中…" : "刷新模型"}
+                  </Btn>
+                </div>
+              </div>
+              <UiChromeSelect label="文本模型" labelLayout="inline"
+                value={bigbearModelValue}
+                onChange={event => {
+                  const option = event.target.value;
+                  const model = bigbear?.models.find(item => `${item.bindingId}::${item.id}` === option);
+                  if (!model) return;
+                  patch({
+                    providerKind: "bigbear_gateway",
+                    preferStandalone: false,
+                    bigbearBindingId: model.bindingId,
+                    bigbearModelId: model.id,
+                    model: model.displayName,
+                    supportsVision: model.supportsVision,
+                    baseUrl: "",
+                    apiKey: "",
+                  });
+                }}>
+                <option value="" disabled>选择文本模型</option>
+                {(bigbear?.models ?? []).map(model => (
+                  <option key={`${model.bindingId}::${model.id}`} value={`${model.bindingId}::${model.id}`}>
+                    {model.displayName}{model.isDefault ? "（默认）" : ""}{model.accountName ? ` · ${model.accountName}` : ""}
+                  </option>
+                ))}
+              </UiChromeSelect>
+            </>
+          )}
+          {selectedChannel && !isBigbear && (
             <>
               <UiChromeSelect label="文本模型" labelLayout="inline"
                 value={customModel ? "new" : modelChoice ? "model:" + modelChoice : ""}
@@ -137,7 +230,7 @@ export default function SettingsDialog({
               </label>}
             </>
           )}
-          {selectedChannel?.needsBaseUrl && (
+          {selectedChannel?.needsBaseUrl && !isBigbear && (
             <>
               <label className="settings-field">
                 <span>接口地址</span>
