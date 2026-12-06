@@ -35,7 +35,8 @@ pub use image_job::{
 pub use literary_job::{LiteraryOptimizeRequest, LiteraryOptimizeResult};
 pub use optimization::{OptimizationHistory, RoundRecord, StopReason};
 pub use projectors::{
-    compiler_registry, production_registry, ProjectorIdentity, ProjectorInputMode, ProjectorRegistry,
+    compiler_registry, production_registry, select_format_resource_refs, ProjectorIdentity,
+    ProjectorInputMode, ProjectorRegistry,
 };
 pub use reference_numbers::ReferenceNumbers;
 pub use run::{run_image, run_literary, run_video_expression};

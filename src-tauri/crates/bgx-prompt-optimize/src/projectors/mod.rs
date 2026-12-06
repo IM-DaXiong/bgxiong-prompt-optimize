@@ -27,6 +27,8 @@ pub mod seedance;
 pub mod wan;
 pub mod h3_audio_usage;
 pub mod port;
+mod resource_select;
+pub use resource_select::select_format_resource_refs;
 
 /// Default-method facts taken from a projector identity (VS24). Not a second official table.
 #[derive(Clone, Debug, PartialEq, Eq)]

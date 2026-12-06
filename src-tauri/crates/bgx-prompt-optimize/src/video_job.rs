@@ -406,10 +406,29 @@ pub(crate) fn numbered_expression_payload(
             "declaredIdentity": item.declared_identity,
         }));
     }
+    let available: Vec<String> = request.format_method.resources.keys().cloned().collect();
+    let mode_refs = crate::projectors::compiler_registry()
+        .ok()
+        .and_then(|registry| registry.projector(&request.profile_id, request.profile_version))
+        .map(|projector| projector.identity().resource_refs_for_mode(&request.input_mode).to_vec())
+        .unwrap_or_default();
+    let custom = request.method.as_ref().is_some_and(|method| {
+        method.selection_kind
+            == bgx_video_prompt_contract::projection::VideoPromptSelectionKind::Custom
+    });
+    let include: BTreeSet<String> = crate::projectors::select_format_resource_refs(
+        &available,
+        &request.input_mode,
+        custom,
+        &mode_refs,
+    )
+    .into_iter()
+    .collect();
     let format_resources: Vec<Value> = request
         .format_method
         .resources
         .iter()
+        .filter(|(resource_ref, _)| include.contains(*resource_ref))
         .map(|(resource_ref, bytes)| {
             json!({
                 "resourceRef": resource_ref,

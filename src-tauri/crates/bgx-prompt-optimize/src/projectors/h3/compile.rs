@@ -15,7 +15,7 @@
 //!   编译时写入，不做投影后的文本改写（CF-43）。
 //! - 参考标记 <Picture N> / <Video N> / <Audio N> 取 cite-token 合同模板；画面编号与对齐头来自
 //!   [`super::mode::plan_mode`]，首帧 / 尾帧在 H3 里同样写 <Picture N>。
-//! - 资源子集（CF-25）：非参考模式只读 `references/base-en.txt`，参考模式再读 `references/ref-en.txt`。
+//! - 资源子集（CF-25）：非参考模式只读 `references/lines-en.md`，参考模式再读 `references/ref-lines-en.md`。手选读取 manual 文件。
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -52,10 +52,12 @@ use super::mode::{plan_mode, H3Mode, H3ModeError, H3ModePlan, H3PictureRole, H3_
 /// Raised whenever the deterministic output of this file changes (projection fingerprint).
 const H3_COMPILER_REVISION: u32 = 3;
 
-/// Project-authored base compatibility guide (every mode).
-pub const H3_RESOURCE_BASE: &str = "references/base-en.txt";
-/// Project-authored reference-mode compatibility guide (Ref2VA modes only).
-pub const H3_RESOURCE_REF: &str = "references/ref-en.txt";
+/// Dedicated shot and sound guide. `references/base-en.txt` stays in the package for older hosts.
+pub const H3_RESOURCE_BASE: &str = "references/lines-en.md";
+/// Dedicated Ref2VA addition. `references/ref-en.txt` stays in the package for older hosts.
+pub const H3_RESOURCE_REF: &str = "references/ref-lines-en.md";
+pub const H3_RESOURCE_MANUAL_BASE: &str = "references/manual-base-en.md";
+pub const H3_RESOURCE_MANUAL_REF: &str = "references/manual-ref-en.md";
 
 /// Field names come from `packages/app-contracts/v1/minimax-h3-cir-field-keys.json` (also read by
 /// the UI highlighter) through the build.rs generator, which rejects a malformed contract.
@@ -728,7 +730,12 @@ impl VideoPromptProjectionPort for H3Projector {
             profile_version: u64::from(H3_PROFILE_VERSION),
             compiler_revision: H3_COMPILER_REVISION,
             input_modes: H3_INPUT_MODES.iter().map(|m| m.to_string()).collect(),
-            default_resource_refs: vec![H3_RESOURCE_BASE.to_string(), H3_RESOURCE_REF.to_string()],
+            default_resource_refs: vec![
+                H3_RESOURCE_BASE.to_string(),
+                H3_RESOURCE_REF.to_string(),
+                H3_RESOURCE_MANUAL_BASE.to_string(),
+                H3_RESOURCE_MANUAL_REF.to_string(),
+            ],
             mode_resource_refs: H3_INPUT_MODES
                 .iter()
                 .map(|mode| ModeResourceRefs {
@@ -1450,7 +1457,12 @@ mod tests {
         );
         assert_eq!(
             identity.default_resource_refs,
-            vec![H3_RESOURCE_BASE.to_string(), H3_RESOURCE_REF.to_string()]
+            vec![
+                H3_RESOURCE_BASE.to_string(),
+                H3_RESOURCE_REF.to_string(),
+                H3_RESOURCE_MANUAL_BASE.to_string(),
+                H3_RESOURCE_MANUAL_REF.to_string(),
+            ]
         );
         for refs in &identity.mode_resource_refs {
             let expected: Vec<String> = match refs.input_mode.as_str() {

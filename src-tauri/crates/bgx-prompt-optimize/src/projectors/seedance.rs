@@ -23,9 +23,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::projectors::port::{
-    ProjectionCandidate, ProjectionCompileInput, ProjectionDiagnostic, ProjectionIdKind,
-    ProjectionPortError, ProjectionSourceSpan, ProjectionSpanOrigin, ProjectorIdentity,
-    LineOrganization, VideoPromptProjectionPort,
+    LineOrganization, ModeResourceRefs, ProjectionCandidate, ProjectionCompileInput,
+    ProjectionDiagnostic, ProjectionIdKind, ProjectionPortError, ProjectionSourceSpan,
+    ProjectionSpanOrigin, ProjectorIdentity, VideoPromptProjectionPort,
 };
 use crate::projectors::cite_tokens::{
     apply_cite_template, CITE_TPL_SEEDANCE_AUDIO, CITE_TPL_SEEDANCE_IMAGE, CITE_TPL_SEEDANCE_VIDEO,
@@ -52,6 +52,20 @@ pub const SEEDANCE_INPUT_MODES: [&str; 6] = [
     "multi_image_to_video",
     "reference_to_video",
 ];
+
+pub const SEEDANCE_MODE_TEXT: &str = "references/mode-text.md";
+pub const SEEDANCE_MODE_FRAME: &str = "references/mode-frame.md";
+pub const SEEDANCE_MODE_REFERENCE: &str = "references/mode-reference.md";
+pub const SEEDANCE_MODES_LEGACY: &str = "references/modes.md";
+
+fn seedance_mode_ref(mode: &str) -> &'static str {
+    match mode {
+        "text_to_video" => SEEDANCE_MODE_TEXT,
+        "image_to_video" | "first_last_frame" | "last_frame_only" => SEEDANCE_MODE_FRAME,
+        "multi_image_to_video" | "reference_to_video" => SEEDANCE_MODE_REFERENCE,
+        _ => SEEDANCE_MODES_LEGACY,
+    }
+}
 
 const MEDIA_FIRST_FRAME: &str = "first_frame";
 const MEDIA_LAST_FRAME: &str = "last_frame";
@@ -345,8 +359,19 @@ impl VideoPromptProjectionPort for SeedanceProjector {
             compiler_revision: SEEDANCE_COMPILER_REVISION,
             // The standard package's mode rules are frozen and loaded with its body.
             input_modes: SEEDANCE_INPUT_MODES.iter().map(|m| m.to_string()).collect(),
-            default_resource_refs: vec!["references/modes.md".into()],
-            mode_resource_refs: Vec::new(),
+            default_resource_refs: vec![
+                SEEDANCE_MODE_TEXT.into(),
+                SEEDANCE_MODE_FRAME.into(),
+                SEEDANCE_MODE_REFERENCE.into(),
+                SEEDANCE_MODES_LEGACY.into(),
+            ],
+            mode_resource_refs: SEEDANCE_INPUT_MODES
+                .iter()
+                .map(|mode| ModeResourceRefs {
+                    input_mode: (*mode).to_string(),
+                    resource_refs: vec![seedance_mode_ref(mode).to_string()],
+                })
+                .collect(),
         }
     }
 

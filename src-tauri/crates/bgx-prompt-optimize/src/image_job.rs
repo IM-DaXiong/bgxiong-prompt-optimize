@@ -97,6 +97,15 @@ pub fn method_resource_max_chars() -> Result<u64, OptimizeError> {
 /// Digest verification uses the full `SKILL.md` in `body`. The model-facing method text strips
 /// YAML frontmatter when the body parses as a skill package; plain bodies stay unchanged.
 pub fn compose_selected_method(method: &FrozenSkillBytes) -> Result<String, OptimizeError> {
+    compose_selected_method_filtered(method, None)
+}
+
+/// `include` limits model-facing resources. `None` keeps every resource except the format-rules file.
+/// Digest verification still uses the complete frozen package.
+pub fn compose_selected_method_filtered(
+    method: &FrozenSkillBytes,
+    include: Option<&std::collections::BTreeSet<String>>,
+) -> Result<String, OptimizeError> {
     validate_resource_paths(method)?;
     crate::skill_material::verify_method_digest(method)?;
     let budget = method_resource_max_chars()?;
@@ -109,6 +118,9 @@ pub fn compose_selected_method(method: &FrozenSkillBytes) -> Result<String, Opti
     };
     for (path, bytes) in &method.resources {
         if path == "SKILL.md" || path == crate::prompt_format::RESOURCE {
+            continue;
+        }
+        if include.is_some_and(|paths| !paths.contains(path)) {
             continue;
         }
         let text = String::from_utf8(bytes.clone()).map_err(|_| {

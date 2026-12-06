@@ -17,9 +17,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::projectors::port::{
-    ProjectionCandidate, ProjectionCompileInput, ProjectionDiagnostic, ProjectionIdKind,
-    ProjectionPortError, ProjectionSourceSpan, ProjectionSpanOrigin, ProjectorIdentity,
-    LineOrganization, VideoPromptProjectionPort,
+    LineOrganization, ModeResourceRefs, ProjectionCandidate, ProjectionCompileInput,
+    ProjectionDiagnostic, ProjectionIdKind, ProjectionPortError, ProjectionSourceSpan,
+    ProjectionSpanOrigin, ProjectorIdentity, VideoPromptProjectionPort,
 };
 use crate::projectors::cite_tokens::{
     apply_cite_template, CITE_TPL_WAN_AUDIO, CITE_TPL_WAN_IMAGE, CITE_TPL_WAN_VIDEO,
@@ -43,6 +43,22 @@ pub const WAN_INPUT_MODES: [&str; 4] = [
     "first_last_frame",
     "reference_to_video",
 ];
+
+pub const WAN_MODE_TEXT: &str = "references/mode-text.md";
+pub const WAN_MODE_FIRST: &str = "references/mode-first.md";
+pub const WAN_MODE_ENDS: &str = "references/mode-ends.md";
+pub const WAN_MODE_REFERENCE: &str = "references/mode-reference.md";
+pub const WAN_MODES_LEGACY: &str = "references/modes.md";
+
+fn wan_mode_ref(mode: &str) -> &'static str {
+    match mode {
+        "text_to_video" => WAN_MODE_TEXT,
+        "image_to_video" => WAN_MODE_FIRST,
+        "first_last_frame" => WAN_MODE_ENDS,
+        "reference_to_video" => WAN_MODE_REFERENCE,
+        _ => WAN_MODES_LEGACY,
+    }
+}
 
 const MEDIA_FIRST_FRAME: &str = "first_frame";
 const MEDIA_LAST_FRAME: &str = "last_frame";
@@ -275,8 +291,20 @@ impl VideoPromptProjectionPort for WanProjector {
             compiler_revision: WAN_COMPILER_REVISION,
             // CF-26: four evidenced modes, no default resource (SKILL.md body only).
             input_modes: WAN_INPUT_MODES.iter().map(|m| m.to_string()).collect(),
-            default_resource_refs: vec!["references/modes.md".into()],
-            mode_resource_refs: Vec::new(),
+            default_resource_refs: vec![
+                WAN_MODE_TEXT.into(),
+                WAN_MODE_FIRST.into(),
+                WAN_MODE_ENDS.into(),
+                WAN_MODE_REFERENCE.into(),
+                WAN_MODES_LEGACY.into(),
+            ],
+            mode_resource_refs: WAN_INPUT_MODES
+                .iter()
+                .map(|mode| ModeResourceRefs {
+                    input_mode: (*mode).to_string(),
+                    resource_refs: vec![wan_mode_ref(mode).to_string()],
+                })
+                .collect(),
         }
     }
 

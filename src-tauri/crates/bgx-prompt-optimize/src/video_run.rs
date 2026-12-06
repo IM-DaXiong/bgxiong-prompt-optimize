@@ -1,7 +1,7 @@
 //! Shared `run_video_optimize` and `compress_video_prompt`.
 //! `compress_only` must not enter `run_video_optimize` and must not load a Skill.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -13,7 +13,7 @@ use bgx_video_prompt_contract::author_normalize::{
 use bgx_video_prompt_contract::document::DocumentDraftV1;
 use bgx_video_prompt_contract::identity::IdentityLockLine;
 use bgx_video_prompt_contract::projection::{
-    VideoPromptExpansionPolicy, VideoPromptFrozenMethod,
+    VideoPromptExpansionPolicy, VideoPromptFrozenMethod, VideoPromptSelectionKind,
     VideoPromptTargetSnapshot,
 };
 use bgx_video_prompt_contract::inventory::ReferenceMediaInventoryItem;
@@ -423,6 +423,24 @@ mod video_round;
 pub use video_round::{run_video_rewrite, LEGACY_ROUND_TEMPLATE, REWRITE_TEMPLATE, ROUND_TEMPLATE};
 use video_round::RoundCompleter;
 
+fn format_resource_include(
+    request: &VideoOptimizeRequest,
+    projector: &dyn crate::projectors::port::VideoPromptProjectionPort,
+    target: &VideoPromptTargetSnapshot,
+) -> Result<BTreeSet<String>, OptimizeError> {
+    let available: Vec<String> = request.format_method.resources.keys().cloned().collect();
+    let mode_refs = projector.identity().resource_refs_for_mode(&target.input_mode).to_vec();
+    let custom = request.method.selection_kind == VideoPromptSelectionKind::Custom;
+    Ok(crate::projectors::select_format_resource_refs(
+        &available,
+        &target.input_mode,
+        custom,
+        &mode_refs,
+    )
+    .into_iter()
+    .collect())
+}
+
 /// Shared optimize entry. Hosts must not call this for `compress_only`.
 pub fn run_video_optimize<C: TextCompleter>(
     request: VideoOptimizeRequest,
@@ -507,7 +525,10 @@ pub fn run_video_optimize<C: TextCompleter>(
             "label": item.label,
             "audioUsage": item.audio_usage,
         })).collect::<Vec<_>>(),
-        "formatMethod": crate::image_job::compose_selected_method(&request.format_method)?,
+        "formatMethod": crate::image_job::compose_selected_method_filtered(
+            &request.format_method,
+            Some(&format_resource_include(&request, projector.as_ref(), &target)?),
+        )?,
         "contentMethod": request.content_method.as_ref().map(|skill| &skill.body),
         "existingMother": request.existing_mother,
         "identityLocks": request.identity_locks.iter().map(|lock| json!({"shotId":lock.shot_id, "subjectId":lock.subject_id, "text":lock.text, "token":lock.token})).collect::<Vec<_>>(),
