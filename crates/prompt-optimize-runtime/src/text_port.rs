@@ -380,24 +380,32 @@ fn dispatch(
             })
         }
         kind if kind == TEXT_KIND_MINIMAX || kind == "text_minimax_m3" => {
-            let owned = messages.to_vec();
-            let timeout_secs = service.timeout_secs;
-            let fut = async move {
-                bgx_text_http::minimax::messages_completion_prepared_on(
-                    &service,
-                    &owned,
-                    None,
-                    thinking,
-                    max_tokens,
-                    json_mode,
-                    None,
-                    output_schema,
-                    poster,
-                    None,
-                )
-                .await
+            let json_mode = json_mode || output_schema.is_some();
+            let output = if transport_is_text_only(messages) {
+                let chat = messages
+                    .iter()
+                    .map(|message| ChatMessage {
+                        role: message.role.clone(),
+                        content: flatten_text(&message.content),
+                    })
+                    .collect();
+                let fut = bgx_text_http::chat_completion_with_max_tokens_on(
+                    &service, chat, None, json_mode, thinking, max_tokens, poster, None,
+                );
+                block_on_cancellable(fut, check_cancel, service.timeout_secs)?
+            } else {
+                let chat = messages
+                    .iter()
+                    .map(|message| ChatMessageMultimodal {
+                        role: message.role.clone(),
+                        content: message.content.clone(),
+                    })
+                    .collect();
+                let fut = bgx_text_http::chat_completion_multimodal_on(
+                    &service, chat, None, json_mode, thinking, max_tokens, poster, None,
+                );
+                block_on_cancellable(fut, check_cancel, service.timeout_secs)?
             };
-            let output = block_on_cancellable(fut, check_cancel, timeout_secs)?;
             Ok(reply_from_chat(output))
         }
         kind if kind == ADAPTER_PROVIDER_KIND || kind == TEXT_KIND_ADAPTER => {
@@ -650,39 +658,31 @@ async fn qwen_complete(
     json_mode: bool,
     thinking: Option<ThinkingRequest>,
     max_tokens: Option<u32>,
-    policy: TextImageCountPolicy,
+    _policy: TextImageCountPolicy,
     poster: &dyn TextHttpPoster,
-) -> Result<bgx_text_http::QwenOutput, String> {
-    // Frozen signatures (FROZEN-INTERFACE-20261116) include trailing
-    // response_format_json / max_tokens. Landed qwen.rs at 978e84 still
-    // lacks them; B is patching. This call follows the frozen form and must
-    // not pass a boolean in place of TextImageCountPolicy.
+) -> Result<ChatCompletionOutput, String> {
     if transport_is_text_only(messages) {
-        let qwen: Vec<bgx_text_http::QwenMessage> = messages
+        let chat = messages
             .iter()
-            .map(|message| bgx_text_http::QwenMessage {
+            .map(|message| ChatMessage {
                 role: message.role.clone(),
                 content: flatten_text(&message.content),
-                reasoning_content: message.reasoning_content.clone(),
             })
             .collect();
-        bgx_text_http::qwen_chat_completion_on(
-            service, qwen, None, thinking, json_mode, max_tokens, poster, None,
+        bgx_text_http::chat_completion_with_max_tokens_on(
+            service, chat, None, json_mode, thinking, max_tokens, poster, None,
         )
         .await
     } else {
-        let qwen: Vec<(String, TextTransportContent, Option<String>)> = messages
+        let chat = messages
             .iter()
-            .map(|message| {
-                (
-                    message.role.clone(),
-                    message.content.clone(),
-                    message.reasoning_content.clone(),
-                )
+            .map(|message| ChatMessageMultimodal {
+                role: message.role.clone(),
+                content: message.content.clone(),
             })
             .collect();
-        bgx_text_http::qwen_chat_completion_multimodal_on(
-            service, qwen, None, thinking, policy, json_mode, max_tokens, poster, None,
+        bgx_text_http::chat_completion_multimodal_on(
+            service, chat, None, json_mode, thinking, max_tokens, poster, None,
         )
         .await
     }
