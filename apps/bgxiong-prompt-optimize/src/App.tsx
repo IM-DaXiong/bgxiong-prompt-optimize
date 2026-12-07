@@ -266,7 +266,7 @@ export default function App() {
           ))}
         </UiChromeSelect>
         {bigbear?.available && !saved?.preferStandalone ? (
-          <>
+          <div className="toolbar-model-cluster">
             <UiChromeSelect
               label="文本模型"
               labelLayout="inline"
@@ -288,18 +288,21 @@ export default function App() {
                 next.baseUrl = "";
                 next.apiKey = "";
                 const cap = model.thinking;
-                if (!cap?.supported) {
+                const hasEffort = !!(cap?.effort?.levels?.length);
+                if (!cap?.supported && !hasEffort) {
                   next.enableThinking = "";
                   next.thinkingEffort = "";
-                } else if (next.enableThinking === "" && cap.defaultEnabled !== undefined && cap.defaultEnabled !== null) {
-                  next.enableThinking = cap.defaultEnabled;
-                }
-                if (cap?.effort?.levels?.length) {
-                  if (!cap.effort.levels.includes(next.thinkingEffort)) {
-                    next.thinkingEffort = cap.effort.defaultLevel ?? "";
-                  }
                 } else {
-                  next.thinkingEffort = "";
+                  if (cap?.supported && next.enableThinking === "" && cap.defaultEnabled !== undefined && cap.defaultEnabled !== null) {
+                    next.enableThinking = cap.defaultEnabled;
+                  }
+                  if (hasEffort) {
+                    if (!cap?.effort?.levels.includes(next.thinkingEffort)) {
+                      next.thinkingEffort = cap?.effort?.defaultLevel ?? "";
+                    }
+                  } else {
+                    next.thinkingEffort = "";
+                  }
                 }
                 void api.saveConfig(next).then(setSaved).catch(err => setError(api.errorMessage(err)));
               }}
@@ -332,7 +335,7 @@ export default function App() {
                 />
               );
             })()}
-          </>
+          </div>
         ) : null}
         <div className="toolbar-actions">
           {bigbear?.available && !saved?.preferStandalone ? (

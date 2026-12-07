@@ -1,15 +1,27 @@
 .thinking-choice {
-  position: relative;
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
-  flex: 0 0 auto;
-  align-self: flex-end;
+  align-self: center;
+  height: 28px;
+}
+
+.thinking-choice button {
+  display: inline-grid !important;
+  grid-auto-flow: column;
+  place-items: center;
+  column-gap: 3px;
+  height: 28px !important;
+  min-height: 28px !important;
+  box-sizing: border-box;
+  line-height: 1;
 }
 
 .thinking-choice__value {
   display: grid;
   place-items: center;
   min-width: 16px;
+  line-height: 1;
 }
 
 .thinking-choice__value > * {
@@ -69,4 +81,13 @@
   width: 1em;
   text-align: center;
   color: var(--accent, #6cb6ff);
+}
+
+.toolbar-model-cluster {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
 }

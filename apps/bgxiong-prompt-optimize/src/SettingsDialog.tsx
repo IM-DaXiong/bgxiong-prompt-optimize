@@ -192,6 +192,7 @@ export default function SettingsDialog({
                   const model = bigbear?.models.find(item => `${item.bindingId}::${item.id}` === option);
                   if (!model) return;
                   const cap = model.thinking;
+                  const hasEffort = !!(cap?.effort?.levels?.length);
                   patch({
                     providerKind: "bigbear_gateway",
                     preferStandalone: false,
@@ -201,10 +202,8 @@ export default function SettingsDialog({
                     supportsVision: model.supportsVision,
                     baseUrl: "",
                     apiKey: "",
-                    enableThinking: cap?.supported
-                      ? (cap.defaultEnabled ?? "")
-                      : "",
-                    thinkingEffort: cap?.effort?.defaultLevel ?? "",
+                    enableThinking: cap?.supported ? (cap.defaultEnabled ?? "") : "",
+                    thinkingEffort: hasEffort ? (cap?.effort?.defaultLevel ?? "") : "",
                   });
                 }}>
                 <option value="" disabled>选择文本模型</option>

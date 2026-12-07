@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Btn } from "./uiChrome";
 import type { BigBearThinkingCapability } from "./types";
 
@@ -19,6 +19,15 @@ function ThinkingIcon({ size = 16 }: { size?: number }) {
   );
 }
 
+function ChevronIcon() {
+  return (
+    <svg width={10} height={10} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="m6 9 6 6 6-6" />
+    </svg>
+  );
+}
+
 export type ThinkingChoiceValue = {
   enableThinking: boolean | "";
   thinkingEffort: string;
@@ -33,7 +42,13 @@ type Props = {
   onChange: (next: ThinkingChoiceValue) => void;
 };
 
-/** Compact thinking control aligned with BigBear TextThinkingChoice: icon button + small menu. */
+type Choice = { id: string; label: string };
+
+function effortLabel(level: string): string {
+  return EFFORT_LABELS[level] ?? level;
+}
+
+/** Compact thinking control aligned with BigBear TextThinkingChoice: 28px trigger + menu (off / on / effort). */
 export function ThinkingChoice({
   capability,
   enableThinking,
@@ -44,40 +59,36 @@ export function ThinkingChoice({
 }: Props) {
   const levels = capability.effort?.levels ?? [];
   const hasSwitch = capability.supported === true;
+  const visible = hasSwitch || levels.length > 0;
   const [menu, setMenu] = useState<{ x: number; y: number }>();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-
-  if (!hasSwitch && levels.length === 0) return null;
 
   const resolvedEnabled =
     enableThinking === "" || enableThinking === undefined || enableThinking === null
       ? null
       : enableThinking;
+  // Match client: unset + null defaultEnabled => inactive/off for display.
   const active = resolvedEnabled ?? capability.defaultEnabled ?? false;
   const effort = levels.find(level => level === (thinkingEffort ?? ""));
-  const selected = hasSwitch && resolvedEnabled === false
+  const selected = hasSwitch && !active
     ? "off"
     : effort
       ? `effort:${effort}`
       : levels.length
         ? "default"
         : "on";
-  const choices = [
+
+  const choices: Choice[] = [
     ...(hasSwitch ? [{ id: "off", label: "关闭" }] : []),
     ...(levels.length === 0 ? [{ id: "on", label: "开启" }] : []),
     ...(levels.length > 0 ? [{ id: "default", label: "默认" }] : []),
-    ...levels.map(level => ({
-      id: `effort:${level}`,
-      label: Object.prototype.hasOwnProperty.call(EFFORT_LABELS, level)
-        ? EFFORT_LABELS[level]
-        : level,
-    })),
+    ...levels.map(level => ({ id: `effort:${level}`, label: effortLabel(level) })),
   ];
   const currentLabel = choices.find(choice => choice.id === selected)?.label ?? "默认";
   const displayLabel = selected === "default" && hasSwitch ? "开启" : currentLabel;
-  const toggleOnly = hasSwitch && levels.length === 0;
-  const showDepth = levels.length > 0 && (!hasSwitch || !!active);
+  // Intensity lives in the dropdown whenever the catalog exposes levels.
+  const showDepth = levels.length > 0 && (!hasSwitch || active);
   const ariaLabel = `${modelLabel} · 思考模式`;
 
   useEffect(() => {
@@ -102,15 +113,22 @@ export function ThinkingChoice({
     };
   }, [menu]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (menu) menuRef.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus();
   }, [menu]);
 
+  if (!visible) return null;
+
   const apply = (choiceId: string) => {
-    if (choiceId === "off") onChange({ enableThinking: false, thinkingEffort: thinkingEffort ?? "" });
-    else if (choiceId === "on") onChange({ enableThinking: true, thinkingEffort: thinkingEffort ?? "" });
-    else if (choiceId === "default") {
-      onChange({ enableThinking: hasSwitch ? true : "", thinkingEffort: "" });
+    if (choiceId === "off") {
+      onChange({ enableThinking: false, thinkingEffort: thinkingEffort ?? "" });
+    } else if (choiceId === "on") {
+      onChange({ enableThinking: true, thinkingEffort: thinkingEffort ?? "" });
+    } else if (choiceId === "default") {
+      onChange({
+        enableThinking: hasSwitch ? true : "",
+        thinkingEffort: "",
+      });
     } else if (choiceId.startsWith("effort:")) {
       onChange({
         enableThinking: hasSwitch ? true : "",
@@ -119,6 +137,11 @@ export function ThinkingChoice({
     }
     setMenu(undefined);
     triggerRef.current?.focus();
+  };
+
+  const openMenu = (button: HTMLButtonElement) => {
+    const rect = button.getBoundingClientRect();
+    setMenu({ x: Math.max(8, rect.right - 112), y: rect.bottom + 4 });
   };
 
   return (
@@ -130,26 +153,23 @@ export function ThinkingChoice({
         size="compact"
         disabled={disabled}
         style={{
-          padding: "0 5px",
+          padding: showDepth ? "0 6px" : "0 5px",
+          height: 28,
+          minHeight: 28,
+          boxSizing: "border-box",
           ...(showDepth ? {} : { border: "1px solid transparent" }),
           boxShadow: "none",
         }}
         aria-label={ariaLabel}
-        aria-pressed={toggleOnly ? !!active : undefined}
-        aria-expanded={toggleOnly ? undefined : !!menu}
-        aria-haspopup={toggleOnly ? undefined : "menu"}
+        aria-expanded={!!menu}
+        aria-haspopup="menu"
         title={`${ariaLabel} · ${currentLabel}`}
         onClick={event => {
-          if (toggleOnly) {
-            apply(active ? "off" : "on");
-            return;
-          }
           if (menu) {
             setMenu(undefined);
             return;
           }
-          const rect = event.currentTarget.getBoundingClientRect();
-          setMenu({ x: Math.max(8, rect.right - 112), y: rect.bottom + 4 });
+          openMenu(event.currentTarget);
         }}
       >
         {showDepth ? (
@@ -162,12 +182,7 @@ export function ThinkingChoice({
         ) : (
           <ThinkingIcon size={16} />
         )}
-        {!toggleOnly ? (
-          <svg width={10} height={10} viewBox="0 0 24 24" fill="none" stroke="currentColor"
-            strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="m6 9 6 6 6-6" />
-          </svg>
-        ) : null}
+        <ChevronIcon />
       </Btn>
       {menu ? (
         <div
