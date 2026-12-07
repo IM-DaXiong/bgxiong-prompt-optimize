@@ -189,6 +189,7 @@ export default function SettingsDialog({
                   const option = event.target.value;
                   const model = bigbear?.models.find(item => `${item.bindingId}::${item.id}` === option);
                   if (!model) return;
+                  const cap = model.thinking;
                   patch({
                     providerKind: "bigbear_gateway",
                     preferStandalone: false,
@@ -198,6 +199,10 @@ export default function SettingsDialog({
                     supportsVision: model.supportsVision,
                     baseUrl: "",
                     apiKey: "",
+                    enableThinking: cap?.supported
+                      ? (cap.defaultEnabled ?? "")
+                      : "",
+                    thinkingEffort: cap?.effort?.defaultLevel ?? "",
                   });
                 }}>
                 <option value="" disabled>选择文本模型</option>
@@ -207,6 +212,44 @@ export default function SettingsDialog({
                   </option>
                 ))}
               </UiChromeSelect>
+              {(() => {
+                const model = bigbear?.models.find(item => `${item.bindingId}::${item.id}` === bigbearModelValue);
+                const cap = model?.thinking;
+                if (!cap?.supported && !(cap?.effort?.levels?.length)) return null;
+                const levels = cap?.effort?.levels ?? [];
+                const hasSwitch = cap?.supported === true;
+                const enabled = config.enableThinking;
+                const effortValue = levels.includes(config.thinkingEffort) ? config.thinkingEffort : "";
+                const choiceValue = hasSwitch && enabled === false
+                  ? "off"
+                  : effortValue
+                    ? `effort:${effortValue}`
+                    : levels.length
+                      ? "default"
+                      : "on";
+                return (
+                  <UiChromeSelect label="思考" labelLayout="inline" value={choiceValue}
+                    onChange={event => {
+                      const value = event.target.value;
+                      if (value === "off") patch({ enableThinking: false });
+                      else if (value === "on") patch({ enableThinking: true });
+                      else if (value === "default") patch({ enableThinking: hasSwitch ? true : "", thinkingEffort: "" });
+                      else if (value.startsWith("effort:")) {
+                        patch({
+                          enableThinking: hasSwitch ? true : "",
+                          thinkingEffort: value.slice("effort:".length),
+                        });
+                      }
+                    }}>
+                    {hasSwitch ? <option value="off">关闭思考</option> : null}
+                    {levels.length === 0 ? <option value="on">开启思考</option> : null}
+                    {levels.length > 0 ? <option value="default">默认强度</option> : null}
+                    {levels.map(level => (
+                      <option key={level} value={`effort:${level}`}>{level}</option>
+                    ))}
+                  </UiChromeSelect>
+                );
+              })()}
             </>
           )}
           {selectedChannel && !isBigbear && (

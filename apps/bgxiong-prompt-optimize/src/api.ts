@@ -69,6 +69,8 @@ export async function saveConfig(input: ShellConfigInput): Promise<ShellConfigPu
       bigbearBindingId: emptyToNull(input.bigbearBindingId),
       bigbearModelId: emptyToNull(input.bigbearModelId),
       preferStandalone: input.preferStandalone,
+      enableThinking: input.enableThinking === "" ? null : input.enableThinking,
+      thinkingEffort: emptyToNull(input.thinkingEffort),
     },
   });
 }

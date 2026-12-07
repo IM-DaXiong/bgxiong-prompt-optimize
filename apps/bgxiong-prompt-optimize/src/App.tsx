@@ -23,6 +23,8 @@ const emptyConfig: ShellConfigInput = {
   bigbearBindingId: "",
   bigbearModelId: "",
   preferStandalone: false,
+  enableThinking: "",
+  thinkingEffort: "",
 };
 
 function publicToInput(
@@ -45,8 +47,32 @@ function publicToInput(
     bigbearBindingId: saved.bigbearBindingId ?? "",
     bigbearModelId: saved.bigbearModelId ?? "",
     preferStandalone: Boolean(saved.preferStandalone),
+    enableThinking: saved.enableThinking === null || saved.enableThinking === undefined
+      ? ""
+      : saved.enableThinking,
+    thinkingEffort: saved.thinkingEffort ?? "",
   };
 }
+
+
+function modelKey(bindingId: string, modelId: string) {
+  return `${bindingId}::${modelId}`;
+}
+
+function selectedBigBearModel(probe: BigBearProbeResult | null, saved: ShellConfigPublic | null) {
+  if (!probe?.available) return null;
+  return probe.models.find(model =>
+    model.bindingId === saved?.bigbearBindingId && model.id === saved?.bigbearModelId
+  ) ?? probe.models.find(model => model.isDefault) ?? probe.models[0] ?? null;
+}
+
+const THINKING_EFFORT_LABELS: Record<string, string> = {
+  low: "低",
+  medium: "中",
+  high: "高",
+  xhigh: "很高",
+  max: "最大",
+};
 
 export default function App() {
   const [saved, setSaved] = useState<ShellConfigPublic | null>(null);
@@ -244,17 +270,109 @@ export default function App() {
             </optgroup>
           ))}
         </UiChromeSelect>
+        {bigbear?.available && !saved?.preferStandalone ? (
+          <>
+            <UiChromeSelect
+              label="文本模型"
+              labelLayout="inline"
+              value={(() => {
+                const selected = selectedBigBearModel(bigbear, saved);
+                return selected ? modelKey(selected.bindingId, selected.id) : "";
+              })()}
+              disabled={busy}
+              onChange={event => {
+                const model = bigbear.models.find(item => modelKey(item.bindingId, item.id) === event.target.value);
+                if (!model || !saved) return;
+                const next = publicToInput(saved, "");
+                next.providerKind = "bigbear_gateway";
+                next.preferStandalone = false;
+                next.bigbearBindingId = model.bindingId;
+                next.bigbearModelId = model.id;
+                next.model = model.displayName;
+                next.supportsVision = model.supportsVision;
+                next.baseUrl = "";
+                next.apiKey = "";
+                const cap = model.thinking;
+                if (!cap?.supported) {
+                  next.enableThinking = "";
+                  next.thinkingEffort = "";
+                } else if (next.enableThinking === "" && cap.defaultEnabled !== undefined && cap.defaultEnabled !== null) {
+                  next.enableThinking = cap.defaultEnabled;
+                }
+                if (cap?.effort?.levels?.length) {
+                  if (!cap.effort.levels.includes(next.thinkingEffort)) {
+                    next.thinkingEffort = cap.effort.defaultLevel ?? "";
+                  }
+                } else {
+                  next.thinkingEffort = "";
+                }
+                void api.saveConfig(next).then(setSaved).catch(err => setError(api.errorMessage(err)));
+              }}
+            >
+              <option value="" disabled>选择文本模型</option>
+              {bigbear.models.map(model => (
+                <option key={modelKey(model.bindingId, model.id)} value={modelKey(model.bindingId, model.id)}>
+                  {model.displayName}{model.isDefault ? "（默认）" : ""}{model.accountName ? ` · ${model.accountName}` : ""}
+                </option>
+              ))}
+            </UiChromeSelect>
+            {(() => {
+              const selected = selectedBigBearModel(bigbear, saved);
+              const cap = selected?.thinking;
+              if (!cap?.supported && !(cap?.effort?.levels?.length)) return null;
+              const levels = cap?.effort?.levels ?? [];
+              const hasSwitch = cap?.supported === true;
+              const enabled = saved?.enableThinking;
+              const effortValue = levels.includes(saved?.thinkingEffort ?? "")
+                ? (saved?.thinkingEffort ?? "")
+                : "";
+              const choiceValue = hasSwitch && enabled === false
+                ? "off"
+                : effortValue
+                  ? `effort:${effortValue}`
+                  : levels.length
+                    ? "default"
+                    : "on";
+              return (
+                <UiChromeSelect
+                  label="思考"
+                  labelLayout="inline"
+                  value={choiceValue}
+                  disabled={busy}
+                  onChange={event => {
+                    if (!saved) return;
+                    const next = publicToInput(saved, "");
+                    const value = event.target.value;
+                    if (value === "off") {
+                      next.enableThinking = false;
+                    } else if (value === "on") {
+                      next.enableThinking = true;
+                    } else if (value === "default") {
+                      next.enableThinking = hasSwitch ? true : "";
+                      next.thinkingEffort = "";
+                    } else if (value.startsWith("effort:")) {
+                      next.enableThinking = hasSwitch ? true : "";
+                      next.thinkingEffort = value.slice("effort:".length);
+                    }
+                    void api.saveConfig(next).then(setSaved).catch(err => setError(api.errorMessage(err)));
+                  }}
+                >
+                  {hasSwitch ? <option value="off">关闭思考</option> : null}
+                  {levels.length === 0 ? <option value="on">开启思考</option> : null}
+                  {levels.length > 0 ? <option value="default">默认强度</option> : null}
+                  {levels.map(level => (
+                    <option key={level} value={`effort:${level}`}>
+                      {THINKING_EFFORT_LABELS[level] ?? level}
+                    </option>
+                  ))}
+                </UiChromeSelect>
+              );
+            })()}
+          </>
+        ) : null}
         <div className="toolbar-actions">
           {bigbear?.available && !saved?.preferStandalone ? (
-            <span className="service-status" title={bigbear.baseUrl}>
-              已连比格熊
-              {(() => {
-                const selected = bigbear.models.find(model =>
-                  model.bindingId === saved?.bigbearBindingId && model.id === saved?.bigbearModelId
-                ) ?? bigbear.models.find(model => model.isDefault) ?? bigbear.models[0];
-                return selected ? ` · ${selected.displayName}` : "";
-              })()}
-            </span>
+            <span className="service-status" title={bigbear.baseUrl}>已连比格熊</span>
           ) : saved?.providerKind ? (
             <span className="service-status">独立配置</span>
           ) : null}

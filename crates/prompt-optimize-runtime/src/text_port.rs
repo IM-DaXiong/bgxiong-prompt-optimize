@@ -203,6 +203,8 @@ impl ShellTextCompleter {
                 self.config.request_timeout_secs(),
                 call.check_cancel,
                 self.stream_callback.as_ref(),
+                self.config.enable_thinking,
+                self.config.thinking_effort.as_deref(),
             );
         }
         let kind = self.config.provider_kind.as_str();
@@ -223,6 +225,8 @@ impl ShellTextCompleter {
                 self.config.request_timeout_secs(),
                 call.check_cancel,
                 self.stream_callback.as_ref(),
+                self.config.enable_thinking,
+                self.config.thinking_effort.as_deref(),
             );
         }
         let reply = dispatch(
@@ -290,6 +294,8 @@ fn complete_via_bigbear_target(
     timeout_secs: Option<u64>,
     check_cancel: fn() -> Result<(), OptimizeError>,
     on_stream: Option<&bigbear_gateway::StreamCallback>,
+    enable_thinking: Option<bool>,
+    thinking_effort: Option<&str>,
 ) -> Result<TextReply, OptimizeError> {
     if let Some(cb) = on_stream {
         cb(bigbear_gateway::StreamEvent {
@@ -306,6 +312,8 @@ fn complete_via_bigbear_target(
         json_mode,
         output_schema,
         max_output_tokens: max_tokens,
+        enable_thinking,
+        thinking_effort,
         supports_stream: target.supports_stream,
         timeout_secs,
         check_cancel,

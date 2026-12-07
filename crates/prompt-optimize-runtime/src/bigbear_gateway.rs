@@ -29,6 +29,26 @@ pub struct BigBearModelDto {
     pub account_name: Option<String>,
     pub supports_vision: bool,
     pub is_default: bool,
+    #[serde(default)]
+    pub thinking: Option<BigBearThinkingCapability>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct BigBearThinkingCapability {
+    pub supported: bool,
+    #[serde(default)]
+    pub default_enabled: Option<bool>,
+    #[serde(default)]
+    pub effort: Option<BigBearThinkingEffort>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct BigBearThinkingEffort {
+    pub levels: Vec<String>,
+    #[serde(default)]
+    pub default_level: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -276,6 +296,9 @@ pub async fn probe_gateway_async(base_url: String) -> BigBearProbeResult {
                 .get("isDefault")
                 .and_then(Value::as_bool)
                 .unwrap_or(false);
+            let thinking = item.get("thinking").and_then(|v| {
+                serde_json::from_value::<BigBearThinkingCapability>(v.clone()).ok()
+            });
             models.push(BigBearModelDto {
                 id: id.to_string(),
                 binding_id,
@@ -284,6 +307,7 @@ pub async fn probe_gateway_async(base_url: String) -> BigBearProbeResult {
                 account_name,
                 supports_vision,
                 is_default,
+                thinking,
             });
         }
     }
@@ -363,6 +387,8 @@ pub struct BigBearChatRequest<'a> {
     pub json_mode: bool,
     pub output_schema: Option<&'a Value>,
     pub max_output_tokens: Option<u32>,
+    pub enable_thinking: Option<bool>,
+    pub thinking_effort: Option<&'a str>,
     pub supports_stream: bool,
     pub timeout_secs: Option<u64>,
     pub check_cancel: fn() -> Result<(), OptimizeError>,
@@ -408,6 +434,16 @@ pub fn complete_via_bigbear(req: BigBearChatRequest<'_>) -> Result<TextReply, Op
     }
     if let Some(max_tokens) = req.max_output_tokens.filter(|&v| v > 0) {
         params.insert("maxOutputTokens".into(), json!(max_tokens));
+    }
+    if let Some(enabled) = req.enable_thinking {
+        params.insert("enableThinking".into(), json!(enabled));
+    }
+    if let Some(effort) = req
+        .thinking_effort
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        params.insert("thinkingEffort".into(), json!(effort));
     }
     let full_params = Value::Object(params);
     let minimal_params = json!({ "messages": chat_messages });
@@ -1211,6 +1247,8 @@ mod tests {
             json_mode: true,
             output_schema: Some(&schema),
             max_output_tokens: Some(1024),
+            enable_thinking: Some(true),
+            thinking_effort: Some("high"),
             supports_stream: true,
             timeout_secs: Some(10),
             check_cancel: || Ok(()),

@@ -51,6 +51,12 @@ pub struct ShellConfig {
     /// When true, skip auto BigBear probe and use standalone channel settings.
     #[serde(default)]
     pub prefer_standalone: bool,
+    /// User preference for the current text model thinking switch.
+    #[serde(default)]
+    pub enable_thinking: Option<bool>,
+    /// User preference for thinking intensity when the model declares effort levels.
+    #[serde(default)]
+    pub thinking_effort: Option<String>,
 }
 
 impl ShellConfig {
@@ -114,6 +120,8 @@ impl ShellConfig {
             bigbear_binding_id: self.bigbear_binding_id.clone(),
             bigbear_model_id: self.bigbear_model_id.clone(),
             prefer_standalone: self.prefer_standalone,
+            enable_thinking: self.enable_thinking,
+            thinking_effort: self.thinking_effort.clone(),
         }
     }
 
@@ -247,6 +255,8 @@ pub struct ShellConfigPublic {
     pub bigbear_binding_id: Option<String>,
     pub bigbear_model_id: Option<String>,
     pub prefer_standalone: bool,
+    pub enable_thinking: Option<bool>,
+    pub thinking_effort: Option<String>,
 }
 
 fn has_text(value: &Option<String>) -> bool {

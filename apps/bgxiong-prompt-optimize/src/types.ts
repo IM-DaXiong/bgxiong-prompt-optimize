@@ -34,6 +34,8 @@ export type ShellConfigPublic = {
   bigbearBindingId: string | null;
   bigbearModelId: string | null;
   preferStandalone: boolean;
+  enableThinking: boolean | null;
+  thinkingEffort: string | null;
 };
 
 export type ShellConfigInput = {
@@ -53,6 +55,8 @@ export type ShellConfigInput = {
   bigbearBindingId: string;
   bigbearModelId: string;
   preferStandalone: boolean;
+  enableThinking: boolean | "";
+  thinkingEffort: string;
 };
 
 export type TextChannel = {
@@ -60,6 +64,17 @@ export type TextChannel = {
   label: string;
   needsBaseUrl: boolean;
   group: "cloud" | "local" | "adapter" | "bigbear" | string;
+};
+
+export type BigBearThinkingEffort = {
+  levels: string[];
+  defaultLevel: string | null;
+};
+
+export type BigBearThinkingCapability = {
+  supported: boolean;
+  defaultEnabled?: boolean | null;
+  effort?: BigBearThinkingEffort | null;
 };
 
 export type BigBearModel = {
@@ -70,6 +85,7 @@ export type BigBearModel = {
   accountName: string | null;
   supportsVision: boolean;
   isDefault: boolean;
+  thinking?: BigBearThinkingCapability | null;
 };
 
 export type BigBearProbeResult = {
