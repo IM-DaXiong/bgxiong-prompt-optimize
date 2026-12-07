@@ -290,6 +290,8 @@ pub fn load_config(app: AppHandle) -> Result<ShellConfigPublic, String> {
             bigbear_binding_id: None,
             bigbear_model_id: None,
             prefer_standalone: false,
+            enable_thinking: None,
+            thinking_effort: None,
         }),
         Err(error) => Err(map_err(error)),
     }
