@@ -5,3 +5,5 @@ build-official-logs/
 *.tsbuildinfo
 component-staging/
 __pycache__/
+
+.cargo-target-thinking/
