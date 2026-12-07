@@ -8,6 +8,7 @@ import { IMAGE_HOST, LITERARY_HOST, type BigBearProbeResult, type OptimizeStream
 import { Btn, UI_FORM_CONTROL_STYLE, UiChromeSelect } from "./uiChrome";
 import { ThinkingChoice } from "./ThinkingChoice";
 import "./ThinkingChoice.css";
+import { applyStreamEvent, formatSoftLoading, type SoftLoadingState } from "./softLoading";
 
 const emptyConfig: ShellConfigInput = {
   providerKind: "",
@@ -88,9 +89,11 @@ export default function App() {
   const [images, setImages] = useState<string[]>([]);
   const [bigbear, setBigbear] = useState<BigBearProbeResult | null>(null);
   const [streamStatus, setStreamStatus] = useState<string | null>(null);
+  const [softNow, setSoftNow] = useState(() => Date.now());
   const running = useRef(false);
   const cancelled = useRef(false);
   const activeJobId = useRef<string | null>(null);
+  const softLoading = useRef<SoftLoadingState>({ stage: "", receivedChars: 0 });
   const selected = targets.find(target => target.targetId === targetId);
   const legacyHost = targetId === "image/general" ? IMAGE_HOST : targetId === "literary/general" ? LITERARY_HOST : null;
   const savedServiceMatches = saved?.providerKind === settings?.providerKind
@@ -106,16 +109,20 @@ export default function App() {
     });
     const unlistenStream = listen<OptimizeStreamEvent>("optimize-stream", event => {
       const payload = event.payload;
-      if (!running.current || !activeJobId.current || payload.jobId !== activeJobId.current) {
+      if (!running.current) return;
+      // Accept the first job id if optimize-started raced behind early stream events.
+      if (!activeJobId.current) {
+        activeJobId.current = payload.jobId;
+        setJobId(payload.jobId);
+      } else if (payload.jobId !== activeJobId.current) {
         return;
       }
+      const now = Date.now();
+      softLoading.current = applyStreamEvent(softLoading.current, payload, now);
+      setStreamStatus(formatSoftLoading(softLoading.current, now));
+      setSoftNow(now);
       if (payload.kind === "reset") {
         setResultText("");
-        setStreamStatus(null);
-        return;
-      }
-      if (payload.kind === "status") {
-        setStreamStatus(payload.status ?? (payload.text || null));
         return;
       }
       if (payload.kind === "delta" && payload.text) {
@@ -142,6 +149,19 @@ export default function App() {
       void unlistenStream.then(dispose => dispose());
     };
   }, []);
+
+
+  useEffect(() => {
+    if (!busy) return undefined;
+    const timer = window.setInterval(() => {
+      const now = Date.now();
+      setSoftNow(now);
+      if (softLoading.current.stage) {
+        setStreamStatus(formatSoftLoading(softLoading.current, now));
+      }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [busy]);
 
   useEffect(() => {
     if (!showOptions || !legacyHost || legacyMethods !== null) return;
@@ -180,10 +200,19 @@ export default function App() {
     running.current = true;
     cancelled.current = false;
     activeJobId.current = null;
+    softLoading.current = {
+      stage: "submitting",
+      receivedChars: 0,
+      waitStartedAtMs: Date.now(),
+      lastActivityMs: Date.now(),
+    };
     setBusy(true);
+    setJobId(null);
     setCopied(false);
     setError(null);
-    setStreamStatus(null);
+    setResultText("");
+    setStreamStatus(formatSoftLoading(softLoading.current, Date.now()));
+    setSoftNow(Date.now());
     try {
       let next: string;
       if (legacyHost === IMAGE_HOST && (legacyMethod || images.length)) {
@@ -203,9 +232,14 @@ export default function App() {
       if (!cancelled.current) {
         setResultText(next);
         setStreamStatus(null);
+        softLoading.current = { stage: "", receivedChars: 0 };
       }
     } catch (err) {
-      if (!cancelled.current) setError(api.errorMessage(err));
+      if (!cancelled.current) {
+        setError(api.errorMessage(err));
+        setStreamStatus(null);
+        softLoading.current = { stage: "", receivedChars: 0 };
+      }
     } finally {
       running.current = false;
       activeJobId.current = null;
@@ -215,10 +249,19 @@ export default function App() {
   }
 
   async function onCancel() {
-    if (!jobId) return;
+    const id = jobId ?? activeJobId.current;
+    if (!id) return;
     cancelled.current = true;
+    setStreamStatus("正在取消…");
     try {
-      await api.cancelOptimize(jobId);
+      await api.cancelOptimize(id);
+      setError("已取消优化。");
+      setStreamStatus(null);
+      softLoading.current = { stage: "", receivedChars: 0 };
+      running.current = false;
+      activeJobId.current = null;
+      setBusy(false);
+      setJobId(null);
     } catch (err) {
       setError(api.errorMessage(err));
     }
@@ -343,13 +386,14 @@ export default function App() {
           ) : saved?.providerKind ? (
             <span className="service-status">独立配置</span>
           ) : null}
-          {streamStatus && busy ? <span className="service-status">{streamStatus}</span> : null}
+          {busy ? <span className="service-status soft-loading" aria-live="polite" data-soft-now={softNow}>{streamStatus || "优化提示词中…"}</span> : null}
           <Btn type="button" variant="secondary" disabled={busy}
             onClick={() => { setShowSkillSettings(false); setSettings(saved ? publicToInput(saved, "") : emptyConfig); }}>
             设置
           </Btn>
           {busy ? (
-            <Btn type="button" variant="secondary" disabled={!jobId} onClick={() => void onCancel()}>取消</Btn>
+            <Btn type="button" variant="secondary" disabled={!(jobId || activeJobId.current)}
+              onClick={() => void onCancel()}>取消</Btn>
           ) : (
             <Btn type="button" variant="ai" disabled={selected?.availability !== "ready"}
               onClick={() => void onRun()}>优化提示词</Btn>

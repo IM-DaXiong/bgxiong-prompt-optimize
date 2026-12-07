@@ -144,6 +144,10 @@ fn make_stream_callback(app: AppHandle, job_id: String) -> StreamCallback {
             "kind": event.kind,
             "text": event.text,
             "status": event.status,
+            "requestChars": event.request_chars,
+            "receivedChars": event.received_chars,
+            "round": event.round,
+            "roundLimit": event.round_limit,
         });
         let _ = app.emit("optimize-stream", payload);
     })

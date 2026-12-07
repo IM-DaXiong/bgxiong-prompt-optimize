@@ -233,3 +233,11 @@ body {
   font-size: 12px;
   white-space: nowrap;
 }
+
+.service-status.soft-loading {
+  color: var(--fg, #111827);
+  font-variant-numeric: tabular-nums;
+  max-width: 42vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

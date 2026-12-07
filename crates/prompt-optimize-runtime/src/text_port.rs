@@ -142,6 +142,13 @@ impl TextCompleter for ShellTextCompleter {
         crate::cancel::check_cancel()
     }
 
+    fn round_started(&mut self, round: u8, limit: u8) -> Result<(), OptimizeError> {
+        if let Some(cb) = self.stream_callback.as_ref() {
+            cb(bigbear_gateway::StreamEvent::round_marker(round, limit));
+        }
+        Ok(())
+    }
+
     fn complete(&mut self, call: TextCall) -> Result<TextReply, OptimizeError> {
         self.complete_with(call, &ReqwestPoster, None)
     }
@@ -297,13 +304,6 @@ fn complete_via_bigbear_target(
     enable_thinking: Option<bool>,
     thinking_effort: Option<&str>,
 ) -> Result<TextReply, OptimizeError> {
-    if let Some(cb) = on_stream {
-        cb(bigbear_gateway::StreamEvent {
-            kind: "reset".into(),
-            text: String::new(),
-            status: None,
-        });
-    }
     bigbear_gateway::complete_via_bigbear(BigBearChatRequest {
         base_url: &target.base_url,
         binding_id: target.binding_id.as_deref(),
@@ -363,17 +363,14 @@ fn dispatch(
             let output = block_on_cancellable(fut, check_cancel, service.timeout_secs)?;
             let reply = reply_from_chat(output);
             if let Some(cb) = on_stream {
-                cb(bigbear_gateway::StreamEvent {
-                    kind: "reset".into(),
-                    text: String::new(),
-                    status: None,
-                });
+                let request_chars = 0u64;
+                cb(bigbear_gateway::StreamEvent::reset_submitting(request_chars));
                 if !reply.content.is_empty() {
-                    cb(bigbear_gateway::StreamEvent {
-                        kind: "delta".into(),
-                        text: reply.content.clone(),
-                        status: None,
-                    });
+                    let received = reply.content.chars().count() as u64;
+                    cb(bigbear_gateway::StreamEvent::delta_text(
+                        reply.content.clone(),
+                        received,
+                    ));
                 }
             }
             Ok(reply)
@@ -528,16 +525,8 @@ fn openai_complete_stream(
     on_stream: &bigbear_gateway::StreamCallback,
 ) -> Result<TextReply, OptimizeError> {
     (check_cancel)()?;
-    on_stream(bigbear_gateway::StreamEvent {
-        kind: "reset".into(),
-        text: String::new(),
-        status: None,
-    });
-    on_stream(bigbear_gateway::StreamEvent {
-        kind: "status".into(),
-        text: String::new(),
-        status: Some("generating".into()),
-    });
+    on_stream(bigbear_gateway::StreamEvent::reset_submitting(0));
+    on_stream(bigbear_gateway::StreamEvent::stage("waiting_body"));
     let base = service
         .base_url
         .as_deref()
@@ -643,11 +632,11 @@ fn openai_complete_stream(
                 continue;
             }
             assembled.push_str(delta);
-            on_stream(bigbear_gateway::StreamEvent {
-                kind: "delta".into(),
-                text: delta.to_string(),
-                status: None,
-            });
+            let received = assembled.chars().count() as u64;
+            on_stream(bigbear_gateway::StreamEvent::delta_text(
+                delta.to_string(),
+                received,
+            ));
         }
     }
     if assembled.is_empty() {

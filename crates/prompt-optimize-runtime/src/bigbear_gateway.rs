@@ -106,13 +106,69 @@ impl BigBearProbeResult {
     }
 }
 
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct StreamEvent {
     pub kind: String,
     pub text: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub status: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub request_chars: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub received_chars: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub round: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub round_limit: Option<u8>,
+}
+
+impl StreamEvent {
+    pub fn reset_submitting(request_chars: u64) -> Self {
+        Self {
+            kind: "reset".into(),
+            status: Some("submitting".into()),
+            request_chars: Some(request_chars),
+            ..Self::default()
+        }
+    }
+
+    pub fn stage(status: impl Into<String>) -> Self {
+        Self {
+            kind: "status".into(),
+            status: Some(status.into()),
+            ..Self::default()
+        }
+    }
+
+    pub fn stage_with_request(status: impl Into<String>, request_chars: u64) -> Self {
+        Self {
+            kind: "status".into(),
+            status: Some(status.into()),
+            request_chars: Some(request_chars),
+            ..Self::default()
+        }
+    }
+
+    pub fn delta_text(text: String, received_chars: u64) -> Self {
+        Self {
+            kind: "delta".into(),
+            text,
+            status: Some("receiving".into()),
+            received_chars: Some(received_chars),
+            ..Self::default()
+        }
+    }
+
+    pub fn round_marker(round: u8, limit: u8) -> Self {
+        Self {
+            kind: "status".into(),
+            status: Some("submitting".into()),
+            round: Some(round),
+            round_limit: Some(limit),
+            ..Self::default()
+        }
+    }
 }
 
 pub type StreamCallback = Arc<dyn Fn(StreamEvent) + Send + Sync>;
@@ -448,12 +504,19 @@ pub fn complete_via_bigbear(req: BigBearChatRequest<'_>) -> Result<TextReply, Op
     let full_params = Value::Object(params);
     let minimal_params = json!({ "messages": chat_messages });
 
+    let request_chars = chat_messages
+        .iter()
+        .map(|message| {
+            message
+                .get("content")
+                .and_then(Value::as_str)
+                .map(|content| content.chars().count() as u64)
+                .unwrap_or(0)
+        })
+        .sum();
     if let Some(cb) = req.on_stream {
-        cb(StreamEvent {
-            kind: "reset".into(),
-            text: String::new(),
-            status: Some("connecting".into()),
-        });
+        cb(StreamEvent::reset_submitting(request_chars));
+        cb(StreamEvent::stage_with_request("waiting_body", request_chars));
     }
 
     let timeout = req.timeout_secs.filter(|&s| s > 0).map(Duration::from_secs);
@@ -546,6 +609,7 @@ async fn complete_sse_async(
     let mut data_lines = Vec::<String>::new();
     let mut accumulated = String::new();
     let mut preview = StreamPreviewExtractor::new();
+    let mut received_chars = 0u64;
     let mut final_reply: Option<TextReply> = None;
 
     loop {
@@ -576,12 +640,7 @@ async fn complete_sse_async(
                     } else {
                         current_event.as_str()
                     };
-                    if let Some(reply) = handle_sse_event(
-                        ev,
-                        &data_str,
-                        &mut accumulated,
-                        &mut preview,
-                        on_stream,
+                    if let Some(reply) = handle_sse_event(ev, &data_str, &mut accumulated, &mut preview, &mut received_chars, on_stream,
                     )
                     .map_err(StreamAttemptError::Fatal)?
                     {
@@ -611,7 +670,7 @@ async fn complete_sse_async(
             current_event.as_str()
         };
         if let Some(reply) =
-            handle_sse_event(ev, &data_str, &mut accumulated, &mut preview, on_stream)
+            handle_sse_event(ev, &data_str, &mut accumulated, &mut preview, &mut received_chars, on_stream)
                 .map_err(StreamAttemptError::Fatal)?
         {
             final_reply = Some(reply);
@@ -639,6 +698,7 @@ fn handle_sse_event(
     data: &str,
     accumulated: &mut String,
     preview: &mut StreamPreviewExtractor,
+    received_chars: &mut u64,
     on_stream: Option<&StreamCallback>,
 ) -> Result<Option<TextReply>, OptimizeError> {
     let parsed: Value = serde_json::from_str(data).unwrap_or(Value::Null);
@@ -648,13 +708,15 @@ fn handle_sse_event(
                 let kind = parsed
                     .get("kind")
                     .and_then(Value::as_str)
-                    .unwrap_or("working")
+                    .unwrap_or("waiting_body")
                     .to_string();
-                cb(StreamEvent {
-                    kind: "status".into(),
-                    text: String::new(),
-                    status: Some(kind),
-                });
+                let mapped = match kind.as_str() {
+                    "connecting" | "working" | "queued" | "running" | "generating" => {
+                        "waiting_body".to_string()
+                    }
+                    other => other.to_string(),
+                };
+                cb(StreamEvent::stage(mapped));
             }
             Ok(None)
         }
@@ -663,12 +725,11 @@ fn handle_sse_event(
                 if !piece.is_empty() {
                     accumulated.push_str(piece);
                     if let Some(display_piece) = preview.push(piece) {
+                        *received_chars = received_chars.saturating_add(
+                            display_piece.chars().count() as u64,
+                        );
                         if let Some(cb) = on_stream {
-                            cb(StreamEvent {
-                                kind: "delta".into(),
-                                text: display_piece,
-                                status: Some("receiving".into()),
-                            });
+                            cb(StreamEvent::delta_text(display_piece, *received_chars));
                         }
                     }
                 }
@@ -748,11 +809,7 @@ async fn complete_jobs_async(
                 .unwrap_or(1000)
                 .clamp(200, 5000);
             if let Some(cb) = on_stream {
-                cb(StreamEvent {
-                    kind: "status".into(),
-                    text: String::new(),
-                    status: Some("queued".into()),
-                });
+                cb(StreamEvent::stage("waiting_body"));
             }
             sleep_cancellable(Duration::from_millis(retry_ms), check_cancel).await?;
             continue;
@@ -798,16 +855,7 @@ async fn complete_jobs_async(
         match job.get("status").and_then(Value::as_str).unwrap_or("") {
             "queued" | "running" => {
                 if let Some(cb) = on_stream {
-                    cb(StreamEvent {
-                        kind: "status".into(),
-                        text: String::new(),
-                        status: Some(
-                            job.get("status")
-                                .and_then(Value::as_str)
-                                .unwrap_or("running")
-                                .into(),
-                        ),
-                    });
+                    cb(StreamEvent::stage("waiting_body"));
                 }
                 sleep_cancellable(Duration::from_millis(POLL_INTERVAL_MS), check_cancel).await?;
             }
@@ -824,12 +872,10 @@ async fn complete_jobs_async(
                     .map(str::to_string);
                 if let Some(cb) = on_stream {
                     let mut preview = StreamPreviewExtractor::new();
+    let mut received_chars = 0u64;
                     if let Some(display) = preview.push(&content) {
-                        cb(StreamEvent {
-                            kind: "delta".into(),
-                            text: display,
-                            status: Some("receiving".into()),
-                        });
+                        received_chars = received_chars.saturating_add(display.chars().count() as u64);
+                        cb(StreamEvent::delta_text(display, received_chars));
                     }
                 }
                 return Ok(TextReply {

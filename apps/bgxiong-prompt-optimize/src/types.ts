@@ -104,6 +104,10 @@ export type OptimizeStreamEvent = {
   kind: string;
   text: string;
   status?: string | null;
+  requestChars?: number | null;
+  receivedChars?: number | null;
+  round?: number | null;
+  roundLimit?: number | null;
 };
 
 export type SkillListItem = {
