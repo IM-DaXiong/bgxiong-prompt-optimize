@@ -152,7 +152,8 @@
               "runtime_intake",
               "text_edit",
               "request_stop",
-              "external_image_delivery"
+              "external_image_delivery",
+              "generation_concurrency"
             ]
           },
           "maxItems": 32

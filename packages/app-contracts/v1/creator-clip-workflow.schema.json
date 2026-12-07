@@ -1073,6 +1073,7 @@
       "description": "Adopt the specified existing media version for this node. 切换当前媒体版本；不重新生成、不删除其他版本。"
     },
     "MediaVersionDeleteChange": {
+      "description": "Delete a single media version from a clip workspace node (removes it from the node's media history and updates active media if needed). 删除片段/静帧节点的单个历史媒体版本。",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -1095,6 +1096,7 @@
       ]
     },
     "MediaClearChange": {
+      "description": "Clear the active media pointer of a clip workspace node without deleting its version history. 清空节点当前激活媒体指针。",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -1991,7 +1993,7 @@
       }
     },
     "PatchAuthoringChange": {
-      "description": "Patch any nonempty subset of promptText, estimatedSeconds, shotEstimate, startState and endState. Omitted values are preserved. Use the promptState from the same node read. Other authored fields and the original model input are preserved. change.apply returns per-node selfChecksByNodeId, any referenceLabelChangesByNodeId, and refreshArgs for ui.view.refresh.",
+      "description": "Video clip nodes (kind=video) only. Patch any nonempty subset of promptText, estimatedSeconds, shotEstimate, startState and endState. For image/text/audio nodes (or prompt-only edits on non-video nodes), use type=patch with nodeId, expectedPromptState and promptText instead. Omitted values are preserved. Use the promptState from the same node read. Other authored fields and the original model input are preserved. change.apply returns per-node selfChecksByNodeId, any referenceLabelChangesByNodeId, and refreshArgs for ui.view.refresh.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
