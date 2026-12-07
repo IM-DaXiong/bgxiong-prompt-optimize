@@ -69,7 +69,9 @@ fn budget(skill: &FrozenSkillBytes) -> Result<(u8, u8), OptimizeError> {
                 .map(|s| s.trim_start_matches('0')).filter(|s| !s.is_empty()).ok_or_else(invalid)
         }).transpose()
     };
-    let high = digits(REQUEST_LIMIT_KEY)?.ok_or_else(invalid)?;
+    // No declaration means one round, same as passing no budget-owner skill.
+    // Only malformed values or min>max stay as configuration errors.
+    let high = digits(REQUEST_LIMIT_KEY)?.unwrap_or("1");
     let low = digits("bgx-min-model-requests")?.unwrap_or("1");
     if (low.len(), low) > (high.len(), high) {
         return Err(invalid());
@@ -395,6 +397,22 @@ mod tests {
             assert!(budget(&with_min(invalid, "6")).is_err());
         }
     }
+
+    #[test]
+    fn missing_round_declaration_defaults_to_one_round() {
+        let body = "---\nname: test\ndescription: Test\nmetadata:\n  version: \"1\"\n---\nNo budget keys.";
+        let package_digest =
+            bgx_agent_skills_core::digest::package_digest([("SKILL.md", body.as_bytes())]);
+        let skill = FrozenSkillBytes {
+            stable_id: "test".into(),
+            package_digest,
+            body: body.into(),
+            resources: Default::default(),
+        };
+        assert_eq!(budget(&skill).unwrap(), (1, 1));
+        assert_eq!(budget(&self::skill("3")).unwrap(), (1, 3));
+    }
+
     fn call() -> TextCall {
         TextCall {
             messages: vec![TextMessage {

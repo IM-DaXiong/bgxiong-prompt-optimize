@@ -10,19 +10,11 @@ const EFFORT_LABELS: Record<string, string> = {
   max: "最大",
 };
 
-function ThinkingIcon({ size = 16 }: { size?: number }) {
-  return (
-    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor"
-      strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M9 18h6m-5 4h4m-5-7c0-1-3-2.5-3-6a6 6 0 1 1 12 0c0 3.5-3 5-3 6v1H9z" />
-    </svg>
-  );
-}
-
 function ChevronIcon() {
   return (
-    <svg width={10} height={10} viewBox="0 0 24 24" fill="none" stroke="currentColor"
-      strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg className="thinking-choice__chevron" width={10} height={10} viewBox="0 0 24 24"
+      fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round"
+      strokeLinejoin="round" aria-hidden="true">
       <path d="m6 9 6 6 6-6" />
     </svg>
   );
@@ -48,7 +40,7 @@ function effortLabel(level: string): string {
   return EFFORT_LABELS[level] ?? level;
 }
 
-/** Compact thinking control aligned with BigBear TextThinkingChoice: 28px trigger + menu (off / on / effort). */
+/** Compact thinking trigger: always 28px tall, text label, chevron only when on. */
 export function ThinkingChoice({
   capability,
   enableThinking,
@@ -68,7 +60,6 @@ export function ThinkingChoice({
     enableThinking === "" || enableThinking === undefined || enableThinking === null
       ? null
       : enableThinking;
-  // Match client: unset + null defaultEnabled => inactive/off for display.
   const active = resolvedEnabled ?? capability.defaultEnabled ?? false;
   const effort = levels.find(level => level === (thinkingEffort ?? ""));
   const selected = hasSwitch && !active
@@ -86,9 +77,12 @@ export function ThinkingChoice({
     ...levels.map(level => ({ id: `effort:${level}`, label: effortLabel(level) })),
   ];
   const currentLabel = choices.find(choice => choice.id === selected)?.label ?? "默认";
-  const displayLabel = selected === "default" && hasSwitch ? "开启" : currentLabel;
-  // Intensity lives in the dropdown whenever the catalog exposes levels.
-  const showDepth = levels.length > 0 && (!hasSwitch || active);
+  const displayLabel = selected === "off"
+    ? "关闭"
+    : selected === "default" && hasSwitch
+      ? "开启"
+      : currentLabel;
+  const isOff = selected === "off";
   const ariaLabel = `${modelLabel} · 思考模式`;
 
   useEffect(() => {
@@ -149,15 +143,16 @@ export function ThinkingChoice({
       <Btn
         ref={triggerRef}
         type="button"
-        variant={selected === "off" ? "ghost" : showDepth ? "secondary" : "primary"}
+        variant={isOff ? "ghost" : "secondary"}
         size="compact"
         disabled={disabled}
         style={{
-          padding: showDepth ? "0 6px" : "0 5px",
+          padding: "0 8px",
           height: 28,
           minHeight: 28,
+          maxHeight: 28,
           boxSizing: "border-box",
-          ...(showDepth ? {} : { border: "1px solid transparent" }),
+          border: "1px solid var(--border)",
           boxShadow: "none",
         }}
         aria-label={ariaLabel}
@@ -172,17 +167,8 @@ export function ThinkingChoice({
           openMenu(event.currentTarget);
         }}
       >
-        {showDepth ? (
-          <span className="thinking-choice__value">
-            {[...new Set([displayLabel, ...choices.filter(c => c.id.startsWith("effort:")).map(c => c.label)])].map(label => (
-              <span key={label} className="thinking-choice__label-size" data-label={label} aria-hidden="true" />
-            ))}
-            <span>{displayLabel}</span>
-          </span>
-        ) : (
-          <ThinkingIcon size={16} />
-        )}
-        <ChevronIcon />
+        <span className="thinking-choice__label">{displayLabel}</span>
+        {isOff ? null : <ChevronIcon />}
       </Btn>
       {menu ? (
         <div

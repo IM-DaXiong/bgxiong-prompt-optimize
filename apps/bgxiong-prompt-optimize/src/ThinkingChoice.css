@@ -7,33 +7,29 @@
 }
 
 .thinking-choice button {
-  display: inline-grid !important;
-  grid-auto-flow: column;
-  place-items: center;
-  column-gap: 3px;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px;
   height: 28px !important;
   min-height: 28px !important;
-  box-sizing: border-box;
-  line-height: 1;
+  max-height: 28px !important;
+  padding: 0 8px !important;
+  box-sizing: border-box !important;
+  line-height: 18px !important;
+  border-width: 1px !important;
+  border-style: solid !important;
 }
 
-.thinking-choice__value {
-  display: grid;
-  place-items: center;
-  min-width: 16px;
-  line-height: 1;
+.thinking-choice__label {
+  display: inline-block;
+  line-height: 18px;
+  white-space: nowrap;
 }
 
-.thinking-choice__value > * {
-  grid-area: 1 / 1;
-}
-
-.thinking-choice__label-size {
-  visibility: hidden;
-}
-
-.thinking-choice__label-size::before {
-  content: attr(data-label);
+.thinking-choice__chevron {
+  display: block;
+  flex-shrink: 0;
 }
 
 .thinking-choice__menu {
