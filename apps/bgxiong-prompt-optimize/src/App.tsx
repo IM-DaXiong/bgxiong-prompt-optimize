@@ -6,6 +6,8 @@ import { IMAGE_HOST, LITERARY_HOST, type BigBearProbeResult, type OptimizeStream
   type OptimizeTarget, type ShellConfigInput, type ShellConfigPublic, type SkillListItem,
   type TextChannel } from "./types";
 import { Btn, UI_FORM_CONTROL_STYLE, UiChromeSelect } from "./uiChrome";
+import { ThinkingChoice } from "./ThinkingChoice";
+import "./ThinkingChoice.css";
 
 const emptyConfig: ShellConfigInput = {
   providerKind: "",
@@ -66,13 +68,6 @@ function selectedBigBearModel(probe: BigBearProbeResult | null, saved: ShellConf
   ) ?? probe.models.find(model => model.isDefault) ?? probe.models[0] ?? null;
 }
 
-const THINKING_EFFORT_LABELS: Record<string, string> = {
-  low: "低",
-  medium: "中",
-  high: "高",
-  xhigh: "很高",
-  max: "最大",
-};
 
 export default function App() {
   const [saved, setSaved] = useState<ShellConfigPublic | null>(null);
@@ -319,53 +314,22 @@ export default function App() {
             {(() => {
               const selected = selectedBigBearModel(bigbear, saved);
               const cap = selected?.thinking;
-              if (!cap?.supported && !(cap?.effort?.levels?.length)) return null;
-              const levels = cap?.effort?.levels ?? [];
-              const hasSwitch = cap?.supported === true;
-              const enabled = saved?.enableThinking;
-              const effortValue = levels.includes(saved?.thinkingEffort ?? "")
-                ? (saved?.thinkingEffort ?? "")
-                : "";
-              const choiceValue = hasSwitch && enabled === false
-                ? "off"
-                : effortValue
-                  ? `effort:${effortValue}`
-                  : levels.length
-                    ? "default"
-                    : "on";
+              if (!cap || (!cap.supported && !(cap.effort?.levels?.length))) return null;
+              if (!saved) return null;
               return (
-                <UiChromeSelect
-                  label="思考"
-                  labelLayout="inline"
-                  value={choiceValue}
+                <ThinkingChoice
+                  capability={cap}
+                  enableThinking={saved.enableThinking}
+                  thinkingEffort={saved.thinkingEffort}
                   disabled={busy}
-                  onChange={event => {
-                    if (!saved) return;
-                    const next = publicToInput(saved, "");
-                    const value = event.target.value;
-                    if (value === "off") {
-                      next.enableThinking = false;
-                    } else if (value === "on") {
-                      next.enableThinking = true;
-                    } else if (value === "default") {
-                      next.enableThinking = hasSwitch ? true : "";
-                      next.thinkingEffort = "";
-                    } else if (value.startsWith("effort:")) {
-                      next.enableThinking = hasSwitch ? true : "";
-                      next.thinkingEffort = value.slice("effort:".length);
-                    }
-                    void api.saveConfig(next).then(setSaved).catch(err => setError(api.errorMessage(err)));
+                  modelLabel={selected?.displayName ?? "文本模型"}
+                  onChange={next => {
+                    const input = publicToInput(saved, "");
+                    input.enableThinking = next.enableThinking;
+                    input.thinkingEffort = next.thinkingEffort;
+                    void api.saveConfig(input).then(setSaved).catch(err => setError(api.errorMessage(err)));
                   }}
-                >
-                  {hasSwitch ? <option value="off">关闭思考</option> : null}
-                  {levels.length === 0 ? <option value="on">开启思考</option> : null}
-                  {levels.length > 0 ? <option value="default">默认强度</option> : null}
-                  {levels.map(level => (
-                    <option key={level} value={`effort:${level}`}>
-                      {THINKING_EFFORT_LABELS[level] ?? level}
-                    </option>
-                  ))}
-                </UiChromeSelect>
+                />
               );
             })()}
           </>

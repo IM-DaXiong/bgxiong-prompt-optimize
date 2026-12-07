@@ -5,6 +5,8 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import * as api from "./api";
 import { Btn, UiChromeSelect } from "./uiChrome";
+import { ThinkingChoice } from "./ThinkingChoice";
+import "./ThinkingChoice.css";
 import type { BigBearProbeResult, ShellConfigInput, SkillCandidate, TextChannel } from "./types";
 
 type SettingsDialogProps = {
@@ -215,39 +217,15 @@ export default function SettingsDialog({
               {(() => {
                 const model = bigbear?.models.find(item => `${item.bindingId}::${item.id}` === bigbearModelValue);
                 const cap = model?.thinking;
-                if (!cap?.supported && !(cap?.effort?.levels?.length)) return null;
-                const levels = cap?.effort?.levels ?? [];
-                const hasSwitch = cap?.supported === true;
-                const enabled = config.enableThinking;
-                const effortValue = levels.includes(config.thinkingEffort) ? config.thinkingEffort : "";
-                const choiceValue = hasSwitch && enabled === false
-                  ? "off"
-                  : effortValue
-                    ? `effort:${effortValue}`
-                    : levels.length
-                      ? "default"
-                      : "on";
+                if (!cap || (!cap.supported && !(cap.effort?.levels?.length))) return null;
                 return (
-                  <UiChromeSelect label="思考" labelLayout="inline" value={choiceValue}
-                    onChange={event => {
-                      const value = event.target.value;
-                      if (value === "off") patch({ enableThinking: false });
-                      else if (value === "on") patch({ enableThinking: true });
-                      else if (value === "default") patch({ enableThinking: hasSwitch ? true : "", thinkingEffort: "" });
-                      else if (value.startsWith("effort:")) {
-                        patch({
-                          enableThinking: hasSwitch ? true : "",
-                          thinkingEffort: value.slice("effort:".length),
-                        });
-                      }
-                    }}>
-                    {hasSwitch ? <option value="off">关闭思考</option> : null}
-                    {levels.length === 0 ? <option value="on">开启思考</option> : null}
-                    {levels.length > 0 ? <option value="default">默认强度</option> : null}
-                    {levels.map(level => (
-                      <option key={level} value={`effort:${level}`}>{level}</option>
-                    ))}
-                  </UiChromeSelect>
+                  <ThinkingChoice
+                    capability={cap}
+                    enableThinking={config.enableThinking}
+                    thinkingEffort={config.thinkingEffort}
+                    modelLabel={model?.displayName ?? "文本模型"}
+                    onChange={next => patch(next)}
+                  />
                 );
               })()}
             </>
