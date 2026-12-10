@@ -3066,6 +3066,11 @@
         "candidateId": {
           "type": "string",
           "minLength": 1
+        },
+        "forceUpdate": {
+          "type": "boolean",
+          "default": false,
+          "description": "Explicit request to finish this official update by ending unfinished tasks on the source version and uninstalling it. Omitted or false leaves those tasks for the existing confirmation. New installs and automatic runs reject it."
         }
       }
     },

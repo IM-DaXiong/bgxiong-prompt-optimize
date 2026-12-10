@@ -228,7 +228,7 @@
       "requestPolicy": "businessRead",
       "owner": "creator_tools::subtitle_formatting_actions",
       "wave": "W5",
-      "description": "Format timed ASR subtitles with the configured default text model. Select semantic boundaries; optional length-preserving typo corrections are audited. Never invent timestamps. Returns a timing attachment; does not import or modify a timeline.",
+      "description": "Format timed ASR subtitles with the configured default text model. The model copies the transcript and chooses sentence and line breaks. targetChars is a reference length. maxChars is the visual limit; longer rows stay in one cue and wrap. Optional equal-length typo corrections are audited. Never invent timestamps. Returns a timing attachment; does not import or modify a timeline.",
       "available": true,
       "discovery": {
         "summary": "统一字幕语义断句与时间对齐整理",

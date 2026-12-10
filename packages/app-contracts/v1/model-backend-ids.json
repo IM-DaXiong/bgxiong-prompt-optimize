@@ -7,7 +7,6 @@
       "image_openai_compat": "jimeng",
       "image_vendor_adapter": "image_vendor_adapter",
       "image_volc_jimeng_seededit_v30": "volcengine_jimeng_seededit_v30",
-      "image_dashscope_wan": "dashscope_wan_image",
       "image_kling_image_generation_t2i": "kling_image_generation_t2i",
       "image_kling_image_generation_i2i": "kling_image_generation_i2i",
       "image_kling_omni_image_t2i": "kling_omni_image_t2i",
@@ -29,8 +28,6 @@
       "video_kling": "video_kling",
       "kling_omni_video": "kling_omni_video",
       "video_seedance_2_0": "video_seedance_2_0",
-      "video_dashscope_wan": "video_dashscope_wan",
-      "video_dashscope_happyhorse": "video_dashscope_happyhorse",
       "video_minimax_h3": "video_minimax_h3"
     }
   }

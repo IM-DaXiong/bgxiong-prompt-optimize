@@ -13,8 +13,8 @@ use serde_json::{json, Value};
 /// Connect-stage timeout used when the caller does not set a whole-request timeout.
 pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// Text API response size cap (bytes). Matches host `http_limits::MAX_TEXT_RESPONSE_SIZE`.
-pub const MAX_TEXT_RESPONSE_SIZE: u64 = 512 * 1024;
+/// Maximum diagnostic body for a failed text HTTP request.
+pub const MAX_TEXT_ERROR_RESPONSE_SIZE: u64 = 512 * 1024;
 
 /// Maximum POSTs for one completion, including json_object / max_tokens retries.
 pub const MAX_CHAT_COMPLETION_POSTS: u32 = 4;
@@ -247,7 +247,11 @@ impl TextHttpPoster for ReqwestPoster {
             )
             .await?;
             let status = res.status().as_u16();
-            let body = read_response_text_limited(res, MAX_TEXT_RESPONSE_SIZE).await?;
+            let body = if (200..300).contains(&status) {
+                res.text().await.map_err(|e| e.to_string())?
+            } else {
+                read_response_text_limited(res, MAX_TEXT_ERROR_RESPONSE_SIZE).await?
+            };
             Ok(HttpTextResponse { status, body })
         })
     }

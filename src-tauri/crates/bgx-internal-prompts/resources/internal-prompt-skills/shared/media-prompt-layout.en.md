@@ -2,12 +2,12 @@
 
 Apply this layout to final image and video prompts. Preserve the form of literary scripts. Plans, semantic facts, structured bindings and reviews follow their own contracts. A selection-only edit uses existing bindings and stays within the selection.
 
-Open each independently submitted prompt with one line per named subject, prop, setting or sound actually referenced, then a blank line and the shot. Use the source or catalog's declared purpose without reanalyzing the image. Copy the actual mapped media tokens. Example layout only:
+Open each independently submitted prompt with one line per named subject, prop, setting or sound actually referenced, then a blank line and the shot. Use the source or catalog's declared purpose without reanalyzing the image. A clip video draft marks each one as @{ref:key} and lists that key in referenceIds. Other prompts use the marker in their own contract, such as @图N, @音N or <imageN>. Do not write @图片 or @音频. Example layout for a clip video draft only:
 
-Subject 1: Jianguo, facial features, clothing and hair from @image2.
-Prop: camera, appearance from @image3.
-Setting: viewing platform, spatial layout, light and palette from @image1.
-Sound: Jianguo, voice timbre from @audio1.
+Subject 1: Jianguo, facial features, clothing and hair from @{ref:ref2}.
+Prop: camera, appearance from @{ref:ref3}.
+Setting: viewing platform, spatial layout, light and palette from @{ref:ref1}.
+Sound: Jianguo, voice timbre from @{ref:ref4}.
 
 Jianguo raises the camera to his eye and points it toward the steps.
 

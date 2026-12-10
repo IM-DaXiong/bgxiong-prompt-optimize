@@ -94,6 +94,11 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "accountName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Optional display name used when this field creates a new account. Omitted fields keep the package title."
                   }
                 }
               }

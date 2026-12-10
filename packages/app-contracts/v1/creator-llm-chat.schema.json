@@ -50,10 +50,6 @@
     "schema": {
       "type": "object"
     },
-    "maxOutputTokens": {
-      "type": "integer",
-      "minimum": 1
-    },
     "enableThinking": {
       "type": "boolean"
     },

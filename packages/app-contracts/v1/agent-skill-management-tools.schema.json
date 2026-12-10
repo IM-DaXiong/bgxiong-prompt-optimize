@@ -201,6 +201,16 @@
                   },
                   "confirmInstall": {
                     "type": "boolean"
+                  },
+                  "conflictDigest": {
+                    "type": "string",
+                    "pattern": "^sha256:[0-9a-f]{64}$",
+                    "description": "Digest of the same-name user Skill explicitly approved for removal together with confirmInstall and replaceWithOfficial."
+                  },
+                  "replaceWithOfficial": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Explicit install of the signed official package over a local-newer, same-version, edited, or unregistered builtin row. Omitted or false never authorizes that replacement. confirmInstall remains the first-install and restore signal."
                   }
                 }
               },
@@ -300,7 +310,8 @@
               "displayName",
               "bytes",
               "expectedDigest",
-              "reason"
+              "reason",
+              "manualReplaceOnly"
             ],
             "properties": {
               "candidateId": {
@@ -334,6 +345,11 @@
                   "string",
                   "null"
                 ]
+              },
+              "conflictDigest": { "type": ["string", "null"] },
+              "manualReplaceOnly": {
+                "type": "boolean",
+                "description": "True when the signed official package can be installed only by an explicit replaceWithOfficial request. Automatic checks do not start these candidates."
               }
             }
           }

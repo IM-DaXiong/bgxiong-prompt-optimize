@@ -17,7 +17,7 @@ pub use crate::openai::shared::{
     LlmImageUrl, LlmVideoUrl, PreparedJsonPost, ReqwestPoster, TextHttpPoster, TextImageCountPolicy,
     TextServiceConfig, TextTransportContent, TextTransportMessage, ThinkingCapability,
     ThinkingParamFamily, ThinkingRequest, CONNECT_TIMEOUT, MAX_CHAT_COMPLETION_POSTS,
-    MAX_TEXT_RESPONSE_SIZE, OPENAI_COMPAT_KINDS, TEXT_KIND_ADAPTER, TEXT_KIND_LOCAL,
+    MAX_TEXT_ERROR_RESPONSE_SIZE, OPENAI_COMPAT_KINDS, TEXT_KIND_ADAPTER, TEXT_KIND_LOCAL,
     TEXT_KIND_MINIMAX, TEXT_KIND_QWEN, VENDOR_ADAPTER_MODEL_ID_PREFIX,
 };
 

@@ -7,6 +7,16 @@
     "modelId": { "type": "string" },
     "durationSec": { "type": "integer" },
     "profileId": { "type": "string" },
+    "aspectRatio": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Optional aspect ratio for ComfyUI selectorAspect workflows, e.g. 16:9 or 16:9 (Widescreen). Omit to keep the workflow's own default aspect."
+    },
+    "resolution": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Optional resolution option id declared by the workflow resolution contract, e.g. mp:0.4. Omit to keep the workflow's own default."
+    },
     "sdkVideo": {
       "type": "object",
       "required": ["selection", "input"],

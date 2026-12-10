@@ -91,14 +91,6 @@ pub fn api_rejects_json_object_response_format(error_body: &str) -> bool {
             && (msg.contains("not supported") || msg.contains("not valid")))
 }
 
-fn api_rejects_max_tokens(error_body: &str) -> bool {
-    let lower = error_body.to_ascii_lowercase();
-    lower.contains("max_tokens")
-        && (lower.contains("unknown")
-            || lower.contains("not supported")
-            || lower.contains("invalid")
-            || lower.contains("unexpected"))
-}
 
 pub fn chat_request_json_body(
     model: &str,
@@ -225,7 +217,6 @@ pub async fn chat_completion_with_max_tokens_on(
         !matches!(json_object_support_cache_get(&cache_key), Some(false))
     };
     let mut post_attempts: u32 = 0;
-    let mut use_max_tokens = max_tokens;
 
     loop {
         if post_attempts >= MAX_CHAT_COMPLETION_POSTS {
@@ -241,7 +232,7 @@ pub async fn chat_completion_with_max_tokens_on(
             use_json_object_format,
             &provider_kind,
             thinking,
-            use_max_tokens,
+            max_tokens,
         )?;
         let request = PreparedJsonPost {
             url: url.clone(),
@@ -273,10 +264,6 @@ pub async fn chat_completion_with_max_tokens_on(
             continue;
         }
 
-        if use_max_tokens.is_some() && res.status == 400 && api_rejects_max_tokens(&res.body) {
-            use_max_tokens = None;
-            continue;
-        }
 
         let err = decorate_text_http_error_mapped(&provider_kind, res.status, &res.body, error_mapper);
         return Err(maybe_wrap_thinking_error(thinking, &res.body, err));

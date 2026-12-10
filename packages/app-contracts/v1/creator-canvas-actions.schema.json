@@ -441,8 +441,8 @@
               "expectedRevision": {
                 "type": "string",
                 "minLength": 5,
-                "pattern": "^fcn:[^\\s]+$",
-                "description": "Copy the exact canvas node revision from resource.get items[].revision (or resource.editable.get promptText.revisionToken) after reading its current promptText. Never use draftRevision, selectionRevision, snapshotRevision or imageVersions.revisionToken. Re-read content after a genuine conflict; do not substitute a new token into an old edit blindly."
+                "pattern": "^field:[0-9a-f]{16}$",
+                "description": "Copy the exact prompt field revision from resource.get items[].facetRevisions.prompt (or resource.editable.get promptText.revisionToken, or canvas.workbench.read casTokens.prompt.value) after reading its current promptText. Never use items[].revision (fcn:), draftRevision, selectionRevision, snapshotRevision or imageVersions.revisionToken. Re-read content after a genuine conflict; do not substitute a new token into an old edit blindly."
               }
             }
           },
@@ -496,14 +496,14 @@
               "expectedRevision": {
                 "type": "string",
                 "minLength": 5,
-                "pattern": "^fcn:[^\\s]+$",
-                "description": "Copy items[].revision from resource.get for this canvasNode. Same domain as node.prompt.patch. Read tileTitle before writing; a kindDefault shownText written back becomes a user title."
+                "pattern": "^field:[0-9a-f]{16}$",
+                "description": "Copy items[].facetRevisions.title from resource.get (or canvas.workbench.read casTokens.title.value) for this canvasNode. Independent of prompt and configuration writes. Read tileTitle before writing; a kindDefault shownText written back becomes a user title."
               }
             }
           },
           {
             "type": "object",
-            "description": "Preference write for one free-canvas media node. Does not start generation. Resource CAS is expectedResourceRevision, not a UI snapshot revision. bindingId and modelId are catalog refs; Omit workflowRef or use null (both mean None) when the binding has no workflow.",
+            "description": "Activates the workbench model for free-canvas image/video nodes (writing both the model pick slot and generationDraft through the same stage as configuration.patch model.select). Does not start generation. Resource CAS is expectedResourceRevision, not a UI snapshot revision. bindingId and modelId are catalog refs; workflowRef is optional and automatically derived from custom:{workflow} for comfy bindings.",
             "required": [
               "type",
               "actionId",
@@ -564,7 +564,8 @@
               "workflowRef": {
                 "x-creator-null-semantics": "absent",
                 "type": ["string", "null"],
-                "minLength": 1
+                "minLength": 1,
+                "description": "Optional. Automatically derived from modelId (custom:{workflow}) for comfy bindings; if provided, must match the derived workflow."
               },
               "expectedResourceRevision": {
                 "type": "string",
