@@ -1,5 +1,4 @@
 {
-  "outputTokenBudget": null,
   "adapterEffort": "medium",
   "schema": {
     "type": "object",

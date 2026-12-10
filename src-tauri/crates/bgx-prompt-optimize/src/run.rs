@@ -447,7 +447,7 @@ mod tests {
     #[derive(Default)]
     struct CaptureRounds {
         calls: Vec<TextCall>,
-        options: Vec<(Option<u32>, Option<String>)>,
+        options: Vec<Option<String>>,
         started: Vec<(u8, u8)>,
         replies: Vec<TextReply>,
     }
@@ -465,7 +465,7 @@ mod tests {
         }
 
         fn complete_external_round(&mut self, call: TextCall, options: OutputRoundOptions<'_>) -> Result<TextReply, OptimizeError> {
-            self.options.push((options.output_token_budget, options.adapter_effort.map(str::to_owned)));
+            self.options.push(options.adapter_effort.map(str::to_owned));
             self.complete(call)
         }
     }
@@ -500,7 +500,7 @@ mod tests {
             assert_eq!(result.optimized_prompt, example["body"]);
             assert_eq!(result.optimization.stop_reason, crate::optimization::StopReason::ModelStopped);
             assert_eq!(capture.started, [(1, 1)]);
-            assert_eq!(capture.options, [(None, Some("medium".into()))]);
+            assert_eq!(capture.options, [Some("medium".into())]);
             let call = &capture.calls[0];
             assert_eq!(call.messages.len(), 2);
             let contract = crate::template::stable_json(call.schema.as_ref().unwrap()).unwrap();
@@ -522,7 +522,6 @@ mod tests {
         let fresh_files = {
             let mut new = files.clone();
             let mut policy: Value = serde_json::from_str(&new[POLICY_FILE]).unwrap();
-            policy["outputTokenBudget"] = json!(12345);
             policy["adapterEffort"] = json!("low");
             policy["schema"]["properties"]["body"]["description"] = json!("Immutable edited contract");
             new.insert(POLICY_FILE.into(), policy.to_string());
@@ -542,8 +541,8 @@ mod tests {
         let round1 = ok_reply(r#"{"body":"Short first draft","passed":false,"continue":false,"feedback":"Keep the sequence"}"#, "stop").unwrap();
         let round2 = example_reply(&files);
         for (request, expected_options, edited) in [
-            (frozen, (None, Some("medium".into())), false),
-            (fresh, (Some(12345), Some("low".into())), true),
+            (frozen, Some("medium".into()), false),
+            (fresh, Some("low".into()), true),
         ] {
             let mut capture = CaptureRounds { replies: vec![round1.clone(), round2.clone()], ..Default::default() };
             let result = run_image(request, &mut capture).unwrap();
@@ -563,7 +562,6 @@ mod tests {
     fn image_config_rejects_invalid_contract_before_any_round_and_preserves_legacy_snapshot() {
         let original = authored_files();
         for (key, invalid_value) in [
-            ("outputTokenBudget", json!(0)),
             ("schema", json!({"type":"string"})),
             ("example", json!({"body":"missing decisions"})),
         ] {

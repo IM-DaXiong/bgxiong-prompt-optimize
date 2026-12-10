@@ -8,6 +8,5 @@
   "messagesWhenPresent": {
     "capacity-method": {"input": "taskContext", "pointer": "/capacity"}
   },
-  "outputTokenBudget": 65536,
   "adapterEffort": "medium"
 }

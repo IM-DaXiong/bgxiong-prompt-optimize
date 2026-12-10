@@ -1,4 +1,3 @@
 {
-  "shareIdenticalDraft": true,
-  "outputTokenBudget": 65536
+  "shareIdenticalDraft": true
 }

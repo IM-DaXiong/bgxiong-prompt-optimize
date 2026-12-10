@@ -12,6 +12,5 @@
     "content-method": {"input": "taskContext", "pointer": "/contentContext"},
     "capacity-method": {"input": "taskContext", "pointer": "/capacity"}
   },
-  "outputTokenBudget": 65536,
   "adapterEffort": "medium"
 }

@@ -20,7 +20,6 @@ struct Policy {
     #[serde(default)]
     equivalent_text_fields: Vec<EquivalentTextFields>,
     messages_when_present: Option<BTreeMap<String, PresentInput>>,
-    output_token_budget: Option<u32>,
     adapter_effort: Option<String>,
 }
 
@@ -113,9 +112,6 @@ impl<'a, C: TextCompleter> RoundCompleter<'a, C> {
         let frozen_file = |name: &str| template.files.get(&format!("{task}/{name}"))
             .ok_or_else(|| invalid(format!("missing {name}")));
         let policy: Policy = serde_json::from_str(frozen_file("policy.json")?).map_err(invalid)?;
-        if policy.output_token_budget == Some(0) {
-            return Err(invalid("outputTokenBudget must be positive"));
-        }
         if policy.adapter_effort.as_deref().is_some_and(|effort| effort.trim().is_empty()) {
             return Err(invalid("adapterEffort must be nonempty"));
         }
@@ -199,10 +195,9 @@ impl<C: TextCompleter> TextCompleter for RoundCompleter<'_, C> {
             .map(|message| TextMessage { role: message.role, content: json!(message.content) })
             .collect();
         let reply = if self.task == LEGACY_ROUND_TEMPLATE {
-            self.model.complete_configured_round(call, self.policy.output_token_budget)?
+            self.model.complete_once(call)?
         } else {
             self.model.complete_external_round(call, OutputRoundOptions {
-                output_token_budget: self.policy.output_token_budget,
                 adapter_effort: self.policy.adapter_effort.as_deref(),
             })?
         };

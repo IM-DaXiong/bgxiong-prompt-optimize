@@ -57,7 +57,6 @@ pub struct TextReply {
 
 #[derive(Clone, Copy)]
 pub struct OutputRoundOptions<'a> {
-    pub output_token_budget: Option<u32>,
     pub adapter_effort: Option<&'a str>,
 }
 
@@ -77,16 +76,10 @@ pub trait TextCompleter {
         self.complete(call)
     }
 
-    fn complete_configured_round(
-        &mut self, call: TextCall, _output_budget: Option<u32>,
+    fn complete_external_round(
+        &mut self, call: TextCall, _options: OutputRoundOptions<'_>,
     ) -> Result<TextReply, OptimizeError> {
         self.complete_once(call)
-    }
-
-    fn complete_external_round(
-        &mut self, call: TextCall, options: OutputRoundOptions<'_>,
-    ) -> Result<TextReply, OptimizeError> {
-        self.complete_configured_round(call, options.output_token_budget)
     }
 
     /// Frozen `run_*` signatures no longer take a cancel callback.

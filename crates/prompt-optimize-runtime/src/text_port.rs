@@ -157,13 +157,6 @@ impl TextCompleter for ShellTextCompleter {
         self.complete_with(call, &SingleRequestPoster::default(), None)
     }
 
-    fn complete_configured_round(&mut self, call: TextCall, budget: Option<u32>) -> Result<TextReply, OptimizeError> {
-        self.complete_external_round(call, OutputRoundOptions {
-            output_token_budget: budget,
-            adapter_effort: None,
-        })
-    }
-
     fn complete_external_round(
         &mut self, call: TextCall, options: OutputRoundOptions<'_>,
     ) -> Result<TextReply, OptimizeError> {
@@ -195,18 +188,13 @@ impl ShellTextCompleter {
         let policy = http_image_count_policy(call.image_count_policy);
         // Completer resolves thinking / max_tokens; do not grow TextCall fields here.
         let thinking = text_thinking::thinking_for_call(&self.config, json_mode);
-        let protocol_cap = text_caps::resolve_max_tokens(&self.config)?;
-        let max_tokens = match (rule.and_then(|options| options.output_token_budget), protocol_cap) {
-            (Some(requested), Some(cap)) => Some(requested.min(cap)),
-            (budget, cap) => budget.or(cap),
-        };
+        let max_tokens = text_caps::resolve_max_tokens(&self.config)?;
         if let Some(target) = self.bigbear_override.as_ref() {
             return complete_via_bigbear_target(
                 target,
                 &messages,
                 json_mode,
                 call.schema.as_ref(),
-                max_tokens,
                 self.config.request_timeout_secs(),
                 call.check_cancel,
                 self.stream_callback.as_ref(),
@@ -228,7 +216,6 @@ impl ShellTextCompleter {
                 &messages,
                 json_mode,
                 call.schema.as_ref(),
-                max_tokens,
                 self.config.request_timeout_secs(),
                 call.check_cancel,
                 self.stream_callback.as_ref(),
@@ -267,7 +254,7 @@ impl TextHttpPoster for SingleRequestPoster {
         let already_sent = self.0.swap(true, std::sync::atomic::Ordering::Relaxed);
         Box::pin(async move {
             use bgx_text_http::openai::outbound_http::{self, SendOpts};
-            use bgx_text_http::openai::shared::{read_response_text_limited, MAX_TEXT_RESPONSE_SIZE};
+            use bgx_text_http::openai::shared::read_response_text_limited;
 
             if already_sent {
                 return Err("提示词优化每轮只能发送一次文本请求".into());
@@ -286,7 +273,11 @@ impl TextHttpPoster for SingleRequestPoster {
                 builder.json(&request.body)
             }).await.map_err(|error| error.to_string())?;
             let status = response.status().as_u16();
-            let body = read_response_text_limited(response, MAX_TEXT_RESPONSE_SIZE).await?;
+            let body = if (200..300).contains(&status) {
+                response.text().await.map_err(|e| e.to_string())?
+            } else {
+                read_response_text_limited(response, 512 * 1024).await?
+            };
             Ok(bgx_text_http::HttpTextResponse { status, body })
         })
     }
@@ -297,7 +288,6 @@ fn complete_via_bigbear_target(
     messages: &[TextTransportMessage],
     json_mode: bool,
     output_schema: Option<&Value>,
-    max_tokens: Option<u32>,
     timeout_secs: Option<u64>,
     check_cancel: fn() -> Result<(), OptimizeError>,
     on_stream: Option<&bigbear_gateway::StreamCallback>,
@@ -311,7 +301,6 @@ fn complete_via_bigbear_target(
         messages,
         json_mode,
         output_schema,
-        max_output_tokens: max_tokens,
         enable_thinking,
         thinking_effort,
         supports_stream: target.supports_stream,

@@ -245,7 +245,6 @@ pub(crate) fn assemble_legacy_messages(
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct ImageRoundPolicy {
-    output_token_budget: Option<u32>,
     adapter_effort: Option<String>,
     schema: Value,
     example: Value,
@@ -310,9 +309,6 @@ impl ImageRoundTemplate {
         }
         let raw = snapshot.files.get(POLICY_FILE).ok_or_else(|| invalid_policy("missing policy.json"))?;
         let policy: ImageRoundPolicy = serde_json::from_str(raw).map_err(invalid_policy)?;
-        if policy.output_token_budget == Some(0) {
-            return Err(invalid_policy("outputTokenBudget must be null or positive"));
-        }
         if policy.adapter_effort.as_ref().is_some_and(|effort| effort.trim().is_empty()) {
             return Err(invalid_policy("adapterEffort must be null or nonempty"));
         }
@@ -348,7 +344,6 @@ impl ImageRoundTemplate {
 
     pub(crate) fn options(&self) -> crate::text_port::OutputRoundOptions<'_> {
         crate::text_port::OutputRoundOptions {
-            output_token_budget: self.policy.output_token_budget,
             adapter_effort: self.policy.adapter_effort.as_deref(),
         }
     }

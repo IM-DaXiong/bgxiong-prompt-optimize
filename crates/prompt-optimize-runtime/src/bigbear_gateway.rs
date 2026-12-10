@@ -442,7 +442,6 @@ pub struct BigBearChatRequest<'a> {
     pub messages: &'a [TextTransportMessage],
     pub json_mode: bool,
     pub output_schema: Option<&'a Value>,
-    pub max_output_tokens: Option<u32>,
     pub enable_thinking: Option<bool>,
     pub thinking_effort: Option<&'a str>,
     pub supports_stream: bool,
@@ -487,9 +486,6 @@ pub fn complete_via_bigbear(req: BigBearChatRequest<'_>) -> Result<TextReply, Op
     }
     if let Some(schema) = req.output_schema {
         params.insert("schema".into(), schema.clone());
-    }
-    if let Some(max_tokens) = req.max_output_tokens.filter(|&v| v > 0) {
-        params.insert("maxOutputTokens".into(), json!(max_tokens));
     }
     if let Some(enabled) = req.enable_thinking {
         params.insert("enableThinking".into(), json!(enabled));
@@ -1292,7 +1288,6 @@ mod tests {
             messages: &messages,
             json_mode: true,
             output_schema: Some(&schema),
-            max_output_tokens: Some(1024),
             enable_thinking: Some(true),
             thinking_effort: Some("high"),
             supports_stream: true,
