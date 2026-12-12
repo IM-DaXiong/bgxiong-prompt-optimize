@@ -13,7 +13,7 @@ impl TextCompleter for FixtureModel {
     fn complete(&mut self, call: TextCall) -> Result<TextReply, OptimizeError> {
         assert!(call.schema.is_some());
         Ok(TextReply {
-            content: r#"{"optimizedPrompt":"红色公交车驶过雨夜街口，街灯映着湿润路面。"}"#.into(),
+            content: r#"{"body":"红色公交车驶过雨夜街口，街灯映着湿润路面。","passed":true,"continue":false,"feedback":""}"#.into(),
             finish_reason: None,
             raw_json: None,
         })
@@ -53,5 +53,6 @@ fn main() {
         &mut FixtureModel,
     )
     .expect("optimize image prompt");
+    assert_eq!(output.optimized_prompt, "红色公交车驶过雨夜街口，街灯映着湿润路面。");
     println!("{}", output.optimized_prompt);
 }

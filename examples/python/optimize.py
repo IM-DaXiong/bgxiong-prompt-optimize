@@ -52,7 +52,14 @@ def optimize(executable, source, complete):
 
 def fixture_model(call):
     assert call["messages"] and call["schema"]["type"] == "object"
-    return {"content": json.dumps({"optimizedPrompt": "雨夜街口，红色公交车驶过湿润路面。"}, ensure_ascii=False)}
+    reply = {
+        "body": "雨夜街口，红色公交车驶过湿润路面。",
+        "passed": True,
+        "continue": False,
+        "feedback": "",
+    }
+    assert set(reply) == set(call["schema"]["required"])
+    return {"content": json.dumps(reply, ensure_ascii=False)}
 
 
 if __name__ == "__main__":
