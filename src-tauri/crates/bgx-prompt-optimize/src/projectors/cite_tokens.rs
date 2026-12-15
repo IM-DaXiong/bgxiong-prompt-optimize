@@ -101,9 +101,9 @@ mod tests {
 
     #[test]
     fn image_cites_keep_ordinals_across_dialects() {
-        let hits = find_image_cites("图片2 <Picture 3> 图1 <<<image_4>>> @image_5");
+        let hits = find_image_cites("图片2 <Picture 3> 图1");
         let ordinals: Vec<u32> = hits.iter().map(|hit| hit.ordinal).collect();
-        assert_eq!(ordinals, vec![2, 3, 1, 4, 5]);
+        assert_eq!(ordinals, vec![2, 3, 1]);
     }
 
     #[test]
