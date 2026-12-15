@@ -71,26 +71,12 @@ mod tests {
             [
                 "h3@1",
                 "seedance@1",
-                "kling.classic@1",
-                "kling.omni@1",
-                "kling.omni@2",
                 "wan@1",
                 "ltx@1",
                 "generic@1",
             ]
         );
         assert!(list.iter().all(|item| item.profile_id != "happyhorse"));
-        let omni_new = list
-            .iter()
-            .find(|item| item.display_key == "kling.omni@2")
-            .expect("omni nextgen");
-        assert!(
-            !omni_new
-                .input_modes
-                .iter()
-                .any(|mode| mode.id == "reference_to_video"),
-            "kling.omni@2 must not list reference_to_video"
-        );
         let ltx = list
             .iter()
             .find(|item| item.display_key == "ltx@1")

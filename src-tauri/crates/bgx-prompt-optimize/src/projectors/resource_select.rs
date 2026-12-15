@@ -122,13 +122,13 @@ mod tests {
     }
 
     #[test]
-    fn kling_bindings_do_not_mix_and_seedance_keeps_one_mode() {
-        let kling = names(&["references/classic.md", "references/omni.md"]);
+    fn fixture_bindings_do_not_mix_and_seedance_keeps_one_mode() {
+        let fixture = names(&["references/classic.md", "references/omni.md"]);
         assert_eq!(
-            select_format_resource_refs(&kling, "text_to_video", false, &names(&["references/classic.md"])),
+            select_format_resource_refs(&fixture, "text_to_video", false, &names(&["references/classic.md"])),
             names(&["references/classic.md"])
         );
-        assert!(select_format_resource_refs(&kling, "text_to_video", false, &[]).is_empty());
+        assert!(select_format_resource_refs(&fixture, "text_to_video", false, &[]).is_empty());
         let seedance = names(&[
             "references/mode-text.md",
             "references/mode-frame.md",

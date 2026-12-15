@@ -7,7 +7,7 @@ fn public_targets_use_registered_text_modes_and_exact_method_bindings() {
         .iter()
         .filter(|target| target.kind == TargetKind::Video)
         .collect();
-    assert_eq!(videos.len(), 8);
+    assert_eq!(videos.len(), 5);
     assert!(videos
         .iter()
         .all(|target| target.input_modes == ["text_to_video"]));

@@ -18,26 +18,6 @@
         "audio": "音频{n}"
       }
     },
-    "kling.classic@1": {
-      "rustConst": "KLING_CLASSIC",
-      "templates": {
-        "image": "@image_{n}"
-      }
-    },
-    "kling.omni@1": {
-      "rustConst": "KLING_OMNI",
-      "templates": {
-        "image": "<<<image_{n}>>>",
-        "video": "<<<video_{n}>>>"
-      }
-    },
-    "kling.omni@2": {
-      "rustConst": "KLING_OMNI_V2",
-      "templates": {
-        "image": "@image_{n}",
-        "video": "@video_{n}"
-      }
-    },
     "wan@1": {
       "rustConst": "WAN",
       "templates": {

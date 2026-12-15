@@ -18,11 +18,10 @@ use bgx_video_prompt_contract::projection::{
 };
 use serde_json::json;
 
-/// Neutral / Wan / Kling text_to_video syntax for this fixture: `Shot N` headers,
+/// Neutral / Wan text_to_video syntax for this fixture: `Shot N` headers,
 /// a blank line between shots, and English ASCII quotes with one leading space
 /// after the expression line. No reference tags are written because the target
-/// has an empty `referenceUseIds` list. The three Kling dialects only diverge
-/// when tagged references are present, so they share this text here.
+/// has an empty `referenceUseIds` list.
 const SHOT_BLOCK_ASCII_QUOTES: &str = "Shot 1\n她轻声说。 \"你好，世界！\"\n\nShot 2\nThen she turns.";
 
 /// Seedance spoken-role marks (`dialogue`) are `{{原文}}`, with one leading space
@@ -99,7 +98,7 @@ fn assert_golden(profile_id: &str, profile_version: u64, expected: &str) {
 }
 
 #[test]
-fn golden_registry_has_eight_projectors_and_no_happyhorse() {
+fn golden_registry_has_five_projectors_and_no_happyhorse() {
     let catalog = production_registry().unwrap();
     let keys: Vec<String> = catalog.identities().iter().map(|i| i.key()).collect();
     assert_eq!(
@@ -107,9 +106,6 @@ fn golden_registry_has_eight_projectors_and_no_happyhorse() {
         [
             "h3@1",
             "seedance@1",
-            "kling.classic@1",
-            "kling.omni@1",
-            "kling.omni@2",
             "wan@1",
             "ltx@1",
             "generic@1",
@@ -117,9 +113,8 @@ fn golden_registry_has_eight_projectors_and_no_happyhorse() {
     );
     assert!(catalog.identity_of("happyhorse", 1).is_none());
     assert!(catalog.identity_of("ltx", 1).unwrap().default_method_name.is_none());
-    assert!(!catalog.supports_input_mode("kling.omni", 2, "reference_to_video"));
     let compilers = compiler_registry().unwrap();
-    assert_eq!(compilers.identities().len(), 8);
+    assert_eq!(compilers.identities().len(), 5);
 }
 
 #[test]
@@ -130,21 +125,6 @@ fn golden_h3() {
 #[test]
 fn golden_seedance() {
     assert_golden("seedance", 1, SEEDANCE_GOLDEN);
-}
-
-#[test]
-fn golden_kling_classic() {
-    assert_golden("kling.classic", 1, SHOT_BLOCK_ASCII_QUOTES);
-}
-
-#[test]
-fn golden_kling_omni_legacy() {
-    assert_golden("kling.omni", 1, SHOT_BLOCK_ASCII_QUOTES);
-}
-
-#[test]
-fn golden_kling_omni_nextgen() {
-    assert_golden("kling.omni", 2, SHOT_BLOCK_ASCII_QUOTES);
 }
 
 #[test]

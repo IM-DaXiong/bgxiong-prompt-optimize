@@ -21,7 +21,6 @@ pub use self::port::ProjectorIdentity as ProjectorCompilerIdentity;
 pub mod cite_tokens;
 pub mod generic;
 pub mod h3;
-pub mod kling;
 pub mod ltx;
 pub mod seedance;
 pub mod wan;
@@ -184,12 +183,6 @@ pub fn compiler_registry() -> Result<VideoPromptProjectorRegistry, ProjectorRegi
         Arc::new(generic::GenericProjector) as Arc<dyn VideoPromptProjectionPort>,
         Arc::new(wan::WanProjector) as Arc<dyn VideoPromptProjectionPort>,
         Arc::new(seedance::SeedanceProjector) as Arc<dyn VideoPromptProjectionPort>,
-        Arc::new(kling::KlingProjector::new(kling::KlingTarget::Classic))
-            as Arc<dyn VideoPromptProjectionPort>,
-        Arc::new(kling::KlingProjector::new(kling::KlingTarget::OmniLegacy))
-            as Arc<dyn VideoPromptProjectionPort>,
-        Arc::new(kling::KlingProjector::new(kling::KlingTarget::OmniNextgen))
-            as Arc<dyn VideoPromptProjectionPort>,
         Arc::new(h3::compile::H3Projector) as Arc<dyn VideoPromptProjectionPort>,
         Arc::new(ltx::LtxProjector) as Arc<dyn VideoPromptProjectionPort>,
     ])

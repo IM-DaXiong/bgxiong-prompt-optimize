@@ -4,7 +4,6 @@
 //! `video_prompt_adapters::bindings` NativeProjection values. This is not a second
 //! product table. LTX `default_method_name` is `None` until a capability descriptor
 //! is supplied; the test-only `LTX_DEFAULT_METHOD_NAME` is not promoted.
-//! `kling.omni@2` lists `KLING_OMNI_NEXTGEN_DECLARED_MODES` (no `reference_to_video`).
 //! Required media kinds follow existing adapter mode parses (image_to_video is first
 //! frame, not a generic "image").
 
@@ -93,7 +92,7 @@ const FIRST_LAST: &[&str] = &["first_frame", "last_frame"];
 const LAST: &[&str] = &["last_frame"];
 const REF_IMAGE: &[&str] = &["reference_image"];
 
-// Mode id lists match the moved projector constants (and bindings for omni nextgen).
+// Mode id lists match the moved projector constants.
 const H3_MODES: &[ProjectorInputMode] = &[
     mode("text_to_video", NONE),
     mode("image_to_video", FIRST),
@@ -103,26 +102,6 @@ const H3_MODES: &[ProjectorInputMode] = &[
     mode("reference_to_video", REF_IMAGE),
 ];
 const SEEDANCE_MODES: &[ProjectorInputMode] = H3_MODES;
-const KLING_CLASSIC_MODES: &[ProjectorInputMode] = &[
-    mode("text_to_video", NONE),
-    mode("image_to_video", FIRST),
-    mode("first_last_frame", FIRST_LAST),
-    mode("multi_image_to_video", REF_IMAGE),
-];
-const KLING_OMNI_MODES: &[ProjectorInputMode] = &[
-    mode("text_to_video", NONE),
-    mode("image_to_video", FIRST),
-    mode("first_last_frame", FIRST_LAST),
-    mode("multi_image_to_video", REF_IMAGE),
-    mode("reference_to_video", REF_IMAGE),
-];
-/// Official `KLING_OMNI_NEXTGEN_DECLARED_MODES` from bindings.rs (CF-20).
-const KLING_OMNI_NEXTGEN_MODES: &[ProjectorInputMode] = &[
-    mode("text_to_video", NONE),
-    mode("image_to_video", FIRST),
-    mode("first_last_frame", FIRST_LAST),
-    mode("multi_image_to_video", REF_IMAGE),
-];
 const WAN_MODES: &[ProjectorInputMode] = &[
     mode("text_to_video", NONE),
     mode("image_to_video", FIRST),
@@ -144,7 +123,7 @@ const GENERIC_MODES: &[ProjectorInputMode] = &[
     mode("editor_to_video", NONE),
 ];
 
-/// §2.4 shell order: H3, Seedance, Kling classic, Omni legacy, Omni nextgen, Wan, LTX, generic.
+/// §2.4 shell order: H3, Seedance, Wan, LTX, generic.
 const PRODUCTION: &[ProjectorIdentity] = &[
     ProjectorIdentity {
         profile_id: "h3",
@@ -157,24 +136,6 @@ const PRODUCTION: &[ProjectorIdentity] = &[
         profile_version: 1,
         default_method_name: Some("seedance-prompt-writing"),
         input_modes: SEEDANCE_MODES,
-    },
-    ProjectorIdentity {
-        profile_id: "kling.classic",
-        profile_version: 1,
-        default_method_name: Some("kling-prompt-writing"),
-        input_modes: KLING_CLASSIC_MODES,
-    },
-    ProjectorIdentity {
-        profile_id: "kling.omni",
-        profile_version: 1,
-        default_method_name: Some("kling-prompt-writing"),
-        input_modes: KLING_OMNI_MODES,
-    },
-    ProjectorIdentity {
-        profile_id: "kling.omni",
-        profile_version: 2,
-        default_method_name: Some("kling-prompt-writing"),
-        input_modes: KLING_OMNI_NEXTGEN_MODES,
     },
     ProjectorIdentity {
         profile_id: "wan",
@@ -208,7 +169,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn production_roster_is_the_eight_real_projectors() {
+    fn production_roster_is_the_five_real_projectors() {
         let registry = production_registry().unwrap();
         let keys: Vec<String> = registry.identities().iter().map(|i| i.key()).collect();
         assert_eq!(
@@ -216,23 +177,12 @@ mod tests {
             [
                 "h3@1",
                 "seedance@1",
-                "kling.classic@1",
-                "kling.omni@1",
-                "kling.omni@2",
                 "wan@1",
                 "ltx@1",
                 "generic@1",
             ]
         );
         assert!(registry.identity_of("happyhorse", 1).is_none());
-        assert!(!registry
-            .identity_of("kling.omni", 2)
-            .unwrap()
-            .supports_input_mode("reference_to_video"));
-        assert!(registry
-            .identity_of("kling.omni", 1)
-            .unwrap()
-            .supports_input_mode("reference_to_video"));
         assert!(registry
             .identity_of("ltx", 1)
             .unwrap()

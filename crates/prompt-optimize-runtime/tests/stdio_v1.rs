@@ -131,7 +131,7 @@ fn callback_optimize_and_cancel_work_without_a_host() {
         ),
     ] {
         session.send(json!({"v":1,"id":request_id,"op":"optimize","args":{
-            "targetId":"video/kling.omni@2","sourcePrompt":"[Shot 3] 她步行。","textMode":"callback"
+            "targetId":"video/wan@1","sourcePrompt":"[Shot 3] 她步行。","textMode":"callback"
         }}));
         let frame = session.read();
         assert_eq!(frame["event"], "text.request", "{frame}");
@@ -155,7 +155,7 @@ fn callback_optimize_and_cancel_work_without_a_host() {
         assert_eq!(result["result"]["optimizedPrompt"], expected, "{result}");
         assert_eq!(
             result["result"]["receipt"]["methodId"],
-            "kling-prompt-writing"
+            "wan-prompt-writing"
         );
     }
 }

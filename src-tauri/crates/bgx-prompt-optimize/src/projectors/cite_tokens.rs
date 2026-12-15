@@ -2,8 +2,7 @@
 //!
 //! - Single source: `src-tauri/resources/video-prompt-adapters/cite-templates.json`, one entry
 //!   per projection profile (`profileId@version`); build.rs emits `CITE_TPL_<STEM>_<SLOT>` for
-//!   each slot an entry declares. Kling Omni old (`kling.omni@1`, `<<<image_N>>>`) and new
-//!   (`kling.omni@2`, `@image_N` / `@video_N`) interfaces are separate entries.
+//!   each slot an entry declares.
 //! - Which template a target writes is decided only by its projector (`compile` /
 //!   `reference_token` in `video_prompt_adapters`). Nothing here maps a provider kind, model id or
 //!   display name to a dialect, and there is no default dialect.
@@ -121,14 +120,5 @@ mod tests {
     #[test]
     fn image_cites_need_a_complete_marker() {
         assert!(find_image_cites("<<<image_2 <Picture 0> @image_ 图片").is_empty());
-    }
-
-    /// CF-20 / CF-47: kling.omni@2 has its own entry; it is not the classic template by name.
-    #[test]
-    fn kling_omni_versions_have_their_own_templates() {
-        assert_eq!(apply_cite_template(CITE_TPL_KLING_OMNI_V2_IMAGE, 1), "@image_1");
-        assert_eq!(apply_cite_template(CITE_TPL_KLING_OMNI_V2_VIDEO, 2), "@video_2");
-        assert_eq!(apply_cite_template(CITE_TPL_KLING_OMNI_IMAGE, 1), "<<<image_1>>>");
-        assert_eq!(apply_cite_template(CITE_TPL_KLING_OMNI_VIDEO, 1), "<<<video_1>>>");
     }
 }

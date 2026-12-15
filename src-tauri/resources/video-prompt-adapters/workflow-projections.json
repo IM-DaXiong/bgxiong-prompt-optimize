@@ -53,52 +53,6 @@
       }
     },
     {
-      "id": "kling.classic@1",
-      "label": "Kling Classic",
-      "descriptor": {
-        "profileId": "kling.classic",
-        "version": 1,
-        "defaultMethodName": "kling-prompt-writing",
-        "inputModes": [
-          "text_to_video",
-          "image_to_video",
-          "first_last_frame",
-          "multi_image_to_video"
-        ]
-      }
-    },
-    {
-      "id": "kling.omni@1",
-      "label": "Kling Omni v1",
-      "descriptor": {
-        "profileId": "kling.omni",
-        "version": 1,
-        "defaultMethodName": "kling-prompt-writing",
-        "inputModes": [
-          "text_to_video",
-          "image_to_video",
-          "first_last_frame",
-          "multi_image_to_video",
-          "reference_to_video"
-        ]
-      }
-    },
-    {
-      "id": "kling.omni@2",
-      "label": "Kling Omni v2",
-      "descriptor": {
-        "profileId": "kling.omni",
-        "version": 2,
-        "defaultMethodName": "kling-prompt-writing",
-        "inputModes": [
-          "text_to_video",
-          "image_to_video",
-          "first_last_frame",
-          "multi_image_to_video"
-        ]
-      }
-    },
-    {
       "id": "wan@1",
       "label": "Wan",
       "descriptor": {

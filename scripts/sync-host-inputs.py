@@ -24,7 +24,7 @@ TEMPLATES = (
 )
 METHODS = (
     "generic-video-prompt-writing", "h3-image-prompt-writing", "h3-prompt-writing",
-    "kling-prompt-writing", "ltx-2-5-prompt-writing", "qwen-image-2-1-prompt-writing",
+    "ltx-2-5-prompt-writing", "qwen-image-2-1-prompt-writing",
     "seedance-prompt-writing", "seedream-5-5-prompt-writing", "wan-prompt-writing",
     "literary-clip-storyboard-planning", "action-clip-storyboard-planning",
 )
@@ -131,6 +131,8 @@ def main():
                         help="Import the video round resources separately from the standalone host inputs")
     parser.add_argument("--text-rules-revision",
                         help="Import text optimization rules at an independent host revision")
+    parser.add_argument("--projection-revision",
+                        help="Import video adapter projections at an independent host revision")
     parser.add_argument("--format-rules-revision",
                         help="Pin the expression delivery contract and selectable format methods together")
     parser.add_argument("--image-rules-revision",
@@ -163,6 +165,12 @@ def main():
             f"{CRATES}/bgx-internal-prompts/resources/internal-prompt-skills/{task}" for task in tasks
         ]))
         rule_commits[f"{kind}RulesSourceCommit"] = rules_commit
+    if args.projection_revision:
+        revision = git(args.source, "rev-parse", f"{args.projection_revision}^{{commit}}").decode().strip()
+        root = "src-tauri/resources/video-prompt-adapters"
+        inputs = {name: data for name, data in inputs.items() if not name.startswith(root + "/")}
+        inputs.update(read_tree(args.source, revision, [root]))
+        rule_commits["projectionSourceCommit"] = revision
     if args.format_rules_revision:
         revision = git(args.source, "rev-parse", f"{args.format_rules_revision}^{{commit}}").decode().strip()
         roots = [f"{CRATES}/bgx-internal-prompts/resources/internal-prompt-skills/video-expression",

@@ -477,8 +477,6 @@ fn native_video_projectors_preserve_inline_speech() {
         ("h3", 1, "text_to_video"),
         ("wan", 1, "text_to_video"),
         ("seedance", 1, "text_to_video"),
-        ("kling.classic", 1, "text_to_video"),
-        ("kling.omni", 2, "text_to_video"),
     ] {
         let mut request = optimize_case(profile, version, mode, &[], vec![]);
         request.templates.retain(|stage, _| stage == STAGE_CONTENT || stage == STAGE_EXPRESSION);
