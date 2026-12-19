@@ -537,7 +537,11 @@ pub fn run_video_optimize<C: TextCompleter>(
         })).collect::<Vec<_>>(),
         "formatMethod": crate::image_job::compose_selected_method_filtered(
             &request.format_method,
-            Some(&format_resource_include(&request, projector.as_ref(), &target)?),
+            Some(&if single && request.format_method.resources.contains_key("references/video-body.md") {
+                BTreeSet::new()
+            } else {
+                format_resource_include(&request, projector.as_ref(), &target)?
+            }),
         )?,
         "contentMethod": request.content_method.as_ref().map(|skill| &skill.body),
         "existingMother": request.existing_mother,

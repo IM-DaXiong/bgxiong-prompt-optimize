@@ -39,7 +39,8 @@ fn declaration(
         || d.templates.iter().any(|(kind, t)| {
             let literal = t.replace("{n}", "");
             !matches!(kind.as_str(), "image" | "video" | "audio")
-                || t.len() > 80
+                || t.encode_utf16().count() > 128
+                || t.trim_start().starts_with("{n}")
                 || t.matches("{n}").count() != 1
                 || literal.trim().is_empty()
                 || literal.contains(['{', '}'])
@@ -69,6 +70,54 @@ pub(super) fn prepare(
     let skill = &request.format_method;
     let profile = format!("{}@{}", target.profile_id, target.profile_version);
     let decl = declaration(skill, &profile)?;
+    // Collapse host copies by frozen item id only. An unmatched row belongs to
+    // a different source scope and must not be silently discarded.
+    if let Some(ledger) = content.as_mut() {
+        for field in ["/skillPolicy/stagePolicy", "/frozenSource/contentPolicy"] {
+            if let Some(obj) = ledger.pointer_mut(field).and_then(Value::as_object_mut) {
+                obj.remove("advisoryCodes");
+            }
+        }
+        for (pointer, key) in [("", "references"), ("/frozenSource", "referenceInventory")] {
+            let Some(parent) = ledger.pointer_mut(pointer).and_then(Value::as_object_mut) else {
+                continue;
+            };
+            let Some(rows) = parent.get(key).and_then(Value::as_array) else {
+                continue;
+            };
+            let mut unmatched = Vec::new();
+            for row in rows {
+                let Some(index) = refs.iter().position(|r| {
+                    row["itemId"] == r.item_id
+                        && row["mediaKind"] == r.media_kind
+                        && row["ordinalWithinKind"] == r.ordinal_within_kind
+                }) else {
+                    unmatched.push(row.clone());
+                    continue;
+                };
+                for name in ["subjectId", "declaredEntityRef", "label", "audioUsage"] {
+                    if !row[name].is_null() && ctx["references"][index][name].is_null() {
+                        ctx["references"][index][name] = row[name].clone();
+                    }
+                }
+            }
+            if unmatched.is_empty() {
+                parent.remove(key);
+            } else {
+                parent.insert(key.into(), json!(unmatched));
+            }
+        }
+    }
+    for (row, item) in ctx["references"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .zip(refs)
+    {
+        if let Some(identity) = &item.declared_identity {
+            row["declaredIdentity"] = identity.clone();
+        }
+    }
     if let Some(d) = &decl {
         let method = skill
             .resources
@@ -124,7 +173,9 @@ pub(super) fn prepare(
             .and_then(|v| v.pointer_mut("/skillPolicy/method"))
             .and_then(Value::as_object_mut)
         {
-            if covered || method.get("body").is_some() {
+            if method.get("packageDigest").and_then(Value::as_str)
+                == Some(c.package_digest.as_str())
+            {
                 method.remove("body");
                 if covered {
                     method.remove("resources");
@@ -134,9 +185,18 @@ pub(super) fn prepare(
         ctx["contentMethod"] = if covered {
             Value::Null
         } else {
+            let empty = BTreeSet::new();
             json!(crate::image_job::compose_selected_method_filtered(
                 c,
-                Some(&BTreeSet::new())
+                if content
+                    .as_ref()
+                    .and_then(|v| v.pointer("/skillPolicy/method/resources"))
+                    .is_some()
+                {
+                    Some(&empty)
+                } else {
+                    None
+                }
             )?)
         };
     }
@@ -196,4 +256,45 @@ pub(super) fn relations(
         Some(numbers),
     )
     .ok()
+}
+
+/// A normally finished reply can have an intact first field and a broken
+/// auxiliary object. Read just that field without repairing JSON or trusting
+/// any incomplete artifact. Never scan inside strings for the word "body".
+pub(super) fn first_body(raw: &str) -> Option<String> {
+    let first = raw
+        .trim_start()
+        .strip_prefix('{')?
+        .trim_start()
+        .strip_prefix(r#""body""#)?
+        .trim_start()
+        .strip_prefix(':')?
+        .trim_start();
+    let mut stream = serde_json::Deserializer::from_str(first).into_iter::<String>();
+    let body = stream.next()?.ok()?;
+    let tail = first[stream.byte_offset()..].trim_start();
+    if !tail.starts_with(',') || tail.contains(r#""body""#) || body.trim().is_empty() {
+        return None;
+    }
+    Some(body)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn preserves_complete_first_field_only() {
+        assert_eq!(
+            first_body(r#"{"body":"甲说：\n\"别动\"","artifacts":{"#).unwrap(),
+            "甲说：\n\"别动\""
+        );
+        for bad in [
+            r#"{"body":"half"#,
+            r#"{"artifacts":{"body":"wrong"}"#,
+            r#"{"body":"x","body":"y","#,
+            r#"{"body":" ","x":"#,
+        ] {
+            assert!(first_body(bad).is_none());
+        }
+    }
 }

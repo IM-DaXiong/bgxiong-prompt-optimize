@@ -870,69 +870,255 @@ fn single_body_across_every_target_and_mode() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../bgx-internal-prompts/resources/internal-prompt-skills");
     let paths = [
-        "video-optimize-round-v3/request.json", "video-optimize-round-v3/policy.json",
-        "video-optimize-round-v3/round.zh.md", "video-optimize-round-v3/capacity.zh.md",
+        "video-optimize-round-v3/request.json",
+        "video-optimize-round-v3/policy.json",
+        "video-optimize-round-v3/round.zh.md",
+        "video-optimize-round-v3/capacity.zh.md",
         "shared/request-guidance.zh.md",
-        "shared/context-heading.zh.md", "shared/output-heading.zh.md",
-        "video-expression/SKILL.md", "video-content-optimize/SKILL.md",
+        "shared/context-heading.zh.md",
+        "shared/output-heading.zh.md",
+        "video-expression/SKILL.md",
+        "video-content-optimize/SKILL.md",
     ];
-    let files = paths.into_iter().map(|path|
-        (path.to_owned(), std::fs::read_to_string(root.join(path)).unwrap())
-    ).collect();
-    let rules = pack_rules(&freeze_from_files(Language::Zh, &[ROUND_TEMPLATE], &files).unwrap()).unwrap();
+    let files = paths
+        .into_iter()
+        .map(|path| {
+            (
+                path.to_owned(),
+                std::fs::read_to_string(root.join(path)).unwrap(),
+            )
+        })
+        .collect();
+    let rules =
+        pack_rules(&freeze_from_files(Language::Zh, &[ROUND_TEMPLATE], &files).unwrap()).unwrap();
 
+    let old_task = "video-optimize-round-v2";
+    let old_files = paths
+        .into_iter()
+        .map(|path| {
+            let path = path.replace(ROUND_TEMPLATE, old_task);
+            let data = std::fs::read_to_string(root.join(&path)).unwrap();
+            (path, data)
+        })
+        .collect();
+    let old_rules =
+        pack_rules(&freeze_from_files(Language::Zh, &[old_task], &old_files).unwrap()).unwrap();
+    let mut baseline = [0usize; 2];
     let registry = bgx_prompt_optimize::production_registry().unwrap();
     let mut cases = 0;
+    let mut directions = 0;
+    let mut bytes = [0usize; 2];
     for target in registry.identities() {
-        let name=target.default_method_name.unwrap_or("ltx-2-5-prompt-writing");
+        let name = target
+            .default_method_name
+            .unwrap_or("ltx-2-5-prompt-writing");
         let method_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../resources/builtin-agent-skills").join(name);
-        let body_method = std::fs::read_to_string(method_dir.join("references/video-body.md")).unwrap();
+            .join("../../resources/builtin-agent-skills")
+            .join(name);
+        let body_method =
+            std::fs::read_to_string(method_dir.join("references/video-body.md")).unwrap();
         let mut resources = BTreeMap::new();
-        for path in ["SKILL.md", "references/video-body.md", "references/video-cites.json"] {
-            resources.insert(path.to_owned(),std::fs::read(method_dir.join(path)).unwrap());
+        for path in [
+            "SKILL.md",
+            "references/video-body.md",
+            "references/video-cites.json",
+        ] {
+            resources.insert(
+                path.to_owned(),
+                std::fs::read(method_dir.join(path)).unwrap(),
+            );
         }
-        let skill=FrozenSkillBytes {
-            stable_id:format!("builtin:{name}"),
-            package_digest:bgx_agent_skills_core::digest::package_digest(resources.iter().map(|(p,b)|(p.as_str(),b.as_slice()))),
-            body:String::from_utf8(resources["SKILL.md"].clone()).unwrap(),resources
+        let skill = FrozenSkillBytes {
+            stable_id: format!("builtin:{name}"),
+            package_digest: bgx_agent_skills_core::digest::package_digest(
+                resources.iter().map(|(p, b)| (p.as_str(), b.as_slice())),
+            ),
+            body: String::from_utf8(resources["SKILL.md"].clone()).unwrap(),
+            resources,
         };
+        let mode = target
+            .input_modes
+            .iter()
+            .find(|m| m.required_media == ["reference_image"])
+            .or_else(|| {
+                target
+                    .input_modes
+                    .iter()
+                    .find(|m| m.required_media == ["first_frame"])
+            })
+            .unwrap();
+        for source in registry.identities() {
+            let folder = source
+                .default_method_name
+                .unwrap_or("ltx-2-5-prompt-writing");
+            let file = method_dir
+                .parent()
+                .unwrap()
+                .join(folder)
+                .join("references/video-cites.json");
+            let syntax: serde_json::Value =
+                serde_json::from_slice(&std::fs::read(file).unwrap()).unwrap();
+            let tag = syntax["templates"]["image"]
+                .as_str()
+                .unwrap_or("第一张图")
+                .replace("{n}", "1");
+            let original = format!("甲的外貌参考{tag}，右手抬起，低声说“别动”。乙没有转身。");
+            for bound in [false, true] {
+                let mut row = image_row("asset", 1);
+                row.media_kind = mode.required_media[0].to_string();
+                row.label = "甲定妆".into();
+                let mut request = optimize_case(
+                    target.profile_id,
+                    target.profile_version,
+                    mode.id,
+                    &["asset"],
+                    vec![row],
+                );
+                request.source_text = original.clone();
+                let mut ledger = serde_json::json!({"currentDraft":original,"outputShotId":"s1"});
+                if bound {
+                    ledger["references"] = serde_json::json!([{"itemId":"asset","mediaKind":mode.required_media[0],"ordinalWithinKind":1,"subjectId":"subject-A"}]);
+                }
+                let mut old = optimize_case(
+                    target.profile_id,
+                    target.profile_version,
+                    mode.id,
+                    &["asset"],
+                    request.reference_inventory.clone(),
+                );
+                old.source_text = original.clone();
+                old.mother_author.as_mut().unwrap().task_context = ledger.clone();
+                old.format_method = skill.clone();
+                old.method.package_digest = skill.package_digest.clone();
+                old.method.stable_id = skill.stable_id.clone();
+                old.templates.insert(old_task.into(), old_rules.clone());
+                let mut before = RecordingCompleter::new(vec![ok_reply(
+                    r#"{"body":"交付稿","continue":false,"passed":true,"feedback":""}"#,
+                    "stop",
+                )]);
+                run_video_optimize(old, &mut before).unwrap();
+                assert_eq!(before.calls.len(), 1);
+                baseline[usize::from(bound)] += before.calls[0].contents.join("\n").len();
+                request.mother_author.as_mut().unwrap().task_context = ledger;
+                request.format_method = skill.clone();
+                request.method.package_digest = skill.package_digest.clone();
+                request.method.stable_id = skill.stable_id.clone();
+                request
+                    .templates
+                    .insert(ROUND_TEMPLATE.into(), rules.clone());
+                let mut model = RecordingCompleter::new(vec![ok_reply(
+                    r#"{"body":"交付稿","continue":false,"passed":true,"feedback":""}"#,
+                    "stop",
+                )]);
+                let mut expected = String::from("交付稿");
+                if let (true, Some(dir)) = (bound, std::env::var_os("BGX_VIDEO_SYNTHETIC_REPLAY")) {
+                    let file = std::path::PathBuf::from(dir)
+                        .join(format!("{}-{}.reply", source.profile_id, target.profile_id));
+                    if file.exists() {
+                        let response = std::fs::read_to_string(file).unwrap();
+                        let first = response.trim_start().strip_prefix(r#"{"body":"#);
+                        expected = if let Some(body) = first {
+                            serde_json::Deserializer::from_str(body)
+                                .into_iter::<String>()
+                                .next()
+                                .unwrap()
+                                .unwrap()
+                        } else {
+                            serde_json::from_str::<serde_json::Value>(&response).unwrap()["body"]
+                                .as_str()
+                                .unwrap()
+                                .to_owned()
+                        };
+                        model = RecordingCompleter::new(vec![ok_reply(&response, "stop")]);
+                        eprintln!("replay {} to {}", source.profile_id, target.profile_id);
+                    }
+                }
+                let result = run_video_optimize(request, &mut model).unwrap();
+                assert_eq!(result.readable_prompt().as_deref(), Some(expected.as_str()));
+                assert_eq!(model.calls.len(), 1);
+                let out = model.calls[0].contents.join("\n");
+                assert_eq!(out.matches(&original).count(), 1);
+                assert_eq!(out.matches("subject-A").count(), usize::from(bound));
+                assert!(!out.contains("bgx-max-model-requests"));
+                bytes[usize::from(bound)] += out.len();
+                if bound {
+                    if let Some(dir) = std::env::var_os("BGX_VIDEO_SYNTHETIC_EXPORT") {
+                        let path = std::path::PathBuf::from(dir)
+                            .join(format!("{}-{}.json", source.profile_id, target.profile_id));
+                        let messages:Vec<_>=model.calls[0].contents.iter().enumerate().map(|(i,text)|serde_json::json!({
+                            "role":if i+1==model.calls[0].contents.len(){"user"}else{"system"},"content":text
+                        })).collect();
+                        std::fs::write(path, serde_json::to_vec(&messages).unwrap()).unwrap();
+                    }
+                }
+            }
+            directions += 1;
+        }
         for mode in target.input_modes {
-            let ids: Vec<_> = (0..mode.required_media.len()).map(|i|format!("asset-{i}")).collect();
+            let ids: Vec<_> = (0..mode.required_media.len())
+                .map(|i| format!("asset-{i}"))
+                .collect();
             let keys: Vec<_> = ids.iter().map(String::as_str).collect();
-            let rows: Vec<_> = mode.required_media.iter().zip(&ids).map(|(kind,id)|{
-                let mut row = image_row(id,1);
-                row.media_kind = kind.to_string();
-                row
-            }).collect();
+            let rows: Vec<_> = mode
+                .required_media
+                .iter()
+                .zip(&ids)
+                .map(|(kind, id)| {
+                    let mut row = image_row(id, 1);
+                    row.media_kind = kind.to_string();
+                    row
+                })
+                .collect();
 
             let body = "  甲说：“别动”。🙂  ";
-            let mut expression: serde_json::Value = serde_json::from_str(VALID_EXPRESSION_REPLY).unwrap();
-            expression["lines"][0].as_object_mut().unwrap().remove("text");
+            let mut expression: serde_json::Value =
+                serde_json::from_str(VALID_EXPRESSION_REPLY).unwrap();
+            expression["lines"][0]
+                .as_object_mut()
+                .unwrap()
+                .remove("text");
             expression["lines"][0]["paragraph"] = 1.into();
             let mut reply = serde_json::json!({"body":body,"passed":true,"continue":false,"feedback":"",
                 "artifacts":{"mother":serde_json::from_str::<serde_json::Value>(MOTHER_AUTHOR_REPLY).unwrap(),"expression":expression}});
-            for valid in [true,false] {
-                if !valid {reply["artifacts"]["expression"]["lines"][0]["text"]="wrong copy".into();}
-                let mut model=RecordingCompleter::new(vec![ok_reply(&reply.to_string(),"stop")]);
-                let mut request = optimize_case(target.profile_id,target.profile_version,mode.id,&keys,rows.clone());
-                request.format_method=skill.clone();
+            for valid in [true, false] {
+                if !valid {
+                    reply["artifacts"]["expression"]["lines"][0]["text"] = "wrong copy".into();
+                }
+                let mut model = RecordingCompleter::new(vec![ok_reply(&reply.to_string(), "stop")]);
+                let mut request = optimize_case(
+                    target.profile_id,
+                    target.profile_version,
+                    mode.id,
+                    &keys,
+                    rows.clone(),
+                );
+                request.format_method = skill.clone();
                 request.method.package_digest = skill.package_digest.clone();
                 request.method.stable_id = skill.stable_id.clone();
-                request.templates.insert(ROUND_TEMPLATE.into(),rules.clone());
-                let out=run_video_optimize(request,&mut model).unwrap();
-                assert_eq!(out.final_prompt.as_deref(),Some(body));
-                assert_eq!(out.draft.is_some(),valid,"{}",target.key());
-                assert_eq!(model.calls.len(),1);
-                let outbound=model.calls[0].contents.join("\n");
-                assert_eq!(outbound.matches(body_method.lines().next().unwrap()).count(),1);
+                request
+                    .templates
+                    .insert(ROUND_TEMPLATE.into(), rules.clone());
+                let out = run_video_optimize(request, &mut model).unwrap();
+                assert_eq!(out.final_prompt.as_deref(), Some(body));
+                assert_eq!(out.draft.is_some(), valid, "{}", target.key());
+                assert_eq!(model.calls.len(), 1);
+                let outbound = model.calls[0].contents.join("\n");
+                assert_eq!(
+                    outbound
+                        .matches(body_method.lines().next().unwrap())
+                        .count(),
+                    1
+                );
                 assert!(!outbound.contains("bgx-max-model-requests"));
-                let item=&model.calls[0].schema.as_ref().unwrap()["properties"]["artifacts"]["properties"]["expression"]["properties"]["lines"]["items"];
+                let item = &model.calls[0].schema.as_ref().unwrap()["properties"]["artifacts"]
+                    ["properties"]["expression"]["properties"]["lines"]["items"];
                 assert!(item["properties"].get("text").is_none());
-                assert_eq!(item["properties"]["paragraph"]["minimum"],1);
+                assert_eq!(item["properties"]["paragraph"]["minimum"], 1);
             }
-            cases+=1;
+            cases += 1;
         }
     }
-    assert_eq!(cases,45);
+    assert_eq!(cases, 45);
+    assert_eq!(directions, 49);
+    eprintln!("49 directions, rendered UTF-8 bytes (pasted / bound) v2 {baseline:?} v3 {bytes:?}");
 }

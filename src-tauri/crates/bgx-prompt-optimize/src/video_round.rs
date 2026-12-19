@@ -203,6 +203,16 @@ impl<C: TextCompleter> TextCompleter for RoundCompleter<'_, C> {
             })?
         };
         if self.task == ROUND_TEMPLATE {
+            // Raw provider evidence was already captured by the host. Only
+            // the optimizer's local view may discard unreadable auxiliaries.
+            if matches!(reply.finish_reason.as_deref(), Some("stop" | "end_turn"))
+                && serde_json::from_str::<Value>(&reply.content).is_err()
+            {
+                if let Some(body) = super::single_body::first_body(&reply.content) {
+                    self.previous = Some(json!({"previousBody":body}));
+                    return Ok(TextReply { content: json!({"body":body}).to_string(), ..reply });
+                }
+            }
             self.previous = serde_json::from_str::<Value>(&reply.content).ok()
                 .and_then(|value| value["body"].as_str().filter(|b| !b.trim().is_empty())
                     .map(|body| json!({"previousBody":body})));
