@@ -1,11 +1,14 @@
 {
   "sourceCommit": "0c3f4ac8699cfc2d46c9fd79ce2231f580049cdf",
   "hostVersion": "0.6.1211",
-  "treeSha256": "b570042a6895885892e38c3ca149543005f36bc95d03ba0f3ef0c3cce37fa8d3",
+  "treeSha256": "c630d0459b89688e9bcdd8c8519ec9239b83de238178c0b15fc10939b54f7f35",
   "videoRulesSourceCommit": "0c3f4ac8699cfc2d46c9fd79ce2231f580049cdf",
   "textRulesSourceCommit": "5ef6eb2eb869a0f9baa4591ef8bebecc298011c0",
   "imageRulesSourceCommit": "0c3f4ac8699cfc2d46c9fd79ce2231f580049cdf",
   "projectionSourceCommit": "a8096f938b074cc710ca3ebd3a6bbbe98a97137b",
+  "methodSourceCommits": {
+    "h3-prompt-writing": "7d0abe5c5c6dc4fc2802aa9316720609e3d744a0"
+  },
   "files": {
     "packages/app-contracts/v1/adapter-v2-installation.schema.json": "68a33629ad3f3099babb5ac837061687e1f8bc9ce8d7d8d071eea78a8be326a5",
     "packages/app-contracts/v1/agent-skill-display-name.json": "b45006cba71c3212bebafa6f245b74f5965f322294f6f1bc026a4b4795009675",
@@ -467,13 +470,13 @@
     "src-tauri/resources/builtin-agent-skills/generic-video-prompt-writing/SKILL.md": "c54b51a4b68dab674826703ee78d4467ccce4ac74952c1ee068f560feb02701e",
     "src-tauri/resources/builtin-agent-skills/h3-image-prompt-writing/SKILL.md": "3e720fd4b06096e5b496f248702f459c82155d116fb228ada005f577f4e2b775",
     "src-tauri/resources/builtin-agent-skills/h3-image-prompt-writing/references/prompt-format-rules.v1.json": "58691695badbb8091df31d7001dce7b9efba106a2ae486024591536a9f133dca",
-    "src-tauri/resources/builtin-agent-skills/h3-prompt-writing/SKILL.md": "a6e47d75862f07c858ca3b921ef5153178139d9d5b0716d998df88839530cfc9",
+    "src-tauri/resources/builtin-agent-skills/h3-prompt-writing/SKILL.md": "4a479ad9e66c5adedb8bfe89301170530256723e83f32b67616e7fbdb9b79618",
     "src-tauri/resources/builtin-agent-skills/h3-prompt-writing/agents/openai.yaml": "1d9eb29cc9fd814ddc8dd62ce28c770693d49150f4116522dd3447d8da823957",
     "src-tauri/resources/builtin-agent-skills/h3-prompt-writing/references/base-en.txt": "5a1eed21f4f2c3180e0285ce7ae1ea0d95950a7d299e7a18738d431dbc479e12",
     "src-tauri/resources/builtin-agent-skills/h3-prompt-writing/references/lines-en.md": "5a1eed21f4f2c3180e0285ce7ae1ea0d95950a7d299e7a18738d431dbc479e12",
     "src-tauri/resources/builtin-agent-skills/h3-prompt-writing/references/manual-base-en.md": "f561f4d7d96a25e1f33a6928b647d8848d430c668dfda50b2226eeebafbfa646",
     "src-tauri/resources/builtin-agent-skills/h3-prompt-writing/references/manual-ref-en.md": "832912196001bd907762fd463ee04a42653ad59df5ed22246d1dd8f1a52a6497",
-    "src-tauri/resources/builtin-agent-skills/h3-prompt-writing/references/prompt-format-rules.v1.json": "7db2f6e1961dc434b327a6d1e9e7f1aed58413107eaaadb9ecf94d24ddcc842b",
+    "src-tauri/resources/builtin-agent-skills/h3-prompt-writing/references/prompt-format-rules.v1.json": "eb1f993ec933a37e0ffef694af7c633ea692f2804ef8831f110f2bfb6faddf63",
     "src-tauri/resources/builtin-agent-skills/h3-prompt-writing/references/ref-en.txt": "f3d3c9ff8daf95dcc2e82dc823cb106a76468ff0ffb05f1712c46cad8fb4cf14",
     "src-tauri/resources/builtin-agent-skills/h3-prompt-writing/references/ref-lines-en.md": "f3d3c9ff8daf95dcc2e82dc823cb106a76468ff0ffb05f1712c46cad8fb4cf14",
     "src-tauri/resources/builtin-agent-skills/happywan-prompt-writing/SKILL.md": "7f3e9b05a6664399fcad9f2db3c6006e32d18aed81b5d0e4b2505e5db3f826c9",

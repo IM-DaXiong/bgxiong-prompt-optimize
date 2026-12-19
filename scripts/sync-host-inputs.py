@@ -137,6 +137,8 @@ def main():
                         help="Pin the expression delivery contract and selectable format methods together")
     parser.add_argument("--image-rules-revision",
                         help="Import the image prompt resources separately from the standalone host inputs")
+    parser.add_argument("--method-revision", action="append", default=[], metavar="METHOD=REV",
+                        help="Pin an individual writing method after applying the format rules revision")
     args = parser.parse_args()
     previous = json.loads(LOCK.read_text(encoding="utf-8")) if LOCK.exists() else None
     if args.check:
@@ -183,6 +185,18 @@ def main():
         inputs = {name: data for name, data in inputs.items() if not name.startswith(prefixes)}
         inputs.update(read_tree(args.source, revision, roots))
         rule_commits["formatRulesSourceCommit"] = revision
+    for item in args.method_revision:
+        name, sep, ref = item.partition("=")
+        if not sep or name not in METHODS or not ref:
+            parser.error("Expected a registered writing method and a source revision")
+        revision = git(args.source, "rev-parse", f"{ref}^{{commit}}").decode().strip()
+        root = f"src-tauri/resources/builtin-agent-skills/{name}"
+        method = read_tree(args.source, revision, [root])
+        if f"{root}/SKILL.md" not in method:
+            raise ValueError(f"Missing writing method at {revision}: {name}")
+        inputs = {path: data for path, data in inputs.items() if not path.startswith(root + "/")}
+        inputs.update(method)
+        rule_commits.setdefault("methodSourceCommits", {})[name] = revision
     ui_inputs = read_tree(args.source, commit, [
         "ui/src", "ui/public", "ui/package.json", "contracts", "resources/locales", "runtimes",
     ])
