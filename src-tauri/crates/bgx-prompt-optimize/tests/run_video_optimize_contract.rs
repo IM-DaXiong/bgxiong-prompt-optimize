@@ -947,6 +947,89 @@ fn single_body_across_every_target_and_mode() {
                     .find(|m| m.required_media == ["first_frame"])
             })
             .unwrap();
+
+        if target.profile_id == "kling" {
+            // V06. Exercise resource changes and rollback in a single process.
+            for (language, marker) in [(Language::Zh, "变更样本"), (Language::En, "changed-rule")]
+            {
+                let mut changed = files.clone();
+                let suffix = format!(".{}.md", language.key());
+                for path in paths {
+                    let path = path.replace(".zh.md", &suffix);
+                    let path =
+                        if language.key() == "en" && path == "video-content-optimize/SKILL.md" {
+                            "video-content-optimize/prompts/method.en.md".to_owned()
+                        } else {
+                            path
+                        };
+                    if path.starts_with("video-expression/") {
+                        continue;
+                    }
+                    changed.insert(
+                        path.clone(),
+                        std::fs::read_to_string(root.join(path)).unwrap(),
+                    );
+                }
+                changed
+                    .get_mut(&format!("{ROUND_TEMPLATE}/round{suffix}"))
+                    .unwrap()
+                    .push_str(marker);
+                let updated =
+                    pack_rules(&freeze_from_files(language, &[ROUND_TEMPLATE], &changed).unwrap())
+                        .unwrap();
+                for (template, label) in [
+                    (&updated, "@image_{n}"),
+                    (&updated, "#asset{n}"),
+                    (&updated, "bad"),
+                    (&rules, "@image_{n}"),
+                ] {
+                    let mut request = optimize_case(
+                        "kling",
+                        target.profile_version,
+                        mode.id,
+                        &["a"],
+                        vec![image_row("a", 1)],
+                    );
+                    let mut method = skill.clone();
+                    let file = method
+                        .resources
+                        .get_mut("references/video-cites.json")
+                        .unwrap();
+                    *file = String::from_utf8(file.clone())
+                        .unwrap()
+                        .replace("@image_{n}", label)
+                        .into_bytes();
+                    method.package_digest = bgx_agent_skills_core::digest::package_digest(
+                        method
+                            .resources
+                            .iter()
+                            .map(|(p, b)| (p.as_str(), b.as_slice())),
+                    );
+                    request.method.package_digest = method.package_digest.clone();
+                    request.method.stable_id = method.stable_id.clone();
+                    request.format_method = method;
+                    request
+                        .templates
+                        .insert(ROUND_TEMPLATE.into(), template.clone());
+                    let mut model = RecordingCompleter::new(vec![ok_reply(
+                        r#"{"body":"  保持原文  ","passed":true,"continue":false,"feedback":""}"#,
+                        "stop",
+                    )]);
+                    let result = run_video_optimize(request, &mut model);
+                    if label == "bad" {
+                        assert!(result.is_err() && model.calls.is_empty());
+                        continue;
+                    }
+                    assert_eq!(
+                        result.unwrap().final_prompt.as_deref(),
+                        Some("  保持原文  ")
+                    );
+                    let sent = model.calls[0].contents.join("\n");
+                    assert_eq!(sent.contains(marker), std::ptr::eq(template, &updated));
+                    assert!(sent.contains(&label.replace("{n}", "1")));
+                }
+            }
+        }
         for source in registry.identities() {
             let folder = source
                 .default_method_name
