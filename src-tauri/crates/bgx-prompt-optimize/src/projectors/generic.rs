@@ -16,7 +16,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use bgx_video_prompt_contract::descriptor::INPUT_MODE_IDS;
+// 新增专属模式时，不让未声明的模型自动获得该格式。
+pub(super) const INPUT_MODE_IDS: &[&str] = &[
+    "text_to_video", "image_to_video", "multi_image_to_video", "first_last_frame",
+    "last_frame_only", "reference_to_video", "editor_to_video",
+];
 
 use crate::projectors::port::{
     ProjectionCandidate, ProjectionCompileInput, ProjectionDiagnostic, ProjectionIdKind,
@@ -165,6 +169,29 @@ fn frozen_uses<'a>(
     Ok(uses)
 }
 
+/// These families share the chronological renderer. Each has its own closed set of
+/// modes, matching the operation contracts rather than broadening generic fallback.
+pub(super) struct FamilyProjector(pub(super) &'static super::catalog::ProjectorIdentity);
+
+impl VideoPromptProjectionPort for FamilyProjector {
+    fn identity(&self) -> ProjectorIdentity {
+        ProjectorIdentity {
+            profile_id: self.0.profile_id.to_owned(),
+            profile_version: self.0.profile_version,
+            input_modes: self.0.input_modes.iter().map(|m| m.id.to_owned()).collect(),
+            ..GenericProjector.identity()
+        }
+    }
+
+    fn reference_token(&self, _: &str, _: u32) -> Option<String> { None }
+
+    fn line_organization(&self) -> LineOrganization { LineOrganization::Chronological }
+
+    fn compile(&self, input: &ProjectionCompileInput<'_>) -> Result<ProjectionCandidate, ProjectionPortError> {
+        compile_chronological(self.identity(), input)
+    }
+}
+
 /// Deterministic neutral projector registered as `generic@1`.
 pub struct GenericProjector;
 
@@ -195,165 +222,171 @@ impl VideoPromptProjectionPort for GenericProjector {
         &self,
         input: &ProjectionCompileInput<'_>,
     ) -> Result<ProjectionCandidate, ProjectionPortError> {
-        let projector = self.identity();
-        let target = input.target;
-        crate::projectors::port::validate_projection_profile(
-            &projector, input,
-        )?;
-        if !INPUT_MODE_IDS.contains(&target.input_mode.as_str()) {
-            return Err(ProjectionPortError::InputModeUnsupported {
-                input_mode: target.input_mode.clone(),
+        compile_chronological(self.identity(), input)
+    }
+}
+
+fn compile_chronological(
+    projector: ProjectorIdentity,
+    input: &ProjectionCompileInput<'_>,
+) -> Result<ProjectionCandidate, ProjectionPortError> {
+    let target = input.target;
+    crate::projectors::port::validate_projection_profile(
+        &projector, input,
+    )?;
+    if !projector.supports_input_mode(&target.input_mode) {
+        return Err(ProjectionPortError::InputModeUnsupported {
+            input_mode: target.input_mode.clone(),
+        });
+    }
+    let frozen = frozen_uses(target, input.references)?;
+    // The neutral method writes the lines; there is no fact-level compile that would need a
+    // second copy of the canonical renderer.
+    let expression = input
+        .expression
+        .ok_or(ProjectionPortError::ExpressionRequired)?;
+    let document = input.mother.document;
+    let shots = index_mother(document);
+
+    let mut lines_by_shot: Vec<Vec<usize>> = vec![Vec::new(); document.shots.len()];
+    for (index, line) in expression.lines.iter().enumerate() {
+        let shot = shots
+            .get(line.shot_id.as_str())
+            .ok_or_else(|| unknown(ProjectionIdKind::Shot, &line.shot_id))?;
+        if let Some(id) = line
+            .fact_ids
+            .iter()
+            .find(|id| !shot.facts.contains(id.as_str()))
+        {
+            return Err(unknown(ProjectionIdKind::Fact, id));
+        }
+        if let Some(id) = line
+            .quote_ids
+            .iter()
+            .find(|id| !shot.quotes.contains(id.as_str()))
+        {
+            return Err(unknown(ProjectionIdKind::Quote, id));
+        }
+        if let Some(id) = line
+            .reference_use_ids
+            .iter()
+            .find(|id| !frozen.contains(id.as_str()))
+        {
+            return Err(unknown(ProjectionIdKind::ReferenceUse, id));
+        }
+        // Mother shot order is authoritative; lines keep their relative order inside a shot.
+        lines_by_shot[shot.position].push(index);
+    }
+
+    let mut locks_by_shot: Vec<Vec<&IdentityLockLine>> = vec![Vec::new(); document.shots.len()];
+    for lock in input.identity_locks {
+        let shot = shots
+            .get(lock.shot_id.as_str())
+            .ok_or_else(|| unknown(ProjectionIdKind::Shot, &lock.shot_id))?;
+        // A lock line that names a target reference tag cannot be rendered by a target
+        // without tags.
+        if !lock.token.is_empty() {
+            return Err(ProjectionPortError::ReferenceUseUnsupported {
+                reference_use_id: lock.binding_id.clone(),
             });
         }
-        let frozen = frozen_uses(target, input.references)?;
-        // The neutral method writes the lines; there is no fact-level compile that would need a
-        // second copy of the canonical renderer.
-        let expression = input
-            .expression
-            .ok_or(ProjectionPortError::ExpressionRequired)?;
-        let document = input.mother.document;
-        let shots = index_mother(document);
+        locks_by_shot[shot.position].push(lock);
+    }
 
-        let mut lines_by_shot: Vec<Vec<usize>> = vec![Vec::new(); document.shots.len()];
-        for (index, line) in expression.lines.iter().enumerate() {
-            let shot = shots
-                .get(line.shot_id.as_str())
-                .ok_or_else(|| unknown(ProjectionIdKind::Shot, &line.shot_id))?;
-            if let Some(id) = line
-                .fact_ids
-                .iter()
-                .find(|id| !shot.facts.contains(id.as_str()))
-            {
-                return Err(unknown(ProjectionIdKind::Fact, id));
-            }
-            if let Some(id) = line
-                .quote_ids
-                .iter()
-                .find(|id| !shot.quotes.contains(id.as_str()))
-            {
-                return Err(unknown(ProjectionIdKind::Quote, id));
-            }
-            if let Some(id) = line
-                .reference_use_ids
-                .iter()
-                .find(|id| !frozen.contains(id.as_str()))
-            {
-                return Err(unknown(ProjectionIdKind::ReferenceUse, id));
-            }
-            // Mother shot order is authoritative; lines keep their relative order inside a shot.
-            lines_by_shot[shot.position].push(index);
+    let syntax = GenericSyntax {
+        en: matches!(
+            target.expression_language,
+            VideoPromptExpressionLanguage::En
+        ),
+    };
+    let multi_shot = document.shots.len() > 1;
+    let mut out = Compiled::default();
+    let mut covered: BTreeSet<(&str, &str)> = BTreeSet::new();
+    let mut listed: BTreeSet<&str> = BTreeSet::new();
+    for (position, shot) in document.shots.iter().enumerate() {
+        let lines = &lines_by_shot[position];
+        let locks = &locks_by_shot[position];
+        if lines.is_empty() && locks.is_empty() && shot.quotes.is_empty() {
+            continue;
         }
-
-        let mut locks_by_shot: Vec<Vec<&IdentityLockLine>> = vec![Vec::new(); document.shots.len()];
-        for lock in input.identity_locks {
-            let shot = shots
-                .get(lock.shot_id.as_str())
-                .ok_or_else(|| unknown(ProjectionIdKind::Shot, &lock.shot_id))?;
-            // A lock line that names a target reference tag cannot be rendered by a target
-            // without tags.
-            if !lock.token.is_empty() {
-                return Err(ProjectionPortError::ReferenceUseUnsupported {
-                    reference_use_id: lock.binding_id.clone(),
-                });
-            }
-            locks_by_shot[shot.position].push(lock);
+        let shot_id = shot.shot_id.as_str();
+        out.start_block();
+        if multi_shot {
+            out.start_row();
+            out.span(
+                &syntax.shot_header(position + 1),
+                ProjectionSpanOrigin::TargetSyntax,
+            );
         }
-
-        let syntax = GenericSyntax {
-            en: matches!(
-                target.expression_language,
-                VideoPromptExpressionLanguage::En
-            ),
-        };
-        let multi_shot = document.shots.len() > 1;
-        let mut out = Compiled::default();
-        let mut covered: BTreeSet<(&str, &str)> = BTreeSet::new();
-        let mut listed: BTreeSet<&str> = BTreeSet::new();
-        for (position, shot) in document.shots.iter().enumerate() {
-            let lines = &lines_by_shot[position];
-            let locks = &locks_by_shot[position];
-            if lines.is_empty() && locks.is_empty() && shot.quotes.is_empty() {
-                continue;
-            }
-            let shot_id = shot.shot_id.as_str();
-            out.start_block();
-            if multi_shot {
-                out.start_row();
-                out.span(
-                    &syntax.shot_header(position + 1),
-                    ProjectionSpanOrigin::TargetSyntax,
-                );
-            }
-            for lock in locks {
-                out.start_row();
-                out.span(
-                    &lock.text,
-                    ProjectionSpanOrigin::IdentityLock {
-                        shot_id: shot_id.to_string(),
-                        binding_id: lock.binding_id.clone(),
-                    },
-                );
-            }
-            let mut quotes_done: BTreeSet<&str> = BTreeSet::new();
-            for &index in lines {
-                let line = &expression.lines[index];
-                out.start_row();
-                out.span(
-                    &line.text,
-                    ProjectionSpanOrigin::ExpressionLine {
-                        line_index: index,
-                        shot_id: line.shot_id.clone(),
-                        fact_ids: line.fact_ids.clone(),
-                    },
-                );
-                listed.extend(line.reference_use_ids.iter().map(String::as_str));
-                covered.extend(line.fact_ids.iter().map(|id| (shot_id, id.as_str())));
-                for quote_id in &line.quote_ids {
-                    if !quotes_done.insert(quote_id.as_str()) {
-                        continue;
-                    }
-                    if let Some(quote) = shot.quotes.iter().find(|q| &q.quote_id == quote_id) {
-                        out.span(syntax.inline_gap(), ProjectionSpanOrigin::TargetSyntax);
-                        push_quote(&mut out, &syntax, shot_id, quote);
-                    }
+        for lock in locks {
+            out.start_row();
+            out.span(
+                &lock.text,
+                ProjectionSpanOrigin::IdentityLock {
+                    shot_id: shot_id.to_string(),
+                    binding_id: lock.binding_id.clone(),
+                },
+            );
+        }
+        let mut quotes_done: BTreeSet<&str> = BTreeSet::new();
+        for &index in lines {
+            let line = &expression.lines[index];
+            out.start_row();
+            out.span(
+                &line.text,
+                ProjectionSpanOrigin::ExpressionLine {
+                    line_index: index,
+                    shot_id: line.shot_id.clone(),
+                    fact_ids: line.fact_ids.clone(),
+                },
+            );
+            listed.extend(line.reference_use_ids.iter().map(String::as_str));
+            covered.extend(line.fact_ids.iter().map(|id| (shot_id, id.as_str())));
+            for quote_id in &line.quote_ids {
+                if !quotes_done.insert(quote_id.as_str()) {
+                    continue;
                 }
-            }
-            // Quotes are inserted from the mother even when no line listed them; never dropped.
-            for quote in &shot.quotes {
-                if quotes_done.insert(quote.quote_id.as_str()) {
-                    out.start_row();
+                if let Some(quote) = shot.quotes.iter().find(|q| &q.quote_id == quote_id) {
+                    out.span(syntax.inline_gap(), ProjectionSpanOrigin::TargetSyntax);
                     push_quote(&mut out, &syntax, shot_id, quote);
                 }
             }
         }
-
-        let mut diagnostics = Vec::new();
-        for shot in &document.shots {
-            for fact in &shot.facts {
-                if !covered.contains(&(shot.shot_id.as_str(), fact.fact_id.as_str())) {
-                    diagnostics.push(ProjectionDiagnostic::FactNotCovered {
-                        shot_id: shot.shot_id.clone(),
-                        fact_id: fact.fact_id.clone(),
-                    });
-                }
+        // Quotes are inserted from the mother even when no line listed them; never dropped.
+        for quote in &shot.quotes {
+            if quotes_done.insert(quote.quote_id.as_str()) {
+                out.start_row();
+                push_quote(&mut out, &syntax, shot_id, quote);
             }
         }
-        let mut reported: BTreeSet<&str> = BTreeSet::new();
-        for use_id in &target.reference_use_ids {
-            if !listed.contains(use_id.as_str()) && reported.insert(use_id.as_str()) {
-                diagnostics.push(ProjectionDiagnostic::ReferenceUseUnused {
-                    reference_use_id: use_id.clone(),
+    }
+
+    let mut diagnostics = Vec::new();
+    for shot in &document.shots {
+        for fact in &shot.facts {
+            if !covered.contains(&(shot.shot_id.as_str(), fact.fact_id.as_str())) {
+                diagnostics.push(ProjectionDiagnostic::FactNotCovered {
+                    shot_id: shot.shot_id.clone(),
+                    fact_id: fact.fact_id.clone(),
                 });
             }
         }
-
-        Ok(ProjectionCandidate {
-            text: out.text,
-            source_map: out.source_map,
-            projector,
-            diagnostics,
-        })
     }
+    let mut reported: BTreeSet<&str> = BTreeSet::new();
+    for use_id in &target.reference_use_ids {
+        if !listed.contains(use_id.as_str()) && reported.insert(use_id.as_str()) {
+            diagnostics.push(ProjectionDiagnostic::ReferenceUseUnused {
+                reference_use_id: use_id.clone(),
+            });
+        }
+    }
+
+    Ok(ProjectionCandidate {
+        text: out.text,
+        source_map: out.source_map,
+        projector,
+        diagnostics,
+    })
 }
 
 fn push_quote(out: &mut Compiled, syntax: &GenericSyntax, shot_id: &str, quote: &QuoteIntentV1) {

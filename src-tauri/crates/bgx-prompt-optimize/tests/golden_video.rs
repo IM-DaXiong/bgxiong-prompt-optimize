@@ -98,7 +98,7 @@ fn assert_golden(profile_id: &str, profile_version: u64, expected: &str) {
 }
 
 #[test]
-fn golden_registry_has_five_projectors_and_no_happyhorse() {
+fn golden_registry_has_seven_projectors_and_no_happyhorse() {
     let catalog = production_registry().unwrap();
     let keys: Vec<String> = catalog.identities().iter().map(|i| i.key()).collect();
     assert_eq!(
@@ -109,12 +109,14 @@ fn golden_registry_has_five_projectors_and_no_happyhorse() {
             "wan@1",
             "ltx@1",
             "generic@1",
+            "kling@1",
+            "happywan@1",
         ]
     );
     assert!(catalog.identity_of("happyhorse", 1).is_none());
     assert!(catalog.identity_of("ltx", 1).unwrap().default_method_name.is_none());
     let compilers = compiler_registry().unwrap();
-    assert_eq!(compilers.identities().len(), 5);
+    assert_eq!(compilers.identities().len(), 7);
 }
 
 #[test]
@@ -163,4 +165,11 @@ fn golden_ltx_matches_existing_projector_assertion() {
 #[test]
 fn golden_generic() {
     assert_golden("generic", 1, SHOT_BLOCK_ASCII_QUOTES);
+}
+
+#[test]
+fn family_profiles_preserve_identity_and_quotes() {
+    for profile in ["kling", "happywan"] {
+        assert_golden(profile, 1, SHOT_BLOCK_ASCII_QUOTES);
+    }
 }

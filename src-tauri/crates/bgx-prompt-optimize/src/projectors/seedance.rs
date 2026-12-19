@@ -13,10 +13,8 @@
 //!   火山引擎-seedance2.0.md：图生首帧、图生首尾帧、多模态参考三种场景互斥）。
 //! - 模式：text_to_video / image_to_video / first_last_frame / last_frame_only /
 //!   multi_image_to_video / reference_to_video。last_frame_only 只有目标能力声明该模式时才会到达
-//!   这里（服务按目标 caps 校验 inputMode，CF-03）。模式闭集外的编辑 / 延长一律
-//!   InputModeUnsupported（CF-10）：不按旧 video_edit / video_extend 意图分支，不新增模式 id。
-//! - 多图参考只接受参考图片；多模态参考的参考音必须声明用途（voice_timbre / soundtrack_copy），且不能
-//!   只有音频（文档：至少 1 个参考图片或视频）。
+//!   这里。编辑与延长保留实际操作模式，读取含这两种写法的 modes.md。
+//! - 全模态适配器的参考音必须声明用途。源视频也可由适配器通过地址传递，不伪造清单引用。
 //! - 只注册 `seedance@1`。旧 `resolve_cite_family` 把未知目标默认成 Seedance，本投影器不承接这种
 //!   默认：未声明 `seedance@1` 的目标查不到本投影器。
 
@@ -39,18 +37,20 @@ pub const SEEDANCE_PROFILE_ID: &str = "seedance";
 /// `promptProjection.version` this projector compiles.
 pub const SEEDANCE_PROFILE_VERSION: u64 = 1;
 /// Raised whenever the deterministic output of this file changes (projection fingerprint).
-const SEEDANCE_COMPILER_REVISION: u32 = 1;
+const SEEDANCE_COMPILER_REVISION: u32 = 2;
 
 /// Input modes this projector compiles (runtime-caps mode ids), carried into the projector
 /// identity (VS29); the target capability still has to declare the mode before a run reaches
 /// the projector.
-pub const SEEDANCE_INPUT_MODES: [&str; 6] = [
+pub const SEEDANCE_INPUT_MODES: [&str; 8] = [
     "text_to_video",
     "image_to_video",
     "first_last_frame",
     "last_frame_only",
     "multi_image_to_video",
     "reference_to_video",
+    "video_edit",
+    "video_extend",
 ];
 
 pub const SEEDANCE_MODE_TEXT: &str = "references/mode-text.md";
@@ -82,7 +82,7 @@ enum SeedanceMode {
     FirstFrame,
     FirstLastFrame,
     LastFrame,
-    MultiImage,
+    AdapterReference,
     Reference,
 }
 
@@ -93,7 +93,7 @@ impl SeedanceMode {
             "image_to_video" => Some(SeedanceMode::FirstFrame),
             "first_last_frame" => Some(SeedanceMode::FirstLastFrame),
             "last_frame_only" => Some(SeedanceMode::LastFrame),
-            "multi_image_to_video" => Some(SeedanceMode::MultiImage),
+            "multi_image_to_video" | "video_edit" | "video_extend" => Some(SeedanceMode::AdapterReference),
             "reference_to_video" => Some(SeedanceMode::Reference),
             _ => None,
         }
@@ -311,8 +311,7 @@ fn resolve_uses(
                 }
                 SeedanceUse::Frame
             }
-            (SeedanceMode::MultiImage, MEDIA_IMAGE)
-            | (SeedanceMode::Reference, MEDIA_IMAGE | MEDIA_VIDEO | MEDIA_AUDIO) => {
+            (SeedanceMode::AdapterReference | SeedanceMode::Reference, MEDIA_IMAGE | MEDIA_VIDEO | MEDIA_AUDIO) => {
                 let usage_ok = if kind == MEDIA_AUDIO {
                     matches!(
                         item.audio_usage.as_deref(),
@@ -340,7 +339,7 @@ fn resolve_uses(
         uses.insert(use_id.clone(), seedance_use);
     }
     // Multimodal reference cannot take audio alone: at least one image or video must be present.
-    if let (Some(audio), false) = (first_audio, has_visual_tag) {
+    if let (SeedanceMode::Reference, Some(audio), false) = (mode, first_audio, has_visual_tag) {
         return Err(ProjectionPortError::ReferenceUseUnsupported {
             reference_use_id: audio.to_string(),
         });
@@ -1061,7 +1060,7 @@ mod tests {
     fn seedance_modes_follow_the_closed_mode_set_and_frames_carry_no_tag() {
         let document = mother();
         let expression = only_text_draft();
-        for mode in ["video_edit", "video_extend", "edit", ""] {
+        for mode in ["edit", "extend", ""] {
             let target = seedance_target(mode, &[]);
             assert_eq!(
                 compile_with(&document, &target, &[], Some(&expression)),
@@ -1127,12 +1126,8 @@ mod tests {
         let only_text = only_text_draft();
         let cases: [(&str, &[&str], &str); 11] = [
             ("text_to_video", &["use-img"], "use-img"),
-            ("multi_image_to_video", &["use-img", "use-vid"], "use-vid"),
-            (
-                "multi_image_to_video",
-                &["use-img", "use-voice"],
-                "use-voice",
-            ),
+            ("multi_image_to_video", &["use-img", "use-first"], "use-first"),
+            ("video_edit", &["use-audio-bare"], "use-audio-bare"),
             (
                 "reference_to_video",
                 &["use-img", "use-audio-bare"],
@@ -1189,6 +1184,14 @@ mod tests {
             ),
             line("s2", &["f3"], &[], &[], "expression three"),
         ]));
+        for mode in ["multi_image_to_video", "video_edit", "video_extend"] {
+            let target = seedance_target(mode, &["use-img", "use-track"]);
+            let candidate = compile_with(&document, &target, &[], Some(&track_lines)).unwrap();
+            assert_fully_mapped(&candidate);
+            if mode != "multi_image_to_video" {
+                assert_eq!(seedance_mode_ref(mode), SEEDANCE_MODES_LEGACY);
+            }
+        }
         let target = seedance_target("reference_to_video", &["use-img", "use-track"]);
         let candidate = compile_with(&document, &target, &[], Some(&track_lines)).unwrap();
         assert_fully_mapped(&candidate);

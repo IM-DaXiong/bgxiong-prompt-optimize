@@ -117,21 +117,33 @@ fn callback_optimize_and_cancel_work_without_a_host() {
         "UNSUPPORTED_PROTOCOL_VERSION"
     );
 
-    for (request_id, expression, expected) in [
+    for (request_id, profile, expression, expected) in [
         (
-            "video",
+            "video", "wan",
             json!({"lines":[{"shotId":"shot-1","factIds":["f1"],
             "quoteIds":[],"referenceUseIds":[],"text":"她步行。"}],"conflicts":[]}),
             "她步行。",
         ),
         (
-            "plain-video",
+            "video-kling", "kling",
+            json!({"lines":[{"shotId":"shot-1","factIds":["f1"],
+            "quoteIds":[],"referenceUseIds":[],"text":"她步行。"}],"conflicts":[]}),
+            "她步行。",
+        ),
+        (
+            "video-happywan", "happywan",
+            json!({"lines":[{"shotId":"shot-1","factIds":["f1"],
+            "quoteIds":[],"referenceUseIds":[],"text":"她步行。"}],"conflicts":[]}),
+            "她步行。",
+        ),
+        (
+            "plain-video", "wan",
             json!({"final_prompt":"她继续向前走。", "uncertain":true}),
             "她继续向前走。",
         ),
     ] {
         session.send(json!({"v":1,"id":request_id,"op":"optimize","args":{
-            "targetId":"video/wan@1","sourcePrompt":"[Shot 3] 她步行。","textMode":"callback"
+            "targetId":format!("video/{profile}@1"),"sourcePrompt":"[Shot 3] 她步行。","textMode":"callback"
         }}));
         let frame = session.read();
         assert_eq!(frame["event"], "text.request", "{frame}");
@@ -155,7 +167,7 @@ fn callback_optimize_and_cancel_work_without_a_host() {
         assert_eq!(result["result"]["optimizedPrompt"], expected, "{result}");
         assert_eq!(
             result["result"]["receipt"]["methodId"],
-            "wan-prompt-writing"
+            format!("{profile}-prompt-writing")
         );
     }
 }

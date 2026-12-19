@@ -167,9 +167,13 @@ def main():
         rule_commits[f"{kind}RulesSourceCommit"] = rules_commit
     if args.projection_revision:
         revision = git(args.source, "rev-parse", f"{args.projection_revision}^{{commit}}").decode().strip()
-        root = "src-tauri/resources/video-prompt-adapters"
-        inputs = {name: data for name, data in inputs.items() if not name.startswith(root + "/")}
-        inputs.update(read_tree(args.source, revision, [root]))
+        roots = ["src-tauri/resources/video-prompt-adapters",
+                 "packages/app-contracts/v1/prompt-projection-capability.schema.json", f"{CRATES}/bgx-video-prompt-contract",
+                 "src-tauri/resources/builtin-agent-skills/kling-prompt-writing",
+                 "src-tauri/resources/builtin-agent-skills/happywan-prompt-writing"]
+        inputs = {name: data for name, data in inputs.items()
+                  if not any(name == root or name.startswith(root + "/") for root in roots)}
+        inputs.update(read_tree(args.source, revision, roots))
         rule_commits["projectionSourceCommit"] = revision
     if args.format_rules_revision:
         revision = git(args.source, "rev-parse", f"{args.format_rules_revision}^{{commit}}").decode().strip()

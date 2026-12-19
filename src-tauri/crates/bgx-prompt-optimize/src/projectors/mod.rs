@@ -179,11 +179,17 @@ impl VideoPromptProjectorRegistry {
 
 /// Exact compiler directory for `run_video_expression` / T18. The frozen public roster is `production_registry`.
 pub fn compiler_registry() -> Result<VideoPromptProjectorRegistry, ProjectorRegistryError> {
-    VideoPromptProjectorRegistry::new(vec![
+    let mut projectors = vec![
         Arc::new(generic::GenericProjector) as Arc<dyn VideoPromptProjectionPort>,
         Arc::new(wan::WanProjector) as Arc<dyn VideoPromptProjectionPort>,
         Arc::new(seedance::SeedanceProjector) as Arc<dyn VideoPromptProjectionPort>,
         Arc::new(h3::compile::H3Projector) as Arc<dyn VideoPromptProjectionPort>,
         Arc::new(ltx::LtxProjector) as Arc<dyn VideoPromptProjectionPort>,
-    ])
+    ];
+    for profile in catalog::PRODUCTION {
+        if matches!(profile.profile_id, "kling" | "happywan") {
+            projectors.push(Arc::new(generic::FamilyProjector(profile)));
+        }
+    }
+    VideoPromptProjectorRegistry::new(projectors)
 }

@@ -47,7 +47,9 @@
           "first_last_frame",
           "last_frame_only",
           "reference_to_video",
-          "editor_to_video"
+          "editor_to_video",
+          "video_edit",
+          "video_extend"
         ]
       }
     }

@@ -7,9 +7,7 @@
 //!   清单的 `ordinal_within_kind`，按媒体类别分别计数）、多镜头「镜头N」分段；首帧 / 尾帧是请求里的
 //!   严格画面，正文不写标记（docs/api/wan3.0.md：`first_frame`/`last_frame` 与 `reference_*` 互斥，
 //!   提示词里的 图N 只指 `reference_image`）。
-//! - 模式只编译有证据的四个：text_to_video / image_to_video / first_last_frame / reference_to_video。
-//!   multi_image_to_video（生产 Wan caps 声明不支持）、last_frame_only（文档没有单独尾帧用法）以及
-//!   模式闭集外的编辑 / 延长一律显式拒绝，不新增模式 id。
+//! - 万相 3.0 已安装操作另有编辑和延长，复用参考素材编号。仍以具体操作的模式声明为准。
 //! - 参考生视频里参考音只能作音色参考；音轨复用、用途未声明都拒绝。参考视频按文档参考生示例作
 //!   素材参考（视频N），不带音频用途。
 //! - 只注册 `wan@1`。其他服务商即使在旧 provider 分组里与 Wan 同组，也不按别名套用本投影器。
@@ -37,11 +35,13 @@ const WAN_COMPILER_REVISION: u32 = 1;
 
 /// Input modes this projector compiles (runtime-caps mode ids), carried into the projector
 /// identity (VS29, CF-26); the target capability still has to declare the mode.
-pub const WAN_INPUT_MODES: [&str; 4] = [
+pub const WAN_INPUT_MODES: [&str; 6] = [
     "text_to_video",
     "image_to_video",
     "first_last_frame",
     "reference_to_video",
+    "video_edit",
+    "video_extend",
 ];
 
 pub const WAN_MODE_TEXT: &str = "references/mode-text.md";
@@ -82,7 +82,7 @@ impl WanMode {
             "text_to_video" => Some(WanMode::Text),
             "image_to_video" => Some(WanMode::FirstFrame),
             "first_last_frame" => Some(WanMode::FirstLastFrame),
-            "reference_to_video" => Some(WanMode::Reference),
+            "reference_to_video" | "video_edit" | "video_extend" => Some(WanMode::Reference),
             _ => None,
         }
     }
@@ -289,7 +289,7 @@ impl VideoPromptProjectionPort for WanProjector {
             profile_id: WAN_PROFILE_ID.to_string(),
             profile_version: WAN_PROFILE_VERSION,
             compiler_revision: WAN_COMPILER_REVISION,
-            // CF-26: four evidenced modes, no default resource (SKILL.md body only).
+            // Each mode reads its own resource within the frozen package.
             input_modes: WAN_INPUT_MODES.iter().map(|m| m.to_string()).collect(),
             default_resource_refs: vec![
                 WAN_MODE_TEXT.into(),
@@ -856,8 +856,8 @@ mod tests {
         for mode in [
             "last_frame_only",
             "multi_image_to_video",
-            "video_edit",
-            "video_extend",
+            "editor_to_video",
+            "camera_control",
         ] {
             let target = wan_target(mode, &[]);
             assert_eq!(

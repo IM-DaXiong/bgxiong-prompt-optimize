@@ -12,6 +12,8 @@ pub const INPUT_MODE_IDS: &[&str] = &[
     "last_frame_only",
     "reference_to_video",
     "editor_to_video",
+    "video_edit",
+    "video_extend",
 ];
 
 /// Application media slots that may carry a prompt projection descriptor.

@@ -1448,7 +1448,7 @@ mod tests {
     }
 
     #[test]
-    fn h3_identity_declares_six_modes_and_per_mode_resources() {
+    fn h3_identity_declares_per_mode_resources() {
         let identity = H3Projector.identity();
         assert_eq!(identity.profile_id, H3_PROFILE_ID);
         assert_eq!(
@@ -1466,7 +1466,7 @@ mod tests {
         );
         for refs in &identity.mode_resource_refs {
             let expected: Vec<String> = match refs.input_mode.as_str() {
-                "multi_image_to_video" | "reference_to_video" => {
+                "multi_image_to_video" | "reference_to_video" | "editor_to_video" => {
                     vec![H3_RESOURCE_BASE.into(), H3_RESOURCE_REF.into()]
                 }
                 _ => vec![H3_RESOURCE_BASE.into()],

@@ -92,7 +92,16 @@ const FIRST_LAST: &[&str] = &["first_frame", "last_frame"];
 const LAST: &[&str] = &["last_frame"];
 const REF_IMAGE: &[&str] = &["reference_image"];
 
-// Mode id lists match the moved projector constants.
+const VIDEO: &[&str] = &["reference_video"];
+const GENERIC_MODES: &[ProjectorInputMode] = &[
+    mode("text_to_video", NONE),
+    mode("image_to_video", FIRST),
+    mode("first_last_frame", FIRST_LAST),
+    mode("last_frame_only", LAST),
+    mode("multi_image_to_video", REF_IMAGE),
+    mode("reference_to_video", REF_IMAGE),
+    mode("editor_to_video", NONE),
+];
 const H3_MODES: &[ProjectorInputMode] = &[
     mode("text_to_video", NONE),
     mode("image_to_video", FIRST),
@@ -100,31 +109,51 @@ const H3_MODES: &[ProjectorInputMode] = &[
     mode("last_frame_only", LAST),
     mode("multi_image_to_video", REF_IMAGE),
     mode("reference_to_video", REF_IMAGE),
+    mode("editor_to_video", NONE),
 ];
-const SEEDANCE_MODES: &[ProjectorInputMode] = H3_MODES;
+const SEEDANCE_MODES: &[ProjectorInputMode] = &[
+    mode("video_edit", VIDEO),
+    mode("video_extend", VIDEO),
+    mode("text_to_video", NONE),
+    mode("image_to_video", FIRST),
+    mode("first_last_frame", FIRST_LAST),
+    mode("last_frame_only", LAST),
+    mode("multi_image_to_video", REF_IMAGE),
+    mode("reference_to_video", REF_IMAGE),
+];
 const WAN_MODES: &[ProjectorInputMode] = &[
     mode("text_to_video", NONE),
     mode("image_to_video", FIRST),
     mode("first_last_frame", FIRST_LAST),
     mode("reference_to_video", REF_IMAGE),
+    mode("video_edit", VIDEO),
+    mode("video_extend", VIDEO),
 ];
 const LTX_MODES: &[ProjectorInputMode] = &[
     mode("text_to_video", NONE),
     mode("image_to_video", FIRST),
     mode("first_last_frame", FIRST_LAST),
 ];
-const GENERIC_MODES: &[ProjectorInputMode] = &[
+const KLING_MODES: &[ProjectorInputMode] = &[
     mode("text_to_video", NONE),
     mode("image_to_video", FIRST),
+    mode("first_last_frame", FIRST_LAST),
+    mode("last_frame_only", LAST),
     mode("multi_image_to_video", REF_IMAGE),
+    mode("reference_to_video", REF_IMAGE),
+    mode("video_edit", VIDEO),
+];
+const HAPPYWAN_MODES: &[ProjectorInputMode] = &[
+    mode("text_to_video", NONE),
+    mode("image_to_video", FIRST),
     mode("first_last_frame", FIRST_LAST),
     mode("last_frame_only", LAST),
     mode("reference_to_video", REF_IMAGE),
-    mode("editor_to_video", NONE),
+    mode("video_edit", VIDEO),
+    mode("video_extend", VIDEO),
 ];
 
-/// §2.4 shell order: H3, Seedance, Wan, LTX, generic.
-const PRODUCTION: &[ProjectorIdentity] = &[
+pub(super) const PRODUCTION: &[ProjectorIdentity] = &[
     ProjectorIdentity {
         profile_id: "h3",
         profile_version: 1,
@@ -155,6 +184,18 @@ const PRODUCTION: &[ProjectorIdentity] = &[
         default_method_name: Some("generic-video-prompt-writing"),
         input_modes: GENERIC_MODES,
     },
+    ProjectorIdentity {
+        profile_id: "kling",
+        profile_version: 1,
+        default_method_name: Some("kling-prompt-writing"),
+        input_modes: KLING_MODES,
+    },
+    ProjectorIdentity {
+        profile_id: "happywan",
+        profile_version: 1,
+        default_method_name: Some("happywan-prompt-writing"),
+        input_modes: HAPPYWAN_MODES,
+    },
 ];
 
 /// Frozen public roster. Missing profiles do not fall back to generic.
@@ -169,7 +210,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn production_roster_is_the_five_real_projectors() {
+    fn production_roster_is_registered_projectors() {
         let registry = production_registry().unwrap();
         let keys: Vec<String> = registry.identities().iter().map(|i| i.key()).collect();
         assert_eq!(
@@ -180,6 +221,8 @@ mod tests {
                 "wan@1",
                 "ltx@1",
                 "generic@1",
+                "kling@1",
+                "happywan@1",
             ]
         );
         assert!(registry.identity_of("happyhorse", 1).is_none());

@@ -14,13 +14,14 @@
 use bgx_video_prompt_contract::inventory::ReferenceMediaInventoryItem;
 
 /// Neutral input modes the H3 projector compiles (runtime-caps mode ids).
-pub const H3_INPUT_MODES: [&str; 6] = [
+pub const H3_INPUT_MODES: [&str; 7] = [
     "text_to_video",
     "image_to_video",
     "first_last_frame",
     "last_frame_only",
     "multi_image_to_video",
     "reference_to_video",
+    "editor_to_video",
 ];
 
 const MEDIA_FIRST_FRAME: &str = "first_frame";
@@ -51,7 +52,7 @@ impl H3Mode {
             "image_to_video" => Some(Self::I2VA),
             "first_last_frame" => Some(Self::FL2VA),
             "last_frame_only" => Some(Self::L2VA),
-            "multi_image_to_video" | "reference_to_video" => Some(Self::Ref2VA),
+            "multi_image_to_video" | "reference_to_video" | "editor_to_video" => Some(Self::Ref2VA),
             _ => None,
         }
     }
@@ -378,6 +379,7 @@ mod tests {
             ("last_frame_only", H3Mode::L2VA),
             ("multi_image_to_video", H3Mode::Ref2VA),
             ("reference_to_video", H3Mode::Ref2VA),
+            ("editor_to_video", H3Mode::Ref2VA),
         ] {
             assert_eq!(H3Mode::from_input_mode(id), Some(mode));
             assert!(H3_INPUT_MODES.contains(&id));

@@ -1,0 +1,768 @@
+{
+  "schemaVersion": 1,
+  "targets": [
+    {
+      "source": "native",
+      "providerKind": "video_minimax_h3",
+      "profile": "h3@1"
+    },
+    {
+      "source": "relay",
+      "videoProfile": "seedance25",
+      "profile": "seedance@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.dashscope-media",
+      "modelId": "wan3.0-video",
+      "operationId": "local.bgx.dashscope-media/wan3-text",
+      "operationVersion": 1,
+      "profile": "wan@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.dashscope-media",
+      "modelId": "wan3.0-video-prime",
+      "operationId": "local.bgx.dashscope-media/wan3-text",
+      "operationVersion": 1,
+      "profile": "wan@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.dashscope-media",
+      "modelId": "wan3.0-video",
+      "operationId": "local.bgx.dashscope-media/wan3-first-frame",
+      "operationVersion": 1,
+      "profile": "wan@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.dashscope-media",
+      "modelId": "wan3.0-video-prime",
+      "operationId": "local.bgx.dashscope-media/wan3-first-frame",
+      "operationVersion": 1,
+      "profile": "wan@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.dashscope-media",
+      "modelId": "wan3.0-video",
+      "operationId": "local.bgx.dashscope-media/wan3-first-last-frame",
+      "operationVersion": 1,
+      "profile": "wan@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.dashscope-media",
+      "modelId": "wan3.0-video-prime",
+      "operationId": "local.bgx.dashscope-media/wan3-first-last-frame",
+      "operationVersion": 1,
+      "profile": "wan@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.dashscope-media",
+      "modelId": "wan3.0-video",
+      "operationId": "local.bgx.dashscope-media/wan3-reference",
+      "operationVersion": 1,
+      "profile": "wan@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.dashscope-media",
+      "modelId": "wan3.0-video-prime",
+      "operationId": "local.bgx.dashscope-media/wan3-reference",
+      "operationVersion": 1,
+      "profile": "wan@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.dashscope-media",
+      "modelId": "wan3.0-video",
+      "operationId": "local.bgx.dashscope-media/wan3-edit",
+      "operationVersion": 1,
+      "profile": "wan@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.dashscope-media",
+      "modelId": "wan3.0-video-prime",
+      "operationId": "local.bgx.dashscope-media/wan3-edit",
+      "operationVersion": 1,
+      "profile": "wan@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.dashscope-media",
+      "modelId": "wan3.0-video",
+      "operationId": "local.bgx.dashscope-media/wan3-extend",
+      "operationVersion": 1,
+      "profile": "wan@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.dashscope-media",
+      "modelId": "wan3.0-video-prime",
+      "operationId": "local.bgx.dashscope-media/wan3-extend",
+      "operationVersion": 1,
+      "profile": "wan@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.dashscope-media",
+      "modelId": "happywan",
+      "operationId": "local.bgx.dashscope-media/happywan-text",
+      "operationVersion": 1,
+      "profile": "happywan@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.dashscope-media",
+      "modelId": "happywan-prime",
+      "operationId": "local.bgx.dashscope-media/happywan-text",
+      "operationVersion": 1,
+      "profile": "happywan@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.dashscope-media",
+      "modelId": "happywan",
+      "operationId": "local.bgx.dashscope-media/happywan-first-frame",
+      "operationVersion": 1,
+      "profile": "happywan@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.dashscope-media",
+      "modelId": "happywan-prime",
+      "operationId": "local.bgx.dashscope-media/happywan-first-frame",
+      "operationVersion": 1,
+      "profile": "happywan@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.dashscope-media",
+      "modelId": "happywan",
+      "operationId": "local.bgx.dashscope-media/happywan-last-frame",
+      "operationVersion": 1,
+      "profile": "happywan@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.dashscope-media",
+      "modelId": "happywan-prime",
+      "operationId": "local.bgx.dashscope-media/happywan-last-frame",
+      "operationVersion": 1,
+      "profile": "happywan@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.dashscope-media",
+      "modelId": "happywan",
+      "operationId": "local.bgx.dashscope-media/happywan-first-last-frame",
+      "operationVersion": 1,
+      "profile": "happywan@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.dashscope-media",
+      "modelId": "happywan-prime",
+      "operationId": "local.bgx.dashscope-media/happywan-first-last-frame",
+      "operationVersion": 1,
+      "profile": "happywan@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.dashscope-media",
+      "modelId": "happywan",
+      "operationId": "local.bgx.dashscope-media/happywan-reference",
+      "operationVersion": 1,
+      "profile": "happywan@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.dashscope-media",
+      "modelId": "happywan-prime",
+      "operationId": "local.bgx.dashscope-media/happywan-reference",
+      "operationVersion": 1,
+      "profile": "happywan@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.dashscope-media",
+      "modelId": "happywan",
+      "operationId": "local.bgx.dashscope-media/happywan-edit",
+      "operationVersion": 1,
+      "profile": "happywan@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.dashscope-media",
+      "modelId": "happywan-prime",
+      "operationId": "local.bgx.dashscope-media/happywan-edit",
+      "operationVersion": 1,
+      "profile": "happywan@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.dashscope-media",
+      "modelId": "happywan",
+      "operationId": "local.bgx.dashscope-media/happywan-extend",
+      "operationVersion": 1,
+      "profile": "happywan@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.dashscope-media",
+      "modelId": "happywan-prime",
+      "operationId": "local.bgx.dashscope-media/happywan-extend",
+      "operationVersion": 1,
+      "profile": "happywan@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.minimax-media",
+      "modelId": "MiniMax-H3",
+      "operationId": "local.bgx.minimax-media/h3-text",
+      "operationVersion": 1,
+      "profile": "h3@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.seedance-video",
+      "modelId": "doubao-seedance-2-5-260628",
+      "operationId": "local.bgx.seedance-video/text",
+      "operationVersion": 1,
+      "profile": "seedance@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.seedance-video",
+      "modelId": "doubao-seedance-2-5-flash-261115",
+      "operationId": "local.bgx.seedance-video/text",
+      "operationVersion": 1,
+      "profile": "seedance@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.seedance-video",
+      "modelId": "doubao-seedance-2-5-260628",
+      "operationId": "local.bgx.seedance-video/first-frame",
+      "operationVersion": 1,
+      "profile": "seedance@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.seedance-video",
+      "modelId": "doubao-seedance-2-5-flash-261115",
+      "operationId": "local.bgx.seedance-video/first-frame",
+      "operationVersion": 1,
+      "profile": "seedance@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.seedance-video",
+      "modelId": "doubao-seedance-2-5-260628",
+      "operationId": "local.bgx.seedance-video/first-last-frame",
+      "operationVersion": 1,
+      "profile": "seedance@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.seedance-video",
+      "modelId": "doubao-seedance-2-5-flash-261115",
+      "operationId": "local.bgx.seedance-video/first-last-frame",
+      "operationVersion": 1,
+      "profile": "seedance@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.seedance-video",
+      "modelId": "doubao-seedance-2-5-260628",
+      "operationId": "local.bgx.seedance-video/reference",
+      "operationVersion": 2,
+      "profile": "seedance@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.seedance-video",
+      "modelId": "doubao-seedance-2-5-flash-261115",
+      "operationId": "local.bgx.seedance-video/reference",
+      "operationVersion": 2,
+      "profile": "seedance@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.seedance-video",
+      "modelId": "doubao-seedance-2-5-260628",
+      "operationId": "local.bgx.seedance-video/edit",
+      "operationVersion": 2,
+      "profile": "seedance@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.seedance-video",
+      "modelId": "doubao-seedance-2-5-flash-261115",
+      "operationId": "local.bgx.seedance-video/edit",
+      "operationVersion": 2,
+      "profile": "seedance@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.seedance-video",
+      "modelId": "doubao-seedance-2-5-260628",
+      "operationId": "local.bgx.seedance-video/extend",
+      "operationVersion": 2,
+      "profile": "seedance@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.seedance-video",
+      "modelId": "doubao-seedance-2-5-flash-261115",
+      "operationId": "local.bgx.seedance-video/extend",
+      "operationVersion": 2,
+      "profile": "seedance@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.wan22-s2v",
+      "modelId": "wan22-s2v-14b-video",
+      "operationId": "local.bgx.wan22-s2v/generate-video",
+      "operationVersion": 1,
+      "profile": "wan@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.independent.comfy-h3-continuum",
+      "modelId": "h3-continuum-driving-audio",
+      "operationId": "local.independent.comfy-h3-continuum/continuum-driving-audio",
+      "operationVersion": 1,
+      "profile": "h3@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.thirdparty.comfy-panorama-image",
+      "modelId": "panorama-ltx-2.3",
+      "operationId": "local.thirdparty.comfy-panorama-image/ltx-panorama",
+      "operationVersion": 1,
+      "profile": "ltx@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.thirdparty.kling4-omni",
+      "modelId": "kling-4.5-preview",
+      "operationId": "local.thirdparty.kling4-omni/kling45-video-text",
+      "operationVersion": 1,
+      "profile": "kling@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.thirdparty.kling4-omni",
+      "modelId": "kling-4.5-preview",
+      "operationId": "local.thirdparty.kling4-omni/kling45-video-first-frame",
+      "operationVersion": 1,
+      "profile": "kling@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.thirdparty.kling4-omni",
+      "modelId": "kling-4.5-preview",
+      "operationId": "local.thirdparty.kling4-omni/kling45-video-first-last-frame",
+      "operationVersion": 1,
+      "profile": "kling@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.thirdparty.kling4-omni",
+      "modelId": "kling-4.5-preview",
+      "operationId": "local.thirdparty.kling4-omni/kling45-video-draft",
+      "operationVersion": 1,
+      "profile": "kling@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.thirdparty.kling4-omni",
+      "modelId": "kling-4.0",
+      "operationId": "local.thirdparty.kling4-omni/kling4-video-text",
+      "operationVersion": 1,
+      "profile": "kling@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.thirdparty.kling4-omni",
+      "modelId": "kling-4.0-flash",
+      "operationId": "local.thirdparty.kling4-omni/kling4-video-text-flash",
+      "operationVersion": 1,
+      "profile": "kling@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.thirdparty.kling4-omni",
+      "modelId": "kling-4.0",
+      "operationId": "local.thirdparty.kling4-omni/kling4-video-first-frame",
+      "operationVersion": 1,
+      "profile": "kling@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.thirdparty.kling4-omni",
+      "modelId": "kling-4.0-flash",
+      "operationId": "local.thirdparty.kling4-omni/kling4-video-first-frame-flash",
+      "operationVersion": 1,
+      "profile": "kling@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.thirdparty.kling4-omni",
+      "modelId": "kling-4.0",
+      "operationId": "local.thirdparty.kling4-omni/kling4-video-first-last-frame",
+      "operationVersion": 1,
+      "profile": "kling@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.thirdparty.kling4-omni",
+      "modelId": "kling-4.0",
+      "operationId": "local.thirdparty.kling4-omni/kling4-video-last-frame",
+      "operationVersion": 1,
+      "profile": "kling@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.thirdparty.kling4-omni",
+      "modelId": "kling-4.0",
+      "operationId": "local.thirdparty.kling4-omni/kling4-video-keyframes",
+      "operationVersion": 1,
+      "profile": "kling@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.thirdparty.kling4-omni",
+      "modelId": "kling-4.0",
+      "operationId": "local.thirdparty.kling4-omni/kling4-video-multi-image",
+      "operationVersion": 1,
+      "profile": "kling@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.thirdparty.kling4-omni",
+      "modelId": "kling-4.0-flash",
+      "operationId": "local.thirdparty.kling4-omni/kling4-video-multi-image-flash",
+      "operationVersion": 1,
+      "profile": "kling@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.thirdparty.kling4-omni",
+      "modelId": "kling-4.0",
+      "operationId": "local.thirdparty.kling4-omni/kling4-video-omni",
+      "operationVersion": 1,
+      "profile": "kling@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.thirdparty.kling4-omni",
+      "modelId": "kling-4.0-flash",
+      "operationId": "local.thirdparty.kling4-omni/kling4-video-omni-flash",
+      "operationVersion": 1,
+      "profile": "kling@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.thirdparty.kling4-omni",
+      "modelId": "kling-4.0",
+      "operationId": "local.thirdparty.kling4-omni/kling4-video-edit",
+      "operationVersion": 1,
+      "profile": "kling@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.thirdparty.kling4-omni",
+      "modelId": "kling-4.0-flash",
+      "operationId": "local.thirdparty.kling4-omni/kling4-video-edit-flash",
+      "operationVersion": 1,
+      "profile": "kling@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.thirdparty.runninghub-h3-all",
+      "modelId": "runninghub-h3-r2v-turbo-dynamic",
+      "operationId": "local.thirdparty.runninghub-h3-all/r2v-turbo",
+      "operationVersion": 2,
+      "profile": "h3@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.thirdparty.runninghub-h3-all",
+      "modelId": "runninghub-h3-r2v-dynamic",
+      "operationId": "local.thirdparty.runninghub-h3-all/r2v-native",
+      "operationVersion": 2,
+      "profile": "h3@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.thirdparty.runninghub-h3-all",
+      "modelId": "runninghub-h3-r2v-soundtrack",
+      "operationId": "local.thirdparty.runninghub-h3-all/r2v-soundtrack",
+      "operationVersion": 2,
+      "profile": "h3@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.thirdparty.runninghub-h3-all",
+      "modelId": "h3.fl2va.s20",
+      "operationId": "local.thirdparty.runninghub-h3-all/fl2va",
+      "operationVersion": 2,
+      "profile": "h3@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.thirdparty.runninghub-h3-all",
+      "modelId": "h3.i2v.turbo",
+      "operationId": "local.thirdparty.runninghub-h3-all/i2v",
+      "operationVersion": 2,
+      "profile": "h3@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.thirdparty.runninghub-h3-dynamic",
+      "modelId": "runninghub-h3-r2v-turbo-dynamic",
+      "operationId": "local.thirdparty.runninghub-h3-dynamic/reference-video",
+      "operationVersion": 1,
+      "profile": "h3@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.thirdparty.comfy-panorama-image",
+      "modelId": "panorama-h3-studio-video",
+      "operationId": "local.thirdparty.comfy-panorama-image/h3-studio-video",
+      "operationVersion": 1,
+      "profile": "h3@1"
+    },
+    {
+      "source": "relay",
+      "videoProfile": "happywan",
+      "profile": "happywan@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.seedance-video",
+      "modelId": "doubao-seedance-2-6-261215",
+      "operationId": "local.bgx.seedance-video/v26-text",
+      "operationVersion": 1,
+      "profile": "seedance@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.seedance-video",
+      "modelId": "doubao-seedance-2-6-261215",
+      "operationId": "local.bgx.seedance-video/v26-first-frame",
+      "operationVersion": 1,
+      "profile": "seedance@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.seedance-video",
+      "modelId": "doubao-seedance-2-6-261215",
+      "operationId": "local.bgx.seedance-video/v26-first-last-frame",
+      "operationVersion": 1,
+      "profile": "seedance@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.seedance-video",
+      "modelId": "doubao-seedance-2-6-261215",
+      "operationId": "local.bgx.seedance-video/v26-reference",
+      "operationVersion": 2,
+      "profile": "seedance@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.seedance-video",
+      "modelId": "doubao-seedance-2-6-261215",
+      "operationId": "local.bgx.seedance-video/v26-edit",
+      "operationVersion": 2,
+      "profile": "seedance@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.seedance-video",
+      "modelId": "doubao-seedance-2-6-261215",
+      "operationId": "local.bgx.seedance-video/v26-extend",
+      "operationVersion": 2,
+      "profile": "seedance@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.seedance-video",
+      "modelId": "doubao-seedance-2-6-flash-261215",
+      "operationId": "local.bgx.seedance-video/v26-flash-text",
+      "operationVersion": 1,
+      "profile": "seedance@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.seedance-video",
+      "modelId": "doubao-seedance-2-6-flash-261215",
+      "operationId": "local.bgx.seedance-video/v26-flash-first-frame",
+      "operationVersion": 1,
+      "profile": "seedance@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.seedance-video",
+      "modelId": "doubao-seedance-2-6-flash-261215",
+      "operationId": "local.bgx.seedance-video/v26-flash-first-last-frame",
+      "operationVersion": 1,
+      "profile": "seedance@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.seedance-video",
+      "modelId": "doubao-seedance-2-6-flash-261215",
+      "operationId": "local.bgx.seedance-video/v26-flash-reference",
+      "operationVersion": 2,
+      "profile": "seedance@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.seedance-video",
+      "modelId": "doubao-seedance-2-6-flash-261215",
+      "operationId": "local.bgx.seedance-video/v26-flash-edit",
+      "operationVersion": 2,
+      "profile": "seedance@1"
+    },
+    {
+      "source": "installed",
+      "pluginId": "local.bgx.seedance-video",
+      "modelId": "doubao-seedance-2-6-flash-261215",
+      "operationId": "local.bgx.seedance-video/v26-flash-extend",
+      "operationVersion": 2,
+      "profile": "seedance@1"
+    }
+  ],
+  "methods": [
+    {
+      "profile": "generic@1",
+      "modes": [
+        "text_to_video",
+        "image_to_video",
+        "first_last_frame",
+        "last_frame_only",
+        "multi_image_to_video",
+        "reference_to_video",
+        "editor_to_video"
+      ],
+      "content": {
+        "stableId": "builtin:video-multi-reference-content"
+      },
+      "format": {
+        "stableId": "builtin:generic-video-prompt-writing"
+      }
+    },
+    {
+      "profile": "h3@1",
+      "modes": [
+        "text_to_video",
+        "image_to_video",
+        "first_last_frame",
+        "last_frame_only",
+        "multi_image_to_video",
+        "reference_to_video",
+        "editor_to_video"
+      ],
+      "content": {
+        "stableId": "builtin:h3-multi-reference-content"
+      },
+      "format": {
+        "stableId": "builtin:h3-prompt-writing"
+      }
+    },
+    {
+      "profile": "seedance@1",
+      "modes": [
+        "video_edit",
+        "video_extend",
+        "text_to_video",
+        "image_to_video",
+        "first_last_frame",
+        "last_frame_only",
+        "multi_image_to_video",
+        "reference_to_video"
+      ],
+      "content": {
+        "stableId": "builtin:seedance-multi-reference-content"
+      },
+      "format": {
+        "stableId": "builtin:seedance-prompt-writing"
+      }
+    },
+    {
+      "profile": "wan@1",
+      "modes": [
+        "text_to_video",
+        "image_to_video",
+        "first_last_frame",
+        "reference_to_video",
+        "video_edit",
+        "video_extend"
+      ],
+      "content": {
+        "stableId": "builtin:wan-multi-reference-content"
+      },
+      "format": {
+        "stableId": "builtin:wan-prompt-writing"
+      }
+    },
+    {
+      "profile": "ltx@1",
+      "modes": [
+        "text_to_video",
+        "image_to_video",
+        "first_last_frame"
+      ],
+      "content": {
+        "stableId": "builtin:ltx-2-5-prompt-writing"
+      },
+      "format": {
+        "stableId": "builtin:ltx-2-5-prompt-writing"
+      }
+    },
+    {
+      "profile": "kling@1",
+      "modes": [
+        "text_to_video",
+        "image_to_video",
+        "first_last_frame",
+        "last_frame_only",
+        "multi_image_to_video",
+        "reference_to_video",
+        "video_edit"
+      ],
+      "content": {
+        "stableId": "builtin:kling-multi-reference-content"
+      },
+      "format": {
+        "stableId": "builtin:kling-prompt-writing"
+      }
+    },
+    {
+      "profile": "happywan@1",
+      "modes": [
+        "text_to_video",
+        "image_to_video",
+        "first_last_frame",
+        "last_frame_only",
+        "reference_to_video",
+        "video_edit",
+        "video_extend"
+      ],
+      "content": {
+        "stableId": "builtin:happywan-multi-reference-content"
+      },
+      "format": {
+        "stableId": "builtin:happywan-prompt-writing"
+      }
+    }
+  ]
+}
