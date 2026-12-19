@@ -244,6 +244,7 @@ fn video_request(
     }))
     .map_err(|error| OptimizeError::new("OPTIMIZE_METHOD_INVALID", error.to_string()))?;
     let templates = [
+        crate::video_run::ROUND_TEMPLATE,
         "video-content-optimize",
         "video-content-review",
         "video-expression",

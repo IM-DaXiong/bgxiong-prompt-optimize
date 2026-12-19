@@ -8,7 +8,8 @@ use crate::template::{parse_declaration, render_request, unpack_rules, Encoding,
 use crate::text_port::OutputRoundOptions;
 use crate::{error_codes, FrozenSkillBytes, OptimizeError, TextCall, TextCompleter, TextMessage, TextReply};
 
-pub const ROUND_TEMPLATE: &str = "video-optimize-round-v2";
+pub const ROUND_TEMPLATE: &str = "video-optimize-round-v3";
+pub const V2_ROUND_TEMPLATE: &str = "video-optimize-round-v2";
 pub const LEGACY_ROUND_TEMPLATE: &str = "video-optimize-round";
 pub const REWRITE_TEMPLATE: &str = "video-rewrite-round";
 
@@ -201,6 +202,12 @@ impl<C: TextCompleter> TextCompleter for RoundCompleter<'_, C> {
                 adapter_effort: self.policy.adapter_effort.as_deref(),
             })?
         };
+        if self.task == ROUND_TEMPLATE {
+            self.previous = serde_json::from_str::<Value>(&reply.content).ok()
+                .and_then(|value| value["body"].as_str().filter(|b| !b.trim().is_empty())
+                    .map(|body| json!({"previousBody":body})));
+            return Ok(reply);
+        }
         self.previous = match serde_json::from_str::<Value>(&reply.content) {
             Ok(value) => Some(json!({
                 "previousBody": value["body"], "previousArtifacts": value["artifacts"], "feedback": value["feedback"],

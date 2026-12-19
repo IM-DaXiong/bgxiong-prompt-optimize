@@ -92,9 +92,13 @@ export default function App() {
   const [softNow, setSoftNow] = useState(() => Date.now());
   const running = useRef(false);
   const cancelled = useRef(false);
+  const runNumber = useRef(0);
+  const priorResult = useRef("");
+  const lastCancelledJob = useRef<string | null>(null);
   const activeJobId = useRef<string | null>(null);
   const softLoading = useRef<SoftLoadingState>({ stage: "", receivedChars: 0 });
   const selected = targets.find(target => target.targetId === targetId);
+  const videoPreview = busy && selected?.kind === "video";
   const legacyHost = targetId === "image/general" ? IMAGE_HOST : targetId === "literary/general" ? LITERARY_HOST : null;
   const savedServiceMatches = saved?.providerKind === settings?.providerKind
     && (saved?.baseUrl ?? "") === settings?.baseUrl
@@ -102,14 +106,14 @@ export default function App() {
 
   useEffect(() => {
     const unlistenStarted = listen<string>("optimize-started", event => {
-      if (running.current) {
+      if (running.current && !cancelled.current && event.payload !== lastCancelledJob.current) {
         setJobId(event.payload);
         activeJobId.current = event.payload;
       }
     });
     const unlistenStream = listen<OptimizeStreamEvent>("optimize-stream", event => {
       const payload = event.payload;
-      if (!running.current) return;
+      if (!running.current || cancelled.current || payload.jobId === lastCancelledJob.current) return;
       // Accept the first job id if optimize-started raced behind early stream events.
       if (!activeJobId.current) {
         activeJobId.current = payload.jobId;
@@ -197,6 +201,8 @@ export default function App() {
       setSettings(emptyConfig);
       return;
     }
+    const run = ++runNumber.current;
+    priorResult.current = resultText;
     running.current = true;
     cancelled.current = false;
     activeJobId.current = null;
@@ -229,32 +235,39 @@ export default function App() {
           targetId, sourcePrompt: source, expectedMethodDigest: selected.methodDigest ?? undefined,
         })).optimizedPrompt;
       }
-      if (!cancelled.current) {
+      if (run === runNumber.current && !cancelled.current) {
         setResultText(next);
         setStreamStatus(null);
         softLoading.current = { stage: "", receivedChars: 0 };
       }
     } catch (err) {
-      if (!cancelled.current) {
+      if (run === runNumber.current && !cancelled.current) {
+        if (selected.kind === "video") setResultText(priorResult.current);
         setError(api.errorMessage(err));
         setStreamStatus(null);
         softLoading.current = { stage: "", receivedChars: 0 };
       }
     } finally {
-      running.current = false;
-      activeJobId.current = null;
-      setBusy(false);
-      setJobId(null);
+      if (run === runNumber.current) {
+        running.current = false;
+        activeJobId.current = null;
+        setBusy(false);
+        setJobId(null);
+      }
     }
   }
 
   async function onCancel() {
     const id = jobId ?? activeJobId.current;
     if (!id) return;
+    const run = runNumber.current;
     cancelled.current = true;
+    if (selected?.kind === "video") setResultText(priorResult.current);
     setStreamStatus("正在取消…");
     try {
       await api.cancelOptimize(id);
+      lastCancelledJob.current = id;
+      if (run !== runNumber.current) return;
       setError("已取消优化。");
       setStreamStatus(null);
       softLoading.current = { stage: "", receivedChars: 0 };
@@ -263,7 +276,11 @@ export default function App() {
       setBusy(false);
       setJobId(null);
     } catch (err) {
-      setError(api.errorMessage(err));
+      if (run === runNumber.current) {
+        cancelled.current = false;
+        setStreamStatus(null);
+        setError(api.errorMessage(err));
+      }
     }
   }
 
@@ -443,11 +460,12 @@ export default function App() {
         <section className="pane" aria-busy={busy}>
           <div className="pane-heading">
             <label htmlFor="prompt-result">优化后的提示词</label>
-            <Btn type="button" variant="secondary" disabled={!resultText.trim()}
+            <Btn type="button" variant="secondary" disabled={videoPreview || !resultText.trim()}
               onClick={() => void onCopy()}>{copied ? "已复制" : "复制"}</Btn>
           </div>
           <div className="ui-edge-resize-shell__body prompt-editor">
             <textarea id="prompt-result" className="ui-edit-textarea" value={resultText}
+              disabled={videoPreview}
               onChange={event => { setResultText(event.target.value); setCopied(false); }}
               spellCheck={false} />
           </div>

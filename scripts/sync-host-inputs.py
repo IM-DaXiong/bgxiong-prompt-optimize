@@ -23,6 +23,7 @@ TEMPLATES = (
     "video-expression-review", "lyric-source-understanding", "shared",
 )
 METHODS = (
+    "kling-prompt-writing", "happywan-prompt-writing",
     "generic-video-prompt-writing", "h3-image-prompt-writing", "h3-prompt-writing",
     "ltx-2-5-prompt-writing", "qwen-image-2-1-prompt-writing",
     "seedance-prompt-writing", "seedream-5-5-prompt-writing", "wan-prompt-writing",
@@ -157,7 +158,7 @@ def main():
     ])
     rule_commits = {}
     for kind, revision, tasks in (
-        ("video", args.video_rules_revision, ("video-optimize-round", "video-optimize-round-v2", "video-rewrite-round")),
+        ("video", args.video_rules_revision, ("video-optimize-round", "video-optimize-round-v2", "video-optimize-round-v3", "video-rewrite-round")),
         ("text", args.text_rules_revision, ("text-prompt-optimize",)),
         ("image", args.image_rules_revision, ("image-prompt-optimize", "image-prompt-optimize-round")),
     ):

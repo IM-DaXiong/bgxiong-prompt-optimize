@@ -30,6 +30,10 @@ use crate::video_job::{
     VideoExpressionRejected, VideoExpressionRequest, VideoExpressionResult,
 };
 
+#[path = "single_body.rs"]
+mod single_body;
+pub use single_body::cite_templates;
+
 #[path = "stage_schema.rs"]
 mod stage_schema;
 
@@ -512,8 +516,14 @@ pub fn run_video_optimize<C: TextCompleter>(
     if request.capacity.as_ref().is_some_and(crate::capacity::CapacityContext::assess) {
         artifact_schema["properties"]["capacity"] = crate::capacity::schema();
     }
+    let single = request.templates.contains_key(ROUND_TEMPLATE);
+    if single && (request.templates.contains_key(video_round::V2_ROUND_TEMPLATE) ||
+        request.templates.contains_key(LEGACY_ROUND_TEMPLATE)) {
+        return Err(OptimizeError::new(error_codes::INTERNAL_PROMPT_CONFIG,"mixed video round generations"));
+    }
+    if single { single_body::relation_schema(&mut artifact_schema); }
     let response_schema = crate::optimization::response_schema_with_artifacts(Some(&artifact_schema));
-    let expression_context = json!({
+    let mut expression_context = json!({
         "sourceText": request.source_text,
         "speakerVoiceBinding": voice_offer,
         "changeRequest": request.change_request,
@@ -535,15 +545,19 @@ pub fn run_video_optimize<C: TextCompleter>(
         "expansionPolicy": request.expansion_policy,
         "negativeContext": request.negative_context,
     });
-    let configured = [ROUND_TEMPLATE, LEGACY_ROUND_TEMPLATE].into_iter()
+    let mut content_view = mother_context.as_ref().map(|(bind, _)|
+        bgx_video_prompt_contract::project_mother_input(&bind.task_context));
+    if single {
+        single_body::prepare(&request, &target, &references, &mut expression_context, &mut content_view)?;
+    }
+    let configured = [ROUND_TEMPLATE, video_round::V2_ROUND_TEMPLATE, LEGACY_ROUND_TEMPLATE].into_iter()
         .find_map(|task| request.templates.get(task).map(|material| (task, material)))
         .map(|(task, material)| {
         RoundCompleter::new(
             completer,
             task,
             material,
-            mother_context.as_ref().map(|(bind, _)|
-                bgx_video_prompt_contract::project_mother_input(&bind.task_context)),
+            content_view,
             expression_context.clone(),
             request.capacity.as_ref(),
         )
@@ -619,6 +633,22 @@ pub fn run_video_optimize<C: TextCompleter>(
     } else {
         return Ok(body_only_video_result(round.body, round.optimization));
     };
+    if single {
+        let closed = bgx_video_prompt_contract::ProjectionClosedSet::new(&mother, &target)
+            .with_expansion_policy(request.expansion_policy.clone())
+            .with_negative_context(request.negative_context.clone())
+            .with_speaker_voice_binding(projector.speaker_voice_reference_use_ids(&target, &inventory),
+                request.identity_locks.iter().filter(|lock| !lock.token.is_empty()).map(|lock| lock.subject_id.clone()).collect());
+        let mut result = body_only_video_result(round.body, round.optimization);
+        if let Some(draft) = single_body::relations(raw["artifacts"]["expression"].clone(),
+            result.final_prompt.as_deref().unwrap_or_default(), &numbers, &closed) {
+            if let Ok(document) = bgx_video_prompt_contract::expanded_document(&mother, &draft, request.expansion_policy.as_ref()) {
+                result.mother = Some(document);
+                result.draft = Some(draft);
+            }
+        }
+        return Ok(result);
+    }
     let expression_template = request
         .templates
         .get(STAGE_EXPRESSION)

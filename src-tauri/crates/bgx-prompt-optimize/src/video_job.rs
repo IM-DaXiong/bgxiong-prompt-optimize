@@ -475,7 +475,7 @@ pub fn parse_expression_reply(
     parse_numbered_expression_reply(raw, closed, None)
 }
 
-fn parse_numbered_expression_reply(
+pub(crate) fn parse_numbered_expression_reply(
     raw: &str,
     closed: &ProjectionClosedSet,
     numbers: Option<&ReferenceNumbers>,

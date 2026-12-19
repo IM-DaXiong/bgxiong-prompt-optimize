@@ -800,8 +800,8 @@ fn external_round_contract_and_draft_are_sent_once() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../bgx-internal-prompts/resources/internal-prompt-skills");
     let paths = [
-        "video-optimize-round-v2/request.json", "video-optimize-round-v2/policy.json",
-        "video-optimize-round-v2/round.zh.md", "video-optimize-round-v2/capacity.zh.md",
+        "video-optimize-round-v3/request.json", "video-optimize-round-v3/policy.json",
+        "video-optimize-round-v3/round.zh.md", "video-optimize-round-v3/capacity.zh.md",
         "shared/request-guidance.zh.md",
         "shared/context-heading.zh.md", "shared/output-heading.zh.md",
         "video-expression/SKILL.md", "video-content-optimize/SKILL.md",
@@ -836,8 +836,8 @@ fn incomplete_first_round_json_retries_within_declared_budget() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../bgx-internal-prompts/resources/internal-prompt-skills");
     let paths = [
-        "video-optimize-round-v2/request.json", "video-optimize-round-v2/policy.json",
-        "video-optimize-round-v2/round.zh.md", "video-optimize-round-v2/capacity.zh.md",
+        "video-optimize-round-v3/request.json", "video-optimize-round-v3/policy.json",
+        "video-optimize-round-v3/round.zh.md", "video-optimize-round-v3/capacity.zh.md",
         "shared/request-guidance.zh.md",
         "shared/context-heading.zh.md", "shared/output-heading.zh.md",
         "video-expression/SKILL.md", "video-content-optimize/SKILL.md",
@@ -860,5 +860,79 @@ fn incomplete_first_round_json_retries_within_declared_budget() {
     assert!(result.final_prompt.is_some());
     assert_eq!(completer.calls.len(), 2);
     let second = completer.calls[1].contents.join("\n");
-    assert!(second.contains("上一轮回复不是完整可解析的 JSON 对象"));
+    assert!(!second.contains("上一轮回复不是完整可解析的 JSON 对象"));
+}
+
+#[test]
+fn single_body_across_every_target_and_mode() {
+    use bgx_prompt_optimize::template::{freeze_from_files, pack_rules, Language};
+    use bgx_prompt_optimize::video_run::ROUND_TEMPLATE;
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../bgx-internal-prompts/resources/internal-prompt-skills");
+    let paths = [
+        "video-optimize-round-v3/request.json", "video-optimize-round-v3/policy.json",
+        "video-optimize-round-v3/round.zh.md", "video-optimize-round-v3/capacity.zh.md",
+        "shared/request-guidance.zh.md",
+        "shared/context-heading.zh.md", "shared/output-heading.zh.md",
+        "video-expression/SKILL.md", "video-content-optimize/SKILL.md",
+    ];
+    let files = paths.into_iter().map(|path|
+        (path.to_owned(), std::fs::read_to_string(root.join(path)).unwrap())
+    ).collect();
+    let rules = pack_rules(&freeze_from_files(Language::Zh, &[ROUND_TEMPLATE], &files).unwrap()).unwrap();
+
+    let registry = bgx_prompt_optimize::production_registry().unwrap();
+    let mut cases = 0;
+    for target in registry.identities() {
+        let name=target.default_method_name.unwrap_or("ltx-2-5-prompt-writing");
+        let method_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../resources/builtin-agent-skills").join(name);
+        let body_method = std::fs::read_to_string(method_dir.join("references/video-body.md")).unwrap();
+        let mut resources = BTreeMap::new();
+        for path in ["SKILL.md", "references/video-body.md", "references/video-cites.json"] {
+            resources.insert(path.to_owned(),std::fs::read(method_dir.join(path)).unwrap());
+        }
+        let skill=FrozenSkillBytes {
+            stable_id:format!("builtin:{name}"),
+            package_digest:bgx_agent_skills_core::digest::package_digest(resources.iter().map(|(p,b)|(p.as_str(),b.as_slice()))),
+            body:String::from_utf8(resources["SKILL.md"].clone()).unwrap(),resources
+        };
+        for mode in target.input_modes {
+            let ids: Vec<_> = (0..mode.required_media.len()).map(|i|format!("asset-{i}")).collect();
+            let keys: Vec<_> = ids.iter().map(String::as_str).collect();
+            let rows: Vec<_> = mode.required_media.iter().zip(&ids).map(|(kind,id)|{
+                let mut row = image_row(id,1);
+                row.media_kind = kind.to_string();
+                row
+            }).collect();
+
+            let body = "  甲说：“别动”。🙂  ";
+            let mut expression: serde_json::Value = serde_json::from_str(VALID_EXPRESSION_REPLY).unwrap();
+            expression["lines"][0].as_object_mut().unwrap().remove("text");
+            expression["lines"][0]["paragraph"] = 1.into();
+            let mut reply = serde_json::json!({"body":body,"passed":true,"continue":false,"feedback":"",
+                "artifacts":{"mother":serde_json::from_str::<serde_json::Value>(MOTHER_AUTHOR_REPLY).unwrap(),"expression":expression}});
+            for valid in [true,false] {
+                if !valid {reply["artifacts"]["expression"]["lines"][0]["text"]="wrong copy".into();}
+                let mut model=RecordingCompleter::new(vec![ok_reply(&reply.to_string(),"stop")]);
+                let mut request = optimize_case(target.profile_id,target.profile_version,mode.id,&keys,rows.clone());
+                request.format_method=skill.clone();
+                request.method.package_digest = skill.package_digest.clone();
+                request.method.stable_id = skill.stable_id.clone();
+                request.templates.insert(ROUND_TEMPLATE.into(),rules.clone());
+                let out=run_video_optimize(request,&mut model).unwrap();
+                assert_eq!(out.final_prompt.as_deref(),Some(body));
+                assert_eq!(out.draft.is_some(),valid,"{}",target.key());
+                assert_eq!(model.calls.len(),1);
+                let outbound=model.calls[0].contents.join("\n");
+                assert_eq!(outbound.matches(body_method.lines().next().unwrap()).count(),1);
+                assert!(!outbound.contains("bgx-max-model-requests"));
+                let item=&model.calls[0].schema.as_ref().unwrap()["properties"]["artifacts"]["properties"]["expression"]["properties"]["lines"]["items"];
+                assert!(item["properties"].get("text").is_none());
+                assert_eq!(item["properties"]["paragraph"]["minimum"],1);
+            }
+            cases+=1;
+        }
+    }
+    assert_eq!(cases,45);
 }
