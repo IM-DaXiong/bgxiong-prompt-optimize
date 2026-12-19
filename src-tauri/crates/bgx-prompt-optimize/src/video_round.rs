@@ -201,9 +201,14 @@ impl<C: TextCompleter> TextCompleter for RoundCompleter<'_, C> {
                 adapter_effort: self.policy.adapter_effort.as_deref(),
             })?
         };
-        self.previous = serde_json::from_str::<Value>(&reply.content).ok().map(|value| json!({
-            "previousBody": value["body"], "previousArtifacts": value["artifacts"], "feedback": value["feedback"],
-        }));
+        self.previous = match serde_json::from_str::<Value>(&reply.content) {
+            Ok(value) => Some(json!({
+                "previousBody": value["body"], "previousArtifacts": value["artifacts"], "feedback": value["feedback"],
+            })),
+            Err(_) => Some(json!({
+                "feedback": "上一轮回复不是完整可解析的 JSON 对象，或缺少非空 body。请按本次 schema 重新提交完整结果，根对象必须完整闭合。",
+            })),
+        };
         Ok(reply)
     }
 }

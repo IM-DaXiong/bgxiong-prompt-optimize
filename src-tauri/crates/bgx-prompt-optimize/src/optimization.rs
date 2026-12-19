@@ -8,6 +8,8 @@ use crate::FrozenSkillBytes;
 
 const MAX_MODEL_REQUESTS: u8 = 10;
 const REQUEST_LIMIT_KEY: &str = "bgx-max-model-requests";
+const INCOMPLETE_JSON_FEEDBACK: &str =
+    "上一轮回复不是完整可解析的 JSON 对象，或缺少非空 body。请按本次 schema 重新提交完整结果，根对象必须完整闭合。";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -138,6 +140,11 @@ pub fn execute_until<'a>(
                 })
                 .to_string()),
             });
+        } else if !feedback.is_empty() {
+            messages.push(TextMessage {
+                role: "user".into(),
+                content: json!(json!({ "feedback": feedback }).to_string()),
+            });
         }
         completer.complete_once(TextCall {
             messages,
@@ -223,6 +230,15 @@ pub(crate) fn execute_rounds<'a, C: TextCompleter>(
             Err(error) => {
                 if error.code == error_codes::OPTIMIZE_CANCELLED {
                     return Err(error);
+                }
+                // A malformed first draft is not a finished optimize. Use the remaining
+                // declared rounds instead of inventing a body or closing the JSON.
+                if latest.is_none()
+                    && error.code == error_codes::IMAGE_PROMPT_OUTPUT_INVALID
+                    && requests < request_limit
+                {
+                    feedback = INCOMPLETE_JSON_FEEDBACK.to_owned();
+                    continue;
                 }
                 let Some((body, reply)) = latest else {
                     return Err(error);
@@ -512,5 +528,56 @@ mod tests {
             error_codes::OPTIMIZE_CANCELLED
         );
         assert_eq!(model.calls, 0);
+    }
+
+    #[test]
+    fn incomplete_json_uses_remaining_rounds_and_never_invents_a_body() {
+        struct Replies { calls: usize, fail_until: usize }
+        impl TextCompleter for Replies {
+            fn complete(&mut self, call: TextCall) -> Result<TextReply, OptimizeError> {
+                self.calls += 1;
+                if self.calls > 1 {
+                    let previous: Value = serde_json::from_str(
+                        call.messages.last().unwrap().content.as_str().unwrap(),
+                    ).unwrap();
+                    assert_eq!(previous["feedback"], INCOMPLETE_JSON_FEEDBACK);
+                    assert!(previous.get("previousBody").is_none());
+                }
+                let content = if self.calls <= self.fail_until {
+                    // Same shape as the 2026-12-20 video optimize reply: valid fields, missing root '}'.
+                    let mut raw = r#"{"body":"完整正文","passed":false,"continue":true,"feedback":"再核一轮","artifacts":{"capacity":{"handoffStates":["末态"]}}}"#.to_owned();
+                    raw.pop();
+                    raw
+                } else {
+                    json!({
+                        "body": "完整正文",
+                        "passed": true,
+                        "continue": false,
+                        "feedback": "",
+                    }).to_string()
+                };
+                Ok(TextReply { content, finish_reason: Some("stop".into()), raw_json: None })
+            }
+        }
+
+        let mut recovered = Replies { calls: 0, fail_until: 1 };
+        let result = execute(call(), Some(&skill("3")), &mut recovered).unwrap();
+        assert_eq!(recovered.calls, 2);
+        assert_eq!(result.body, "完整正文");
+        assert_eq!(result.optimization.requests, 2);
+
+        let mut exhausted = Replies { calls: 0, fail_until: 3 };
+        let err = execute(call(), Some(&skill("3")), &mut exhausted).unwrap_err();
+        assert_eq!(exhausted.calls, 3);
+        assert_eq!(err.code, error_codes::IMAGE_PROMPT_OUTPUT_INVALID);
+        let raw = err.raw_reply.as_deref().expect("invalid reply is preserved");
+        assert!(serde_json::from_str::<Value>(raw).is_err());
+
+        let mut single = Replies { calls: 0, fail_until: 1 };
+        assert_eq!(
+            execute(call(), Some(&skill("1")), &mut single).unwrap_err().code,
+            error_codes::IMAGE_PROMPT_OUTPUT_INVALID
+        );
+        assert_eq!(single.calls, 1);
     }
 }

@@ -354,7 +354,11 @@ impl ImageRoundTemplate {
         context: &Value,
         state: RoundState<'_>,
     ) -> Result<Vec<TextMessage>, OptimizeError> {
-        let previous = state.previous.map(|(body, _)| json!({"previousBody": body, "feedback": state.feedback}));
+        let previous = match state.previous {
+            Some((body, _)) => Some(json!({"previousBody": body, "feedback": state.feedback})),
+            None if !state.feedback.is_empty() => Some(json!({"feedback": state.feedback})),
+            None => None,
+        };
         let mut context = context.clone();
         context["roundState"] = json!({"round": state.round, "minRounds": state.minimum, "maxRounds": state.limit});
         context["previousRound"] = json!(previous);

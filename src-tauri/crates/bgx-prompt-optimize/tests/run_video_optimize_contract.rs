@@ -828,3 +828,37 @@ fn external_round_contract_and_draft_are_sent_once() {
     assert_eq!(outbound.matches("# 本次请求的共同约定").count(), 1);
     assert!(!outbound.contains("outputTokenBudget"));
 }
+
+#[test]
+fn incomplete_first_round_json_retries_within_declared_budget() {
+    use bgx_prompt_optimize::template::{freeze_from_files, pack_rules, Language};
+    use bgx_prompt_optimize::video_run::ROUND_TEMPLATE;
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../bgx-internal-prompts/resources/internal-prompt-skills");
+    let paths = [
+        "video-optimize-round-v2/request.json", "video-optimize-round-v2/policy.json",
+        "video-optimize-round-v2/round.zh.md", "video-optimize-round-v2/capacity.zh.md",
+        "shared/request-guidance.zh.md",
+        "shared/context-heading.zh.md", "shared/output-heading.zh.md",
+        "video-expression/SKILL.md", "video-content-optimize/SKILL.md",
+    ];
+    let files = paths.into_iter().map(|path|
+        (path.to_owned(), std::fs::read_to_string(root.join(path)).unwrap())
+    ).collect();
+    let rules = pack_rules(&freeze_from_files(Language::Zh, &[ROUND_TEMPLATE], &files).unwrap()).unwrap();
+    let mut request = optimize_case("generic", 1, "text_to_video", &[], Vec::new());
+    request.templates.insert(ROUND_TEMPLATE.into(), rules);
+    let valid = round_reply(MOTHER_AUTHOR_REPLY, VALID_EXPRESSION_REPLY).unwrap();
+    let mut truncated = valid.content.clone();
+    truncated.pop();
+    assert!(serde_json::from_str::<serde_json::Value>(&truncated).is_err());
+    let mut completer = RecordingCompleter::new(vec![
+        ok_reply(&truncated, "stop"),
+        Ok(valid),
+    ]);
+    let result = run_video_optimize(request, &mut completer).expect("second round supplies a complete object");
+    assert!(result.final_prompt.is_some());
+    assert_eq!(completer.calls.len(), 2);
+    let second = completer.calls[1].contents.join("\n");
+    assert!(second.contains("上一轮回复不是完整可解析的 JSON 对象"));
+}
