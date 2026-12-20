@@ -243,7 +243,7 @@ pub fn run_video_rewrite(
     video: Option<(&CapacityContext, &str)>,
     model: &mut impl TextCompleter,
 ) -> Result<crate::optimization::OptimizationResult, OptimizeError> {
-    let method = input.skill.map(crate::image_job::compose_selected_method).transpose()?;
+    let method = input.skill.map(super::single_body::rewrite_method).transpose()?;
     let (target, media) = input.target.unzip();
     let expression = json!({
         "sourceText": input.source,
@@ -269,4 +269,35 @@ pub fn run_video_rewrite(
         &mut model,
         capacity,
     )
+}
+
+#[test]
+fn canvas_rewrite_uses_only_verified_body_and_cites() {
+    let mut skill = FrozenSkillBytes {
+        stable_id: "builtin:test".into(),
+        package_digest: String::new(),
+        body: "legacy instructions".into(),
+        resources: BTreeMap::from([
+            ("references/video-body.md".into(), b"shot rules".to_vec()),
+            ("references/video-cites.json".into(), br#"{"schemaVersion":1,"profile":"test@1","templates":{"image":"<Picture {n}>"},"imageIncludesFrames":false}"#.to_vec()),
+            ("references/base-en.txt".into(), b"legacy duplicate".to_vec()),
+        ]),
+    };
+    let digest = |s: &FrozenSkillBytes| bgx_agent_skills_core::digest::package_digest(
+        std::iter::once(("SKILL.md", s.body.as_bytes()))
+            .chain(s.resources.iter().map(|(k, v)| (k.as_str(), v.as_slice()))),
+    );
+    skill.package_digest = digest(&skill);
+    let method = super::single_body::rewrite_method(&skill).unwrap();
+    assert_eq!(method.matches("shot rules").count(), 1);
+    assert!(method.contains("<Picture {n}>"));
+    assert!(!method.contains("legacy"));
+    skill.stable_id = "user:test".into();
+    assert!(super::single_body::rewrite_method(&skill).unwrap().contains("legacy duplicate"));
+    skill.stable_id = "builtin:test".into();
+    skill.resources.remove("references/base-en.txt");
+    assert!(super::single_body::rewrite_method(&skill).is_err());
+    skill.resources.remove("references/video-body.md");
+    skill.package_digest = digest(&skill);
+    assert!(super::single_body::rewrite_method(&skill).is_err());
 }

@@ -25,7 +25,7 @@ const METHOD: &str = "references/video-body.md";
 
 fn declaration(
     skill: &FrozenSkillBytes,
-    profile: &str,
+    profile: Option<&str>,
 ) -> Result<Option<Declaration>, OptimizeError> {
     let Some(bytes) = skill.resources.get(CITES) else {
         if skill.resources.contains_key(METHOD) {
@@ -35,7 +35,8 @@ fn declaration(
     };
     let d: Declaration = serde_json::from_slice(bytes).map_err(|_| invalid())?;
     if d.schema_version != 1
-        || d.profile != profile
+        || d.profile.trim().is_empty()
+        || profile.is_some_and(|expected| d.profile != expected)
         || d.templates.iter().any(|(kind, t)| {
             let literal = t.replace("{n}", "");
             !matches!(kind.as_str(), "image" | "video" | "audio")
@@ -53,11 +54,34 @@ fn declaration(
     Ok(Some(d))
 }
 
+fn body_method(skill: &FrozenSkillBytes) -> Result<&str, OptimizeError> {
+    skill.resources.get(METHOD)
+        .and_then(|v| std::str::from_utf8(v).ok())
+        .filter(|s| !s.trim().is_empty())
+        .ok_or_else(invalid)
+}
+
+// Canvas rewrites already resolved the frozen method against the adapter operation.
+// Only the declared single-body contract belongs in this request.
+pub(super) fn rewrite_method(skill: &FrozenSkillBytes) -> Result<String, OptimizeError> {
+    if skill.stable_id.starts_with("builtin:") {
+        crate::skill_material::verify_method_digest(skill)?;
+        if let Some(d) = declaration(skill, None)? {
+            return Ok(json!({
+                "formatMethod": body_method(skill)?,
+                "citeTemplates": d.templates,
+                "imageIncludesFrames": d.image_includes_frames,
+            }).to_string());
+        }
+    }
+    crate::image_job::compose_selected_method(skill)
+}
+
 pub fn cite_templates(
     skill: &FrozenSkillBytes,
     profile: &str,
 ) -> Result<Option<BTreeMap<String, String>>, OptimizeError> {
-    Ok(declaration(skill, profile)?.map(|d| d.templates))
+    Ok(declaration(skill, Some(profile))?.map(|d| d.templates))
 }
 
 /// Compress only the host's lossless raw line split. Keep unit identities,
@@ -107,7 +131,7 @@ pub(super) fn prepare(
 ) -> Result<(), OptimizeError> {
     let skill = &request.format_method;
     let profile = format!("{}@{}", target.profile_id, target.profile_version);
-    let decl = declaration(skill, &profile)?;
+    let decl = declaration(skill, Some(&profile))?;
     // Collapse host copies by frozen item id only. An unmatched row belongs to
     // a different source scope and must not be silently discarded.
     if let Some(ledger) = content.as_mut() {
@@ -157,12 +181,7 @@ pub(super) fn prepare(
         }
     }
     if let Some(d) = &decl {
-        let method = skill
-            .resources
-            .get(METHOD)
-            .and_then(|v| std::str::from_utf8(v).ok())
-            .filter(|s| !s.trim().is_empty())
-            .ok_or_else(invalid)?;
+        let method = body_method(skill)?;
         ctx["formatMethod"] = json!(method);
         ctx["citeTemplates"] = json!(d.templates);
         let first = refs.iter().any(|r| r.media_kind == "first_frame");
