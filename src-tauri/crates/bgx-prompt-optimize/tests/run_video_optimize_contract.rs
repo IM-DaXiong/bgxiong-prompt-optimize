@@ -801,7 +801,7 @@ fn external_round_contract_and_draft_are_sent_once() {
         .join("../bgx-internal-prompts/resources/internal-prompt-skills");
     let paths = [
         "video-optimize-round-v3/request.json", "video-optimize-round-v3/policy.json",
-        "video-optimize-round-v3/round.zh.md", "video-optimize-round-v3/capacity.zh.md",
+        "video-optimize-round-v3/content.zh.md", "video-optimize-round-v3/round.zh.md", "video-optimize-round-v3/capacity.zh.md",
         "shared/request-guidance.zh.md",
         "shared/context-heading.zh.md", "shared/output-heading.zh.md",
         "video-expression/SKILL.md", "video-content-optimize/SKILL.md",
@@ -837,7 +837,7 @@ fn incomplete_first_round_json_retries_within_declared_budget() {
         .join("../bgx-internal-prompts/resources/internal-prompt-skills");
     let paths = [
         "video-optimize-round-v3/request.json", "video-optimize-round-v3/policy.json",
-        "video-optimize-round-v3/round.zh.md", "video-optimize-round-v3/capacity.zh.md",
+        "video-optimize-round-v3/content.zh.md", "video-optimize-round-v3/round.zh.md", "video-optimize-round-v3/capacity.zh.md",
         "shared/request-guidance.zh.md",
         "shared/context-heading.zh.md", "shared/output-heading.zh.md",
         "video-expression/SKILL.md", "video-content-optimize/SKILL.md",
@@ -872,6 +872,7 @@ fn single_body_across_every_target_and_mode() {
     let paths = [
         "video-optimize-round-v3/request.json",
         "video-optimize-round-v3/policy.json",
+        "video-optimize-round-v3/content.zh.md",
         "video-optimize-round-v3/round.zh.md",
         "video-optimize-round-v3/capacity.zh.md",
         "shared/request-guidance.zh.md",
@@ -895,6 +896,7 @@ fn single_body_across_every_target_and_mode() {
     let old_task = "video-optimize-round-v2";
     let old_files = paths
         .into_iter()
+        .filter(|path| !path.ends_with("/content.zh.md"))
         .map(|path| {
             let path = path.replace(ROUND_TEMPLATE, old_task);
             let data = std::fs::read_to_string(root.join(&path)).unwrap();
@@ -1030,6 +1032,96 @@ fn single_body_across_every_target_and_mode() {
                 }
             }
         }
+        if target.profile_id == "kling" {
+            // Reproduce a dual selection with both the host ledger and frozen
+            // skill. Include the actual official digest when host inputs exist.
+            let mut methods = vec![(skill.clone(), true)];
+            let mut custom = skill.clone();
+            custom.stable_id = "custom:other".into();
+            custom.body = format!("{}\n---\n\nCUSTOM_ACTION_RULE", skill.body.split_once("\n---\n").unwrap().0);
+            custom.resources =
+                BTreeMap::from([("SKILL.md".into(), custom.body.as_bytes().to_vec())]);
+            custom.package_digest = bgx_agent_skills_core::digest::package_digest(
+                custom
+                    .resources
+                    .iter()
+                    .map(|(p, b)| (p.as_str(), b.as_slice())),
+            );
+            methods.push((custom, false));
+            if let Some(dir) = std::env::var_os("BGX_VIDEO_HOST_SKILLS") {
+                let name = "kling-multi-reference-content";
+                let body = std::fs::read_to_string(
+                    std::path::PathBuf::from(dir).join(name).join("SKILL.md"),
+                )
+                .unwrap();
+                let package_digest =
+                    bgx_agent_skills_core::digest::package_digest([("SKILL.md", body.as_bytes())]);
+                methods.push((
+                    FrozenSkillBytes {
+                        stable_id: format!("builtin:{name}"),
+                        package_digest,
+                        body,
+                        resources: BTreeMap::new(),
+                    },
+                    true,
+                ));
+            }
+            for (content, covered) in methods {
+                for same in [true, false] {
+                    let mut request = optimize_case(
+                        "kling",
+                        target.profile_version,
+                        mode.id,
+                        &["asset"],
+                        vec![image_row("asset", 1)],
+                    );
+                    let original = "FULL_DRAFT_A\r\nFULL_DRAFT_B";
+                    let change = "CHANGE_ONLY_ONCE";
+                    request.source_text = original.into();
+                    request.change_request = Some(change.into());
+                    request.mother_author.as_mut().unwrap().task_context = serde_json::json!({
+                       "currentDraft":original, "changeRequest": change,
+                       "skillPolicy":{"method":{"body":content.body,"packageDigest":content.package_digest,"resources":[]}},
+                       "frozenSource":{"originalText":original,"sourceUnits":[
+                          {"unitId":"F1","kind":"raw_source","text":"FULL_DRAFT_A\r\n"},
+                          {"unitId":"F2","kind":"raw_source","text":if same {"FULL_DRAFT_B"} else {"UNIQUE_SOURCE_B"}}
+                       ]}
+                    });
+                    request.method.stable_id = skill.stable_id.clone();
+                    request.method.package_digest = skill.package_digest.clone();
+                    request.format_method = skill.clone();
+                    request
+                        .templates
+                        .insert(ROUND_TEMPLATE.into(), rules.clone());
+                    request.content_method = Some(content.clone());
+                    let mut model = RecordingCompleter::new(vec![ok_reply(
+                        r#"{"body":"稿","passed":true,"continue":false,"feedback":""}"#,
+                        "stop",
+                    )]);
+                    run_video_optimize(request, &mut model).unwrap();
+                    assert_eq!(model.calls.len(), 1);
+                    let out = model.calls[0].contents.join("\n");
+                    assert_eq!(out.matches(change).count(), 1);
+                    assert_eq!(out.matches("FULL_DRAFT_B").count(), 1);
+                    assert_eq!(
+                        out.matches("currentDraftLine\":").count(),
+                        if same { 2 } else { 0 }
+                    );
+                    assert_eq!(out.contains("UNIQUE_SOURCE_B"), !same);
+                    assert_eq!(out.matches(body_method.lines().next().unwrap()).count(), 1);
+                    assert_eq!(
+                        out.matches("CUSTOM_ACTION_RULE").count(),
+                        usize::from(!covered)
+                    );
+                    assert!(!out.contains("谁动，镜头怎么动"));
+                    assert!(!out.contains("目标格式需要的章节留给后一步组织"));
+                    eprintln!(
+                        "dual selection {} covered={covered}, raw lines shared={same}",
+                        content.stable_id
+                    );
+                }
+            }
+        }
         for source in registry.identities() {
             let folder = source
                 .default_method_name
@@ -1121,6 +1213,16 @@ fn single_body_across_every_target_and_mode() {
                 assert_eq!(model.calls.len(), 1);
                 let out = model.calls[0].contents.join("\n");
                 assert_eq!(out.matches(&original).count(), 1);
+                let task: serde_json::Value =
+                    serde_json::from_str(out.lines().last().unwrap()).unwrap();
+                assert_eq!(task["contentContext"]["currentDraft"], original);
+                let row = &task["expressionContext"]["references"][0];
+                match (source.profile_id, target.profile_id) {
+                    ("kling", "seedance") => assert_eq!(row["targetLabel"], "图片1"),
+                    ("seedance", "kling") => assert_eq!(row["targetLabel"], "@image_1"),
+                    _ => {}
+                }
+
                 assert_eq!(out.matches("subject-A").count(), usize::from(bound));
                 assert!(!out.contains("bgx-max-model-requests"));
                 bytes[usize::from(bound)] += out.len();

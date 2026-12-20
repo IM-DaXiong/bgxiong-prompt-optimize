@@ -6,6 +6,10 @@
         "/expressionContext/sourceText",
         "/contentContext/frozenSource/originalText"
       ]
+    },
+    {
+      "canonical": "/contentContext/changeRequest",
+      "aliases": ["/expressionContext/changeRequest"]
     }
   ],
   "messagesWhenPresent": {

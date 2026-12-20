@@ -39,8 +39,8 @@
       "parts": [
         {
           "fileByLanguage": {
-            "zh": "../video-content-optimize/SKILL.md",
-            "en": "../video-content-optimize/prompts/method.en.md"
+            "zh": "content.zh.md",
+            "en": "content.en.md"
           }
         }
       ]
@@ -62,16 +62,6 @@
       "role": "user",
       "parts": [
         {
-          "fileByLanguage": {
-            "zh": "../shared/context-heading.zh.md",
-            "en": "../shared/context-heading.en.md"
-          }
-        },
-        {
-          "input": "taskContext",
-          "encoding": "json"
-        },
-        {
           "input": "roundState",
           "encoding": "json"
         },
@@ -88,6 +78,16 @@
         {
           "input": "previousRound",
           "encoding": "text"
+        },
+        {
+          "fileByLanguage": {
+            "zh": "../shared/context-heading.zh.md",
+            "en": "../shared/context-heading.en.md"
+          }
+        },
+        {
+          "input": "taskContext",
+          "encoding": "json"
         }
       ]
     }

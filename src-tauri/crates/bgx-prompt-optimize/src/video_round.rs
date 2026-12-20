@@ -142,6 +142,12 @@ impl<'a, C: TextCompleter> RoundCompleter<'a, C> {
         }
         let mut context = json!({"contentContext": content, "expressionContext": expression, "capacity": capacity});
         remove_equivalent_text(&mut context, &policy)?;
+        // Older frozen rules have no line-reference convention.
+        if task == ROUND_TEMPLATE && template.files.keys().any(|path|
+            path == &format!("{task}/content.zh.md") || path == &format!("{task}/content.en.md")
+        ) {
+            super::single_body::share_draft_lines(&mut context);
+        }
         // Keep the input available for old frozen templates that name this slot.
         let capacity_instruction = match capacity {
             Some(value) if value.assess() => ESTIMATION_GUIDE,

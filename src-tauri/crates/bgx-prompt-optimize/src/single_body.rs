@@ -60,6 +60,44 @@ pub fn cite_templates(
     Ok(declaration(skill, profile)?.map(|d| d.templates))
 }
 
+/// Compress only the host's lossless raw line split. Keep unit identities,
+/// scope and all divergent text (including normalized or span sources).
+pub(super) fn share_draft_lines(context: &mut Value) {
+    let Some(draft) = context
+        .pointer("/contentContext/currentDraft")
+        .and_then(Value::as_str)
+    else {
+        return;
+    };
+    let path = "/contentContext/frozenSource/sourceUnits";
+    let Some(units) = context.pointer(path).and_then(Value::as_array) else {
+        return;
+    };
+    let mut lines = draft.split_inclusive('\n');
+    if units.is_empty()
+        || units.iter().any(|u| {
+            u["kind"] != "raw_source"
+                || u["text"].as_str().is_none()
+                || u["text"].as_str() != lines.next()
+                || u.get("currentDraftLine").is_some()
+        })
+        || lines.next().is_some()
+    {
+        return;
+    }
+    for (i, unit) in context
+        .pointer_mut(path)
+        .unwrap()
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .enumerate()
+    {
+        unit.as_object_mut().unwrap().remove("text");
+        unit["currentDraftLine"] = json!(i + 1);
+    }
+}
+
 pub(super) fn prepare(
     request: &VideoOptimizeRequest,
     target: &VideoPromptTargetSnapshot,
