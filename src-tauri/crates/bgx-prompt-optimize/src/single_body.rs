@@ -77,6 +77,32 @@ pub(super) fn rewrite_method(skill: &FrozenSkillBytes) -> Result<String, Optimiz
     crate::image_job::compose_selected_method(skill)
 }
 
+// An explicit format choice owns its notation, even on another video model.
+// The target still determines input capabilities. Automatic choices must match it.
+fn selected_declaration(
+    skill: &FrozenSkillBytes,
+    profile: &str,
+    selection: &VideoPromptSelectionKind,
+) -> Result<Option<Declaration>, OptimizeError> {
+    let expected = match selection {
+        VideoPromptSelectionKind::TargetDefault => Some(profile),
+        VideoPromptSelectionKind::Custom => None,
+    };
+    let result = declaration(skill, expected)?;
+    if result.is_some() {
+        body_method(skill)?;
+    }
+    Ok(result)
+}
+
+pub fn selected_cite_templates(
+    skill: &FrozenSkillBytes,
+    profile: &str,
+    selection: &VideoPromptSelectionKind,
+) -> Result<Option<BTreeMap<String, String>>, OptimizeError> {
+    Ok(selected_declaration(skill, profile, selection)?.map(|d| d.templates))
+}
+
 pub fn cite_templates(
     skill: &FrozenSkillBytes,
     profile: &str,
@@ -131,7 +157,7 @@ pub(super) fn prepare(
 ) -> Result<(), OptimizeError> {
     let skill = &request.format_method;
     let profile = format!("{}@{}", target.profile_id, target.profile_version);
-    let decl = declaration(skill, Some(&profile))?;
+    let decl = selected_declaration(skill, &profile, &request.method.selection_kind)?;
     // Collapse host copies by frozen item id only. An unmatched row belongs to
     // a different source scope and must not be silently discarded.
     if let Some(ledger) = content.as_mut() {
@@ -339,6 +365,29 @@ pub(super) fn first_body(raw: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn explicit_format_keeps_its_own_citations_on_another_target() {
+        use VideoPromptSelectionKind::{Custom, TargetDefault};
+        let mut skill = FrozenSkillBytes {
+            stable_id: "builtin:generic-video-prompt-writing".into(),
+            package_digest: "fixture".into(),
+            body: "method".into(),
+            resources: BTreeMap::from([
+                (METHOD.into(), b"Format this draft".to_vec()),
+                (CITES.into(), br#"{"schemaVersion":1,"profile":"generic@1","templates":{},"imageIncludesFrames":false}"#.to_vec()),
+            ]),
+        };
+        assert!(selected_cite_templates(&skill, "h3@1", &TargetDefault).is_err());
+        assert!(selected_cite_templates(&skill, "h3@1", &Custom).unwrap().unwrap().is_empty());
+        skill.resources.insert(CITES.into(), br#"{"schemaVersion":1,"profile":"h3@1","templates":{"audio":"<Audio {n}>"},"imageIncludesFrames":false}"#.to_vec());
+        assert_eq!(selected_cite_templates(&skill, "generic@1", &Custom).unwrap().unwrap()["audio"], "<Audio {n}>");
+        skill.resources.remove(METHOD);
+        assert!(selected_cite_templates(&skill, "generic@1", &Custom).is_err());
+        skill.resources.insert(METHOD.into(), b"Format this draft".to_vec());
+        skill.resources.insert(CITES.into(), b"malformed".to_vec());
+        assert!(selected_cite_templates(&skill, "generic@1", &Custom).is_err());
+    }
+
     #[test]
     fn preserves_complete_first_field_only() {
         assert_eq!(

@@ -32,7 +32,7 @@ use crate::video_job::{
 
 #[path = "single_body.rs"]
 mod single_body;
-pub use single_body::cite_templates;
+pub use single_body::{cite_templates, selected_cite_templates};
 
 #[path = "stage_schema.rs"]
 mod stage_schema;
