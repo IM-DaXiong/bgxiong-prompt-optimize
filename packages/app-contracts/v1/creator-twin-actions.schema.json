@@ -1182,7 +1182,140 @@
         },
         "req": {
           "type": "object",
-          "description": "IPC type FcSegmentTextRequest (same camelCase JSON the UI command receives)"
+          "required": [
+            "projectId",
+            "textNodeIds",
+            "mode"
+          ],
+          "additionalProperties": false,
+          "description": "Use mode plan and one source node to consume text.segment.plan. Repeat the original cuts or alignedText, rate and target. The receipt maps segmentId and source offsets to nodeId and revision. Leave plan fields absent for ordinary splitting.",
+          "properties": {
+            "projectId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "textNodeIds": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "mode": {
+              "type": "string",
+              "description": "auto or rule for ordinary segmentation, ai with segmentScope, plan with segmentPlanRef."
+            },
+            "maxDurationSec": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "serviceOverride": {
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "segmentScope": {
+              "enum": [
+                "fullText",
+                "dialogueOnly",
+                null
+              ]
+            },
+            "segmentPlanRef": {
+              "type": "string",
+              "minLength": 1
+            },
+            "targetSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 300
+            },
+            "charactersPerSecond": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 30
+            },
+            "cuts": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "alignedText": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "segmentCount": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "description": "Exact count. Fails if there are too few safe boundaries or explicit cuts disagree."
+            },
+            "preferParagraphs": {
+              "type": "boolean",
+              "description": "Prefer paragraph boundaries when selecting automatic cuts."
+            },
+            "protectedRanges": {
+              "type": "array",
+              "maxItems": 100000,
+              "description": "Unsplittable [start,end) Unicode code point spans in the original text.",
+              "items": {
+                "type": "object",
+                "required": [
+                  "start",
+                  "end"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "start": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "end": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            },
+            "cues": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 100000,
+              "description": "Non-overlapping timecodes in source order, aligned to the full text. Exclusive with cuts and alignedText. One group per safe cue boundary, or group whole cues by duration with segmentCount.",
+              "items": {
+                "type": "object",
+                "required": [
+                  "text",
+                  "startMs",
+                  "endMs"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "startMs": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "endMs": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1607,24 +1740,6 @@
       },
       "description": "generation.submit input (kind=story.shot.prompt.optimize); Cost Gate grant required. Result/errors are the same canonical optimize result as the UI command (saved content + fingerprints + review summary), passed through unchanged."
     },
-    "clips_generate_video": {
-      "type": "object",
-      "required": [
-        "args"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "actionId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "args": {
-          "type": "object",
-          "description": "IPC type ClipsGenerateVideoArgs (same camelCase JSON the UI command receives)"
-        }
-      },
-      "description": "generation.submit input (kind=clips.generate.video); Cost Gate grant required."
-    },
     "audio_voiceDesign_create": {
       "type": "object",
       "required": [
@@ -1811,16 +1926,16 @@
           "quoteCents": {
             "type": "integer"
           },
-          "montaduoProjectPath": {
+          "manduoProjectPath": {
             "type": "string"
           },
-          "montaduoProjectId": {
+          "manduoProjectId": {
             "type": "string"
           },
-          "montaduoSequenceId": {
+          "manduoSequenceId": {
             "type": "string"
           },
-          "montaduoRunId": {
+          "manduoRunId": {
             "type": "string"
           }
       },

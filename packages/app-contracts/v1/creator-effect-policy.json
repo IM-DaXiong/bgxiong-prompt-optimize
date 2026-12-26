@@ -59,6 +59,7 @@
     "files",
     "memoryList",
     "roleList",
+    "richPlain",
     "runtime",
     "sceneContent",
     "sceneList",
@@ -78,6 +79,14 @@
     "singingPlan"
   ],
   "hostPlanActions": {
+    "text.richMarks.change.prepare": [
+      "richMarks.applySpans",
+      "richMarks.putSource",
+      "richMarks.clear"
+    ],
+    "prop.change.prepare": [
+      "prop.manage"
+    ],
     "skills.edit.publish.prepare": [
       "skills.publishDraft"
     ],
@@ -671,6 +680,21 @@
       "replaySemantics": "readCurrent"
     },
     {
+      "toolId": "prop.search",
+      "actionType": null,
+      "receiptKind": "observation",
+      "outcomeStates": [
+        "observed",
+        "partial",
+        "failed"
+      ],
+      "transactionGrade": "none",
+      "receiptMapper": "creator_tools::prop_management",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "readCurrent"
+    },
+    {
       "toolId": "resource.search",
       "actionType": null,
       "receiptKind": "observation",
@@ -729,6 +753,40 @@
       "scopeMapper": "none",
       "refreshRequirement": "none",
       "replaySemantics": "readCurrent"
+    },
+    {
+      "toolId": "prop.change.prepare",
+      "actionType": null,
+      "receiptKind": "plan",
+      "outcomeStates": [
+        "prepared",
+        "previewReady",
+        "rejected"
+      ],
+      "transactionGrade": "singleDbTransaction",
+      "receiptMapper": "creator_tools::prop_management",
+      "scopeMapper": "planActions",
+      "refreshRequirement": "none",
+      "replaySemantics": "planToken"
+    },
+    {
+      "toolId": "prop.change.prepare",
+      "actionType": "prop.manage",
+      "receiptKind": "plan",
+      "outcomeStates": [
+        "prepared",
+        "previewReady",
+        "rejected"
+      ],
+      "transactionGrade": "singleDbTransaction",
+      "receiptMapper": "creator_tools::prop_management",
+      "scopeMapper": "planActions",
+      "refreshRequirement": "none",
+      "replaySemantics": "planToken",
+      "scopeCollections": [
+        "story",
+        "visualAssetList"
+      ]
     },
     {
       "toolId": "story.change.prepare",
@@ -2333,7 +2391,7 @@
       "replaySemantics": "readCurrent"
     },
     {
-      "toolId": "montaduo.storySources.list",
+      "toolId": "manduo.storySources.list",
       "actionType": null,
       "receiptKind": "observation",
       "outcomeStates": [
@@ -2342,7 +2400,52 @@
         "failed"
       ],
       "transactionGrade": "none",
-      "receiptMapper": "creator_tools::montaduo_story_sources_actions",
+      "receiptMapper": "creator_tools::manduo_story_sources_actions",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "readCurrent"
+    },
+    {
+      "toolId": "manduo.episode.inspect",
+      "actionType": null,
+      "receiptKind": "observation",
+      "outcomeStates": [
+        "observed",
+        "partial",
+        "failed"
+      ],
+      "transactionGrade": "none",
+      "receiptMapper": "creator_tools::manduo_episode_actions",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "readCurrent"
+    },
+    {
+      "toolId": "manduo.episode.start",
+      "actionType": null,
+      "receiptKind": "taskAccepted",
+      "outcomeStates": [
+        "accepted",
+        "reused",
+        "failed"
+      ],
+      "transactionGrade": "none",
+      "receiptMapper": "creator_tools::manduo_episode_actions",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "idempotentReceipt"
+    },
+    {
+      "toolId": "manduo.episode.status",
+      "actionType": null,
+      "receiptKind": "observation",
+      "outcomeStates": [
+        "observed",
+        "partial",
+        "failed"
+      ],
+      "transactionGrade": "none",
+      "receiptMapper": "creator_tools::manduo_episode_actions",
       "scopeMapper": "none",
       "refreshRequirement": "none",
       "replaySemantics": "readCurrent"
@@ -6865,6 +6968,331 @@
       "replaySemantics": "readCurrent"
     },
     {
+      "toolId": "speech.models.list",
+      "actionType": null,
+      "receiptKind": "observation",
+      "outcomeStates": [
+        "observed",
+        "partial",
+        "failed"
+      ],
+      "transactionGrade": "none",
+      "receiptMapper": "creator_tools::canvas_workbench",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "readCurrent"
+    },
+    {
+      "toolId": "speech.model.describe",
+      "actionType": null,
+      "receiptKind": "observation",
+      "outcomeStates": [
+        "observed",
+        "partial",
+        "failed"
+      ],
+      "transactionGrade": "none",
+      "receiptMapper": "creator_tools::canvas_workbench",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "readCurrent"
+    },
+    {
+      "toolId": "speech.audio.read",
+      "actionType": null,
+      "receiptKind": "observation",
+      "outcomeStates": [
+        "observed",
+        "partial",
+        "failed"
+      ],
+      "transactionGrade": "none",
+      "receiptMapper": "creator_tools::canvas_workbench",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "readCurrent"
+    },
+    {
+      "toolId": "text.segment.plan",
+      "actionType": null,
+      "receiptKind": "observation",
+      "outcomeStates": [
+        "observed",
+        "partial",
+        "failed"
+      ],
+      "transactionGrade": "none",
+      "receiptMapper": "creator_tools::canvas_workbench",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "readCurrent"
+    },
+    {
+      "toolId": "speech.preflight",
+      "actionType": null,
+      "receiptKind": "observation",
+      "outcomeStates": [
+        "observed",
+        "partial",
+        "failed"
+      ],
+      "transactionGrade": "none",
+      "receiptMapper": "creator_tools::canvas_workbench",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "readCurrent"
+    },
+    {
+      "toolId": "speech.voices.list",
+      "actionType": null,
+      "receiptKind": "observation",
+      "outcomeStates": [
+        "observed",
+        "partial",
+        "failed"
+      ],
+      "transactionGrade": "none",
+      "receiptMapper": "creator_tools::canvas_workbench",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "readCurrent"
+    },
+    {
+      "toolId": "story.role.voice.get",
+      "actionType": null,
+      "receiptKind": "observation",
+      "outcomeStates": [
+        "observed",
+        "partial",
+        "failed"
+      ],
+      "transactionGrade": "none",
+      "receiptMapper": "creator_tools::canvas_workbench",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "readCurrent"
+    },
+    {
+      "toolId": "speech.voice.get",
+      "actionType": null,
+      "receiptKind": "observation",
+      "outcomeStates": [
+        "observed",
+        "partial",
+        "failed"
+      ],
+      "transactionGrade": "none",
+      "receiptMapper": "creator_tools::canvas_workbench",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "readCurrent"
+    },
+    {
+      "toolId": "story.role.voice.bind",
+      "actionType": null,
+      "receiptKind": "requestControl",
+      "outcomeStates": [
+        "accepted",
+        "rejected"
+      ],
+      "transactionGrade": "singleDbTransaction",
+      "receiptMapper": "creator_tools::canvas_workbench",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "requestCas"
+    },
+    {
+      "toolId": "speech.voice.save",
+      "actionType": null,
+      "receiptKind": "requestControl",
+      "outcomeStates": [
+        "accepted",
+        "rejected"
+      ],
+      "transactionGrade": "singleDbTransaction",
+      "receiptMapper": "creator_tools::canvas_workbench",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "requestCas"
+    },
+    {
+      "toolId": "speech.voice.remove",
+      "actionType": null,
+      "receiptKind": "requestControl",
+      "outcomeStates": [
+        "accepted",
+        "rejected"
+      ],
+      "transactionGrade": "singleDbTransaction",
+      "receiptMapper": "creator_tools::canvas_workbench",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "requestCas"
+    },
+    {
+      "toolId": "speech.reference.prepare",
+      "actionType": null,
+      "receiptKind": "requestControl",
+      "outcomeStates": [
+        "accepted",
+        "rejected"
+      ],
+      "transactionGrade": "singleDbTransaction",
+      "receiptMapper": "creator_tools::canvas_workbench",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "requestCas"
+    },
+    {
+      "toolId": "text.source.search",
+      "actionType": null,
+      "receiptKind": "observation",
+      "outcomeStates": [
+        "observed",
+        "partial",
+        "failed"
+      ],
+      "transactionGrade": "none",
+      "receiptMapper": "creator_tools::canvas_workbench",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "readCurrent"
+    },
+    {
+      "toolId": "text.source.capture",
+      "actionType": null,
+      "receiptKind": "requestControl",
+      "outcomeStates": [
+        "accepted",
+        "rejected"
+      ],
+      "transactionGrade": "singleDbTransaction",
+      "receiptMapper": "creator_tools::canvas_workbench",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "requestCas"
+    },
+    {
+      "toolId": "text.source.get",
+      "actionType": null,
+      "receiptKind": "observation",
+      "outcomeStates": [
+        "observed",
+        "partial",
+        "failed"
+      ],
+      "transactionGrade": "none",
+      "receiptMapper": "creator_tools::canvas_workbench",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "readCurrent"
+    },
+    {
+      "toolId": "speech.plan.prepare",
+      "actionType": null,
+      "receiptKind": "requestControl",
+      "outcomeStates": [
+        "accepted",
+        "rejected"
+      ],
+      "transactionGrade": "singleDbTransaction",
+      "receiptMapper": "creator_tools::canvas_workbench",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "requestCas"
+    },
+    {
+      "toolId": "speech.plan.get",
+      "actionType": null,
+      "receiptKind": "observation",
+      "outcomeStates": [
+        "observed",
+        "partial",
+        "failed"
+      ],
+      "transactionGrade": "none",
+      "receiptMapper": "creator_tools::canvas_workbench",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "readCurrent"
+    },
+    {
+      "toolId": "speech.plan.revise",
+      "actionType": null,
+      "receiptKind": "requestControl",
+      "outcomeStates": [
+        "accepted",
+        "rejected"
+      ],
+      "transactionGrade": "singleDbTransaction",
+      "receiptMapper": "creator_tools::canvas_workbench",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "requestCas"
+    },
+    {
+      "toolId": "speech.batch.submit",
+      "actionType": null,
+      "receiptKind": "taskAccepted",
+      "outcomeStates": [
+        "accepted",
+        "rejected",
+        "unknown"
+      ],
+      "transactionGrade": "irreversible",
+      "receiptMapper": "creator_tools::canvas_workbench",
+      "scopeMapper": "taskRef",
+      "refreshRequirement": "scopes",
+      "replaySemantics": "idempotentReceipt",
+      "scopeCollections": [
+        "taskList",
+        "fcProjectGraph"
+      ]
+    },
+    {
+      "toolId": "speech.batch.revise",
+      "actionType": null,
+      "receiptKind": "requestControl",
+      "outcomeStates": [
+        "accepted",
+        "rejected"
+      ],
+      "transactionGrade": "singleDbTransaction",
+      "receiptMapper": "creator_tools::canvas_workbench",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "requestCas"
+    },
+    {
+      "toolId": "speech.batch.export",
+      "actionType": null,
+      "receiptKind": "requestControl",
+      "outcomeStates": [
+        "accepted",
+        "rejected"
+      ],
+      "transactionGrade": "singleDbTransaction",
+      "receiptMapper": "creator_tools::canvas_workbench",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "requestCas"
+    },
+    {
+      "toolId": "speech.batch.read",
+      "actionType": null,
+      "receiptKind": "observation",
+      "outcomeStates": [
+        "observed",
+        "partial",
+        "failed"
+      ],
+      "transactionGrade": "none",
+      "receiptMapper": "creator_tools::canvas_workbench",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "readCurrent"
+    },
+    {
       "toolId": "video.speech.capabilities.list",
       "actionType": null,
       "receiptKind": "observation",
@@ -8439,6 +8867,24 @@
     },
     {
       "toolId": "comfy.workflow.change.prepare",
+      "actionType": "workflow.adapterPackage.relay",
+      "receiptKind": "plan",
+      "outcomeStates": [
+        "prepared",
+        "previewReady",
+        "rejected"
+      ],
+      "transactionGrade": "compensated",
+      "receiptMapper": "creator_tools::comfy_workflow_actions",
+      "scopeMapper": "planActions",
+      "refreshRequirement": "none",
+      "replaySemantics": "planToken",
+      "scopeCollections": [
+        "settings"
+      ]
+    },
+    {
+      "toolId": "comfy.workflow.change.prepare",
       "actionType": "workflow.adapterPackage.onlineStart",
       "receiptKind": "plan",
       "outcomeStates": [
@@ -8545,6 +8991,419 @@
       "scopeCollections": [
         "settings"
       ]
+    },
+    {
+      "toolId": "text.richMarks.get",
+      "actionType": null,
+      "receiptKind": "observation",
+      "outcomeStates": [
+        "observed",
+        "partial",
+        "failed"
+      ],
+      "transactionGrade": "none",
+      "receiptMapper": "creator_tools::text_rich_marks_actions",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "readCurrent"
+    },
+    {
+      "toolId": "text.richMarks.change.prepare",
+      "actionType": null,
+      "receiptKind": "plan",
+      "outcomeStates": [
+        "prepared",
+        "previewReady",
+        "rejected"
+      ],
+      "transactionGrade": "singleDbTransaction",
+      "receiptMapper": "creator_tools::text_rich_marks_actions",
+      "scopeMapper": "planActions",
+      "refreshRequirement": "none",
+      "replaySemantics": "planToken"
+    },
+    {
+      "toolId": "text.richMarks.change.prepare",
+      "actionType": "richMarks.applySpans",
+      "receiptKind": "plan",
+      "outcomeStates": [
+        "prepared",
+        "previewReady",
+        "rejected"
+      ],
+      "transactionGrade": "singleDbTransaction",
+      "receiptMapper": "creator_tools::text_rich_marks_actions",
+      "scopeMapper": "planActions",
+      "refreshRequirement": "none",
+      "replaySemantics": "planToken",
+      "scopeCollections": [
+        "richPlain"
+      ]
+    },
+    {
+      "toolId": "text.richMarks.change.prepare",
+      "actionType": "richMarks.putSource",
+      "receiptKind": "plan",
+      "outcomeStates": [
+        "prepared",
+        "previewReady",
+        "rejected"
+      ],
+      "transactionGrade": "singleDbTransaction",
+      "receiptMapper": "creator_tools::text_rich_marks_actions",
+      "scopeMapper": "planActions",
+      "refreshRequirement": "none",
+      "replaySemantics": "planToken",
+      "scopeCollections": [
+        "richPlain"
+      ]
+    },
+    {
+      "toolId": "text.richMarks.change.prepare",
+      "actionType": "richMarks.clear",
+      "receiptKind": "plan",
+      "outcomeStates": [
+        "prepared",
+        "previewReady",
+        "rejected"
+      ],
+      "transactionGrade": "singleDbTransaction",
+      "receiptMapper": "creator_tools::text_rich_marks_actions",
+      "scopeMapper": "planActions",
+      "refreshRequirement": "none",
+      "replaySemantics": "planToken",
+      "scopeCollections": [
+        "richPlain"
+      ]
+    },
+    {
+      "toolId": "motion.template.get",
+      "actionType": null,
+      "receiptKind": "observation",
+      "outcomeStates": [
+        "observed",
+        "partial",
+        "failed"
+      ],
+      "transactionGrade": "none",
+      "receiptMapper": "creator_tools::motion_actions",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "readCurrent"
+    },
+    {
+      "toolId": "motion.scene.list",
+      "actionType": null,
+      "receiptKind": "observation",
+      "outcomeStates": [
+        "observed",
+        "partial",
+        "failed"
+      ],
+      "transactionGrade": "none",
+      "receiptMapper": "creator_tools::motion_actions",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "readCurrent"
+    },
+    {
+      "toolId": "motion.online.list",
+      "actionType": null,
+      "receiptKind": "observation",
+      "outcomeStates": [
+        "observed",
+        "partial",
+        "failed"
+      ],
+      "transactionGrade": "none",
+      "receiptMapper": "creator_tools::motion_actions",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "readCurrent"
+    },
+    {
+      "toolId": "motion.online.install",
+      "actionType": null,
+      "receiptKind": "mutation",
+      "outcomeStates": [
+        "applied",
+        "partial",
+        "failed"
+      ],
+      "transactionGrade": "compensated",
+      "receiptMapper": "creator_tools::motion_write_actions",
+      "scopeMapper": "toolScope",
+      "refreshRequirement": "scopes",
+      "replaySemantics": "idempotentReceipt",
+      "scopeCollections": [
+        "files"
+      ]
+    },
+    {
+      "toolId": "motion.runtime.probe",
+      "actionType": null,
+      "receiptKind": "observation",
+      "outcomeStates": [
+        "observed",
+        "partial",
+        "failed"
+      ],
+      "transactionGrade": "none",
+      "receiptMapper": "creator_tools::motion_actions",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "readCurrent"
+    },
+    {
+      "toolId": "motion.runtime.install",
+      "actionType": null,
+      "receiptKind": "taskAccepted",
+      "outcomeStates": [
+        "accepted",
+        "failed"
+      ],
+      "transactionGrade": "none",
+      "receiptMapper": "creator_tools::motion_write_actions",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "idempotentReceipt"
+    },
+    {
+      "toolId": "motion.sample.list",
+      "actionType": null,
+      "receiptKind": "observation",
+      "outcomeStates": [
+        "observed",
+        "partial",
+        "failed"
+      ],
+      "transactionGrade": "none",
+      "receiptMapper": "creator_tools::motion_actions",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "readCurrent"
+    },
+    {
+      "toolId": "motion.sample.get",
+      "actionType": null,
+      "receiptKind": "observation",
+      "outcomeStates": [
+        "observed",
+        "partial",
+        "failed"
+      ],
+      "transactionGrade": "none",
+      "receiptMapper": "creator_tools::motion_actions",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "readCurrent"
+    },
+    {
+      "toolId": "motion.sample.cancel",
+      "actionType": null,
+      "receiptKind": "mutation",
+      "outcomeStates": [
+        "applied",
+        "partial",
+        "failed"
+      ],
+      "transactionGrade": "compensated",
+      "receiptMapper": "creator_tools::motion_write_actions",
+      "scopeMapper": "toolScope",
+      "refreshRequirement": "scopes",
+      "replaySemantics": "idempotentReceipt",
+      "scopeCollections": [
+        "files"
+      ]
+    },
+    {
+      "toolId": "motion.resolve.context",
+      "actionType": null,
+      "receiptKind": "observation",
+      "outcomeStates": [
+        "observed",
+        "partial",
+        "failed"
+      ],
+      "transactionGrade": "none",
+      "receiptMapper": "creator_tools::motion_actions",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "readCurrent"
+    },
+    {
+      "toolId": "motion.resolve.action",
+      "actionType": null,
+      "receiptKind": "mutation",
+      "outcomeStates": [
+        "applied",
+        "partial",
+        "failed"
+      ],
+      "transactionGrade": "compensated",
+      "receiptMapper": "creator_tools::motion_write_actions",
+      "scopeMapper": "toolScope",
+      "refreshRequirement": "scopes",
+      "replaySemantics": "idempotentReceipt",
+      "scopeCollections": [
+        "files"
+      ]
+    },
+    {
+      "toolId": "motion.review.recommend",
+      "actionType": null,
+      "receiptKind": "taskAccepted",
+      "outcomeStates": [
+        "accepted",
+        "failed"
+      ],
+      "transactionGrade": "none",
+      "receiptMapper": "creator_tools::motion_write_actions",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "idempotentReceipt"
+    },
+    {
+      "toolId": "motion.review.cancel",
+      "actionType": null,
+      "receiptKind": "mutation",
+      "outcomeStates": [
+        "applied",
+        "partial",
+        "failed"
+      ],
+      "transactionGrade": "compensated",
+      "receiptMapper": "creator_tools::motion_write_actions",
+      "scopeMapper": "toolScope",
+      "refreshRequirement": "scopes",
+      "replaySemantics": "idempotentReceipt",
+      "scopeCollections": [
+        "files"
+      ]
+    },
+    {
+      "toolId": "motion.review.render",
+      "actionType": null,
+      "receiptKind": "taskAccepted",
+      "outcomeStates": [
+        "accepted",
+        "failed"
+      ],
+      "transactionGrade": "none",
+      "receiptMapper": "creator_tools::motion_write_actions",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "idempotentReceipt"
+    },
+    {
+      "toolId": "motion.review.deliver",
+      "actionType": null,
+      "receiptKind": "mutation",
+      "outcomeStates": [
+        "applied",
+        "partial",
+        "failed"
+      ],
+      "transactionGrade": "compensated",
+      "receiptMapper": "creator_tools::motion_write_actions",
+      "scopeMapper": "toolScope",
+      "refreshRequirement": "scopes",
+      "replaySemantics": "idempotentReceipt",
+      "scopeCollections": [
+        "files"
+      ]
+    },
+    {
+      "toolId": "motion.packaging.start",
+      "actionType": null,
+      "receiptKind": "taskAccepted",
+      "outcomeStates": [
+        "accepted",
+        "failed"
+      ],
+      "transactionGrade": "none",
+      "receiptMapper": "creator_tools::motion_write_actions",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "idempotentReceipt"
+    },
+    {
+      "toolId": "motion.packaging.control",
+      "actionType": null,
+      "receiptKind": "mutation",
+      "outcomeStates": [
+        "applied",
+        "partial",
+        "failed"
+      ],
+      "transactionGrade": "compensated",
+      "receiptMapper": "creator_tools::motion_write_actions",
+      "scopeMapper": "toolScope",
+      "refreshRequirement": "scopes",
+      "replaySemantics": "idempotentReceipt",
+      "scopeCollections": [
+        "files"
+      ]
+    },
+    {
+      "toolId": "referenceVideo.plan",
+      "actionType": null,
+      "receiptKind": "observation",
+      "outcomeStates": [
+        "observed",
+        "partial",
+        "failed"
+      ],
+      "transactionGrade": "none",
+      "receiptMapper": "creator_tools::reference_video_actions",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "readCurrent"
+    },
+    {
+      "toolId": "referenceVideo.run",
+      "actionType": null,
+      "receiptKind": "taskAccepted",
+      "outcomeStates": [
+        "accepted",
+        "reused",
+        "failed"
+      ],
+      "transactionGrade": "none",
+      "receiptMapper": "creator_tools::reference_video_actions",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "idempotentReceipt"
+    },
+    {
+      "toolId": "referenceVideo.status",
+      "actionType": null,
+      "receiptKind": "observation",
+      "outcomeStates": [
+        "observed",
+        "partial",
+        "failed"
+      ],
+      "transactionGrade": "none",
+      "receiptMapper": "creator_tools::reference_video_actions",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "readCurrent"
+    },
+    {
+      "toolId": "referenceVideo.revise",
+      "actionType": null,
+      "receiptKind": "taskAccepted",
+      "outcomeStates": [
+        "accepted",
+        "reused",
+        "failed"
+      ],
+      "transactionGrade": "none",
+      "receiptMapper": "creator_tools::reference_video_actions",
+      "scopeMapper": "none",
+      "refreshRequirement": "none",
+      "replaySemantics": "idempotentReceipt"
     }
   ]
 }

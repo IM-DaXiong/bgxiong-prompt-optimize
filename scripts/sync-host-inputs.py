@@ -128,6 +128,8 @@ def main():
     parser.add_argument("--source", type=Path)
     parser.add_argument("--revision", default="HEAD")
     parser.add_argument("--bootstrap", action="store_true")
+    parser.add_argument("--contracts-only", nargs="+", metavar="NAME",
+                        help="Refresh selected contract JSON files at --revision without changing the pinned core or prompts")
     parser.add_argument("--video-rules-revision",
                         help="Import the video round resources separately from the standalone host inputs")
     parser.add_argument("--text-rules-revision",
@@ -148,6 +150,27 @@ def main():
     if args.source is None:
         parser.error("--source is required to import inputs")
     commit = git(args.source, "rev-parse", f"{args.revision}^{{commit}}").decode().strip()
+    if args.contracts_only:
+        if args.bootstrap or not previous:
+            parser.error("Selective contract sync requires a verified previous snapshot")
+        verify(previous)
+        names = set(args.contracts_only)
+        if not all(re.fullmatch(r"[a-z0-9.-]+[.]json", n) for n in names):
+            parser.error("Expected contract filenames")
+        paths = sorted(f"packages/app-contracts/v1/{name}" for name in names)
+        blobs = read_tree(args.source, commit, paths)
+        if set(blobs) != set(paths) or not set(paths).issubset(previous["files"]):
+            parser.error("Expected existing contract inputs at both revisions")
+        for name, data in blobs.items():
+            json.loads(data)
+        for name, data in blobs.items():
+            safe_path(name).write_bytes(data)
+            previous["files"][name] = digest(data)
+            previous.setdefault("contractSourceCommits", {})[name] = commit
+        previous["treeSha256"] = tree_digest(previous["files"])
+        LOCK.write_text(json.dumps(previous, indent=2) + "\n", encoding="utf-8", newline="\n")
+        verify(previous)
+        return
     inputs = read_tree(args.source, commit, [
         *(f"{CRATES}/{name}" for name in SHARED_CRATES),
         *(f"{CRATES}/bgx-internal-prompts/{path}" for path in ("Cargo.toml", "build.rs", "src", "contracts")),

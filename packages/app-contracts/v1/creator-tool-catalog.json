@@ -388,7 +388,7 @@
       "requestPolicy": "businessRead",
       "owner": "creator_tools::asr_actions",
       "wave": "W5",
-      "description": "Transcribe an authorized localSource sourceRef with explicit/default ASR selection and output requirements. No arbitrary filesystem paths.",
+      "description": "Transcribe an authorized sourceRef or a prepared speech referenceRef. For referenceRef choose an explicit local ASR model. A temporary cloud ASR binding requires cloudReference.sha256 and separate private-audio authorization before upload.",
       "available": true,
       "discovery": {
         "summary": "授权音频视频转文字",
@@ -806,10 +806,10 @@
       "requestPolicy": "discovery",
       "owner": "creator_tools::query",
       "wave": "W1",
-      "description": "Read published tool metadata. With versionOnly:true return only catalogRevision and connection/cache guidance; with schemaToolIds return requested schemas or one exact action branch when actionType is supplied; otherwise page the tool index. This is not a live model picker. Cache public tool knowledge by revision, not business state.",
+      "description": "With versionOnly cache includeToolRevisions=true then supply previousToolRevisions for toolChanges. Read published tool metadata. With versionOnly:true return only catalogRevision and connection/cache guidance; with schemaToolIds return requested schemas, one exact action branch when actionType is supplied, or schemaView=actions for every branch pointer; with brief:true page a compact index and optional domain filter; otherwise page the tool index. This is not a live model picker. Cache public tool knowledge by revision, not business state.",
       "available": true,
       "discovery": {
-        "summary": "Read published tool metadata. With versionOnly:true return only catalogRevision and connection/cache guidance; with schemaToolIds return requested schemas or one exact action branch when actionType is supplied; otherwise page the tool index. This is not a live model picker. Cache public tool knowledge by revision, not business state.",
+        "summary": "Read published tool metadata. brief:true pages a compact index; schemaView=actions lists branch pointers; actionType returns one exact branch.",
         "aliases": [
           "capabilities get",
           "discover",
@@ -821,7 +821,8 @@
           "capabilities.search",
           "capabilities.rules.get"
         ]
-      }
+      },
+      "batchReadOnly": true
     },
     {
       "id": "context.get",
@@ -857,7 +858,7 @@
       "requestPolicy": "businessRead",
       "owner": "creator_tools::query",
       "wave": "W1",
-      "description": "Locate named image, video, audio, text or group nodes in clip and free canvases. Clip video hits include writeCredentials.expectedRevision and expectedPromptState. Pass the visible title as query. Optional story, chapter, project and kind filters restrict search. Use resourceRef with resource.get, or workbenchArgs with canvas.workbench.read. Confirm a candidate when results are ambiguous or approximate.",
+      "description": "Remote requires story (exact name), storyId or chapterId. Use episode:1 with story or storyId. Clip image hits include activeMediaVersionRef. Locate named image, video, audio, text or group nodes in clip and free canvases. Clip video hits include writeCredentials.expectedRevision and expectedPromptState. Pass the visible title as query. Optional story, chapter, project and kind filters restrict search. Use resourceRef with resource.get, or workbenchArgs with canvas.workbench.read. Confirm a candidate when results are ambiguous or approximate.",
       "available": true,
       "discovery": {
         "summary": "Find canvas nodes by visible name.",
@@ -866,6 +867,33 @@
         "relatedToolIds": [
           "resource.get",
           "canvas.workbench.read"
+        ]
+      }
+    },
+    {
+      "id": "prop.search",
+      "group": "discover",
+      "effectClass": "read",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessRead",
+      "owner": "creator_tools::prop_management",
+      "wave": "W1",
+      "description": "查询故事道具和道具资产、绑定、图片、反向引用。{\"query\":\"手机\"} → prop.change.prepare → change.apply。",
+      "available": true,
+      "discovery": {
+        "summary": "查询故事道具和道具资产、绑定、图片、反向引用。{\"query\":\"手机\"} → prop.change.prepare → change.apply。",
+        "aliases": [
+          "道具",
+          "手机",
+          "prop images",
+          "换图 删除图片 清理空道具"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "change.apply",
+          "prop.change.prepare"
         ]
       }
     },
@@ -882,9 +910,10 @@
       "description": "assetKind searches the asset library. To find chapter canvas references and role/prop IDs together use clip.workflow.read with referenceQuery. Find existing resources by name across stories and canvas projects, regardless of the open page. For a clip or free canvas node title, call node.search with query. For a named free-canvas project, pass its name as query and kinds:[\"canvasProject\"]; copy the returned ref.projectId. Results use cursor pagination.",
       "available": true,
       "discovery": {
-        "summary": "Find named stories and free-canvas projects. Return matching resource refs and projectId. · 按名称查找故事或自由画布项目",
+        "summary": "Find stories and free-canvas projects by name. Read saved season scripts with seasonScript. · 按名称查找故事或自由画布项目，按剧名读取整季剧本",
         "aliases": [
           "resource search",
+          "整季剧本 按剧名读取整季剧本 整季审稿 season script",
           "discover",
           "能力发现 检索 查询 上下文",
           "资源 素材",
@@ -912,10 +941,10 @@
       "requestPolicy": "businessRead",
       "owner": "creator_tools::query",
       "wave": "W1",
-      "description": "Read exact resources and revisions. For single-call visual inspection, pass exact MediaVersion refs, imageRead.mode=preview and callContext.includeImageContent=true to receive JPEG image content. For exact original bytes, follow nextCursor and collect resource.blob chunks.",
+      "description": "Pass refs as an array even for one resource. Read data.items[].content and item revision (not workspaceRevision). Use imageRead.mode=medium for 1344px, inline for exact images within budget. Add imageRead.includeNode=true for current clip image prompts and references. Read exact resources and revisions. For single-call visual inspection, pass exact MediaVersion refs, imageRead.mode=preview and callContext.includeImageContent=true to receive JPEG image content. For exact original bytes, follow nextCursor and collect resource.blob chunks.",
       "available": true,
       "discovery": {
-        "summary": "Exact get one or more CreatorResourceRef with revision · 能力发现 检索 查询 上下文",
+        "summary": "Exact get one or more CreatorResourceRef with revision. Chapter projection=script · 批读剧集正文与指纹",
         "aliases": [
           "resource get",
           "discover",
@@ -984,6 +1013,33 @@
       }
     },
     {
+      "id": "prop.change.prepare",
+      "group": "story",
+      "effectClass": "prepare",
+      "billingClass": "localFree",
+      "revisionRequired": false,
+      "undo": "token",
+      "requestPolicy": "businessWrite",
+      "owner": "creator_tools::prop_management",
+      "wave": "W2a",
+      "description": "prompt.patch on a story card writes visualSeed unless scope=sharedAsset. Check landedOn. 预演道具换图、删图、解绑、回收与同步。用 prop.search 返回的 targetRef 和 expectedRevision，检查 readyToApply 后 change.apply。",
+      "available": true,
+      "discovery": {
+        "summary": "预演道具换图、删图、解绑、回收与同步。用 prop.search 返回的 targetRef 和 expectedRevision，检查 readyToApply 后 change.apply。",
+        "aliases": [
+          "道具",
+          "手机",
+          "prop images",
+          "换图 删除图片 清理空道具"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "change.apply",
+          "prop.search"
+        ]
+      }
+    },
+    {
       "id": "story.change.prepare",
       "group": "story",
       "effectClass": "prepare",
@@ -993,7 +1049,7 @@
       "requestPolicy": "businessWrite",
       "owner": "creator_tools::story_actions",
       "wave": "W2a",
-      "description": "Prepare story-domain action union: story.create/story.patch/story.field.patch/tag.set (story tags, whole-list CAS)/story.delete; chapter.*, scene.*, segment.*; role.*/prop.*/prop.asset.link/prop.asset.unlink/bible.patch; actor.*; visualAsset.*; binding.attach/detach; order.reorder/pin; node.contentVersion/contentHistory.*; scene.merge. prop.asset.link soft-links a story prop card to an existing global prop asset (story_props.prop_asset_id); do not use binding.attach or visualAsset.scope.set for that. Every patch needs expectedRevision; undo token replays real inverse writes",
+      "description": "Prepare story-domain action union: story.create/story.patch/story.field.patch/tag.set (story tags, whole-list CAS)/story.delete; chapter.*, scene.*, segment.*; role.*/prop.*/prop.asset.link/prop.asset.unlink/bible.patch; actor.*; visualAsset.*; binding.attach/detach; order.reorder/pin; node.contentVersion/contentHistory.*; scene.merge. prop.asset.link soft-links a story prop card to an existing global prop asset (story_props.prop_asset_id); do not use binding.attach or visualAsset.scope.set for that. Every patch needs expectedRevision; undo token replays real inverse writes visualAsset.patch replaces content with a field object. Use the same visualAsset resource.get fieldRevisions.content, never storyProp revision. For prop prompt edits only use prop.change.prepare prompt.patch.",
       "available": true,
       "discovery": {
         "summary": "Prepare story-domain action union: story.create/story.patch/story.field.patch/tag.set (story tags, whole-list CAS)/story.delete; c · 故事 剧集 场次 角色 道具 故事板 分镜",
@@ -1030,7 +1086,7 @@
       "requestPolicy": "businessRead",
       "owner": "creator_changeset::coordinator",
       "wave": "W2a",
-      "description": "Inspect change set diff/closure without mutating",
+      "description": "After a rejected story field update check failure.verification. Matching content alone does not prove a commit. Inspect change set diff/closure without mutating",
       "available": true,
       "discovery": {
         "summary": "Inspect change set diff/closure without mutating · 修改计划 应用 撤销 回执",
@@ -1053,7 +1109,7 @@
       "requestPolicy": "businessWrite",
       "owner": "creator_changeset::coordinator",
       "wave": "W2a",
-      "description": "Apply a prepared changeSetId atomically as declared by the plan. For independent clip rewrites use mode=independentClips, workspaceId, expectedRevision and items[{itemId,edit}]. Use edit.type=patch for image/text/audio nodes or prompt-only edits; edit.type=patchAuthoring applies ONLY to video clip nodes (kind=video). Each node uses its observed expectedPromptState, has a separate receipt and conflict result, and supports replay by itemId. Inspect every item when status is partiallyCommitted or failed.",
+      "description": "For one clip image prompt use mode=independentClips with one type=patch edit, integer expectedRevision and sha256 expectedPromptState. Apply a prepared changeSetId atomically as declared by the plan. For independent clip rewrites use mode=independentClips, workspaceId, expectedRevision and items[{itemId,edit}]. Use edit.type=patch for image/text/audio nodes or prompt-only edits; edit.type=patchAuthoring applies ONLY to video clip nodes (kind=video). Each node uses its observed expectedPromptState, has a separate receipt and conflict result, and supports replay by itemId. Inspect every item when status is partiallyCommitted or failed. Use mode=independentClips with items[{itemId,edit}] only when partial success is explicitly allowed; for all-or-nothing multi-node prompt edits, prepare one clip.graph.change with multiple patches and apply changeSetId.",
       "available": true,
       "discovery": {
         "summary": "应用变更计划或按片段独立批量改写。独立批次逐节点防冲突并返回各项回执。",
@@ -1092,7 +1148,8 @@
         ],
         "requiredRuleIds": [],
         "relatedToolIds": []
-      }
+      },
+      "batchReadOnly": true
     },
     {
       "id": "change.undo",
@@ -1318,7 +1375,7 @@
       "requestPolicy": "businessWrite",
       "owner": "creator_tools::media_domain",
       "wave": "W5",
-      "description": "Prepare image/file version action union (actor castPad save/delete, role portrait image delete, visual-asset portrait import/delete); JSON snapshot compensation; file deletes irreversible (confirm+alone). For clip workspace node single mediaVersion delete/switch use clip.workflow.change.prepare (clip.graph.change mediaVersionDelete / mediaVersionSet); for free canvas node mediaVersion delete use canvas.change.prepare (mediaVersion.delete).",
+      "description": "For clipNode image replacement use media.import with attachToNodeId. Prepare image/file version action union (actor castPad save/delete, role portrait image delete, visual-asset portrait import/delete); JSON snapshot compensation; file deletes irreversible (confirm+alone). For clip workspace node single mediaVersion delete/switch use clip.workflow.change.prepare (clip.graph.change mediaVersionDelete / mediaVersionSet); for free canvas node mediaVersion delete use canvas.change.prepare (mediaVersion.delete).",
       "available": true,
       "discovery": {
         "summary": "Prepare image/file version action union (actor castPad save/delete, role portrait image delete, visual-asset portrait import/delet · 媒体 图片 视频 音频 素材",
@@ -1370,7 +1427,7 @@
       "requestPolicy": "businessRead",
       "owner": "creator_tools::story_creation_actions",
       "wave": "SC",
-      "description": "Read the saved text of one story, chapter, scene or shot with its revision",
+      "description": "Story body: data.fields.text (same storage as description). Chapter script: data.fields.script. Use the source revision for source.save. Read the saved text of one story, chapter, scene or shot with its revision",
       "available": true,
       "discovery": {
         "summary": "Read the saved text of one story, chapter, scene or shot with its revision · 故事创作 读取 原文 版本",
@@ -1392,7 +1449,7 @@
       "requestPolicy": "businessWrite",
       "owner": "creator_tools::story_creation_actions",
       "wave": "SC",
-      "description": "Save text exactly as given (no model call); expectedRevision guards concurrent edits",
+      "description": "Story fields.text IS stories.description. Saving replaces it. Do not repeat with story.field.patch. Use the source.get revision. The save receipt has data.target and data.revision, no body. Read back with story.creation.source.get (story: data.fields.text, chapter: data.fields.script). Save text exactly as given (no model call); expectedRevision guards concurrent edits",
       "available": true,
       "discovery": {
         "summary": "Save text exactly as given (no model call); expectedRevision guards concurrent edits · 故事创作 保存 原文 修改",
@@ -1616,9 +1673,13 @@
           "story creation flow start",
           "故事创作 全流程 一键 创作"
         ],
-        "requiredRuleIds": [],
+        "requiredRuleIds": [
+          "episode_cast"
+        ],
         "relatedToolIds": [
-          "story.creation.run.get"
+          "story.creation.run.get",
+          "story.creation.entities.list",
+          "story.creation.entities.change"
         ]
       }
     },
@@ -1705,16 +1766,26 @@
       "requestPolicy": "businessRead",
       "owner": "creator_tools::story_creation_actions",
       "wave": "SC",
-      "description": "List the role and prop registry of a story",
+      "description": "查询故事角色库、本集出场和道具。Find episode cast via occurrences. List all roles without occurrenceScope to find missing cast.",
       "available": true,
       "discovery": {
-        "summary": "List the role and prop registry of a story · 故事创作 名单 列表 角色 道具",
+        "summary": "查询故事角色库、本集出场和道具。Find episode cast via occurrences. List all roles without occurrenceScope to find missing cast.",
         "aliases": [
           "story creation entities list",
-          "故事创作 名单 列表 角色 道具"
+          "故事创作 名单 列表 角色 道具",
+          "本集出场",
+          "本集角色",
+          "出场名单",
+          "谁出场",
+          "episode cast"
         ],
-        "requiredRuleIds": [],
-        "relatedToolIds": []
+        "requiredRuleIds": [
+          "episode_cast"
+        ],
+        "relatedToolIds": [
+          "story.creation.source.get",
+          "story.creation.entities.change"
+        ]
       }
     },
     {
@@ -1727,17 +1798,27 @@
       "requestPolicy": "businessWrite",
       "owner": "creator_tools::story_creation_actions",
       "wave": "SC",
-      "description": "Manually create, update or remove registry entries (no model call)",
+      "description": "加入本集、移除本集或按正文核对出场用 syncChapterCast，仅调整本集关联，保留角色和定妆。Manage registry entries and episode cast.",
       "available": true,
       "discovery": {
-        "summary": "Manually create, update or remove registry entries (no model call) · 故事创作 名单 修改 角色 道具",
+        "summary": "加入本集、移除本集或按正文核对出场用 syncChapterCast，仅调整本集关联，保留角色和定妆。Manage registry entries and episode cast.",
         "aliases": [
           "story creation entities change",
-          "故事创作 名单 修改 角色 道具"
+          "故事创作 名单 修改 角色 道具",
+          "加入本集",
+          "移除本集",
+          "补齐出场",
+          "核对本集出场",
+          "移出本集",
+          "syncChapterCast",
+          "episode cast"
         ],
-        "requiredRuleIds": [],
+        "requiredRuleIds": [
+          "episode_cast"
+        ],
         "relatedToolIds": [
-          "story.creation.entities.list"
+          "story.creation.entities.list",
+          "story.creation.source.get"
         ]
       }
     },
@@ -1901,7 +1982,8 @@
           "generation_concurrency"
         ],
         "relatedToolIds": []
-      }
+      },
+      "batchReadOnly": true
     },
     {
       "id": "task.list",
@@ -1925,7 +2007,8 @@
         ],
         "requiredRuleIds": [],
         "relatedToolIds": []
-      }
+      },
+      "batchReadOnly": true
     },
     {
       "id": "task.wait",
@@ -1994,10 +2077,10 @@
       "requestPolicy": "businessWrite",
       "owner": "creator_tools::misc_actions",
       "wave": "W2a",
-      "description": "Import image/audio/video from an authorized sourceRef, chatAttachment or bytesB64. For an existing Clip image node, imageSource can instead copy a saved actor, role, scene, visual asset or canvas image by exact version. Clips require an existing targetNodeId and projectId is the actual workspace ID. Returns a typed mediaVersion owner.",
+      "description": "Import image/audio/video from an authorized sourceRef or chatAttachment. bytesB64 is image-only. For a completed Creator TTS task use speechSource (taskId, sha256, expectedTarget) with workspaceKind=clips, projectId, kind=audio and targetNodeId. For an existing Clip image node, imageSource can instead copy a saved actor, role, scene, visual asset or canvas image by exact version. Single clips imports require projectId (workspace) and targetNodeId. To replace an existing image use workspaceKind=clips, kind=image, attachToNodeId instead of targetNodeId and artifactRef. Appends and activates a version, preserving references and node identity. Use artifactRef for an uploaded image. promptText records version metadata, title only names new freeCanvas audio. mode=chapterReferences creates episode images and editable text from storyId, chapterId, batchId and items. Retry only missing itemIds. Clip receipts pair layoutRevision with layoutSurface and layoutScopeKey (existing image clips/all, chapterReferences per item chapterImages/episode).",
       "available": true,
       "discovery": {
-        "summary": "Import external media into free canvas or an existing Clip image/video/audio node · 导入片段参考图片/视频/音频",
+        "summary": "Replace a clip image with attachToNodeId or import external media or chapterReferences · 已有剧集图片换版 · 导入片段参考图片/视频/音频、剧集画布场景图和空间说明",
         "aliases": [
           "media import",
           "media",
@@ -2217,7 +2300,7 @@
       "requestPolicy": "businessRead",
       "owner": "creator_tools::ui_actions",
       "wave": "W2",
-      "description": "Ask the open pages that show one saved change to reload it (effectId: from that change's result or effect.list). It only reloads saved data and never applies or repeats the change. The result's refresh state comes from what each open page confirmed (refreshed, still pending with the reason, or no page open); tell the user in plain words which page is up to date",
+      "description": "Recover effectId across turns with effect.list by scopeKey or requestRef. Never save again just to refresh. Ask the open pages that show one saved change to reload it (effectId: from that change's result or effect.list). It only reloads saved data and never applies or repeats the change. The result's refresh state comes from what each open page confirmed (refreshed, still pending with the reason, or no page open); tell the user in plain words which page is up to date",
       "available": true,
       "discovery": {
         "summary": "Ask the open pages that show one saved change to reload it (effectId: from that change's result or effect.list) · 界面 窗口 页面 选中 导航",
@@ -3224,10 +3307,20 @@
         "aliases": [
           "skills activate",
           "skills",
-          "技能 执行 文档"
+          "技能 执行 文档",
+          "使用已安装技能",
+          "调用技能",
+          "activate installed skill"
         ],
-        "requiredRuleIds": [],
-        "relatedToolIds": []
+        "requiredRuleIds": [
+          "installed_skills"
+        ],
+        "relatedToolIds": [
+          "skills.library.list",
+          "skills.list_resources",
+          "skills.read_resource",
+          "request.open"
+        ]
       }
     },
     {
@@ -3347,26 +3440,113 @@
       }
     },
     {
-      "id": "montaduo.storySources.list",
+      "id": "manduo.storySources.list",
       "group": "files",
       "effectClass": "read",
       "billingClass": "none",
       "revisionRequired": false,
       "undo": "none",
       "requestPolicy": "businessRead",
-      "owner": "creator_tools::montaduo_story_sources_actions",
+      "owner": "creator_tools::manduo_story_sources_actions",
       "wave": "RC-MCP",
-      "description": "Page a story's clip-workspace media versions. snapshotId hashes the ordered full result; a later page must send that id or the call returns snapshot_expired. items and versions share assetVersionId.",
+      "description": "Page story media for Manduo edits. Optional editable motion cards are available via motion.library.list and motion.template.get. snapshotId hashes the ordered full result; a later page must send that id or the call returns snapshot_expired. items and versions share assetVersionId.",
       "available": true,
       "discovery": {
-        "summary": "Page story media versions for MontaDuo import (snapshotId, items, versions).",
+        "summary": "Page Manduo story media. Optional motion cards via motion.library.list.",
         "aliases": [
-          "montaduo story sources",
+          "manduo story sources",
           "故事素材",
-          "粗剪素材"
+          "粗剪素材",
+          "剪辑台"
         ],
         "requiredRuleIds": [],
-        "relatedToolIds": []
+        "relatedToolIds": [
+          "motion.library.list",
+          "motion.template.get"
+        ]
+      }
+    },
+    {
+      "id": "manduo.episode.inspect",
+      "group": "files",
+      "effectClass": "read",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessRead",
+      "owner": "creator_tools::manduo_episode_actions",
+      "wave": "RC24",
+      "description": "Read-only episode playback-order inventory for Manduo rough cuts. Never touches disk or spawns Manduo; returns snapshotId, counts, conflicts, and opaque version IDs.",
+      "available": true,
+      "discovery": {
+        "summary": "Inspect episode playback-order video slots before rough cut (read-only).",
+        "aliases": [
+          "只盘点",
+          "整集盘点",
+          "episode inspect",
+          "剪辑台盘点"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "manduo.episode.start",
+          "manduo.episode.status"
+        ]
+      }
+    },
+    {
+      "id": "manduo.episode.start",
+      "group": "files",
+      "effectClass": "task",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessWrite",
+      "owner": "creator_tools::manduo_episode_actions",
+      "wave": "RC24",
+      "description": "Start an idempotent background job that probes, freezes media into project/media/, writes a de-pathed episode manifest, and creates an editable Manduo project. Track/cancel via task.get / task.wait / task.cancel.",
+      "available": true,
+      "discovery": {
+        "summary": "Start an idempotent episode rough-cut project build in Manduo.",
+        "aliases": [
+          "剪第一集",
+          "整集粗剪",
+          "episode start",
+          "manduo episode assemble"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "manduo.episode.inspect",
+          "manduo.episode.status",
+          "task.get",
+          "task.cancel"
+        ]
+      }
+    },
+    {
+      "id": "manduo.episode.status",
+      "group": "files",
+      "effectClass": "read",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessRead",
+      "owner": "creator_tools::manduo_episode_actions",
+      "wave": "RC24",
+      "description": "Query status, manifest, or authorized local handoff for a Manduo episode rough-cut job by taskId or requestId. Summary omits raw paths.",
+      "available": true,
+      "discovery": {
+        "summary": "Query Manduo episode rough-cut status, manifest, or handoff.",
+        "aliases": [
+          "粗剪进度",
+          "继续剪副本",
+          "episode status",
+          "episode handoff"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "manduo.episode.start",
+          "manduo.episode.inspect"
+        ]
       }
     },
     {
@@ -3643,7 +3823,8 @@
         ],
         "requiredRuleIds": [],
         "relatedToolIds": []
-      }
+      },
+      "batchReadOnly": true
     },
     {
       "id": "request.resume",
@@ -3759,18 +3940,31 @@
       "requestPolicy": "businessRead",
       "owner": "creator_tools::skills_management",
       "wave": "SG",
-      "description": "分页列出技能库（含本地覆盖与内置修改投影）。",
+      "description": "搜索已安装 Skills，传 query 或用 {} 分页列出。Search installed skills. Open a request and pass rows[].skillId to skills.activate.",
       "available": true,
       "discovery": {
-        "summary": "分页列出技能库（含本地覆盖与内置修改投影）。 · 创作技能库 技能包 导入 安装",
+        "summary": "搜索已安装 Skills，传 query 或用 {} 分页列出。Search installed skills. Open a request and pass rows[].skillId to skills.activate.",
         "aliases": [
           "skills library list",
           "skillLibrary",
           "创作技能库 技能包 导入 安装",
-          "列举 列表"
+          "列举 列表",
+          "搜索技能",
+          "已安装技能",
+          "搜索 Skills",
+          "查找技能",
+          "search installed skills",
+          "技能搜索",
+          "调用技能"
         ],
-        "requiredRuleIds": [],
-        "relatedToolIds": []
+        "requiredRuleIds": [
+          "installed_skills"
+        ],
+        "relatedToolIds": [
+          "skills.activate",
+          "skills.library.get",
+          "request.open"
+        ]
       }
     },
     {
@@ -4159,7 +4353,7 @@
       "requestPolicy": "businessRead",
       "owner": "creator_tools::video_prompt_actions",
       "wave": "W4",
-      "description": "Read video target syntax, the standard writing method and reference labels for authoring or adapting a prompt to a video model. A local wording edit in an existing node uses its current body and the ordinary node edit tool.",
+      "description": "No mounted workbench required. If the target snapshot is invalid, check canvas.models.list then canvas.model.describe with bindingId and modelId for capabilities and promptProjection. Read video target syntax, the standard writing method and reference labels for authoring or adapting a prompt to a video model. A local wording edit in an existing node uses its current body and the ordinary node edit tool.",
       "available": true,
       "discovery": {
         "summary": "Discover model-specific writing syntax and reference labels for video prompt authoring or adaptation · 视频模型写法 参考素材",
@@ -4661,7 +4855,7 @@
       "requestPolicy": "discovery",
       "owner": "creator_tools::query",
       "wave": "W1",
-      "description": "Pass query alone to search all published Creator capabilities, or mode=browse to list them. Prefer target-type and action queries so current node body, workspace directory, history versions, and full export tools stay distinguishable. pageSize/cursor are single-page search capacities with continuation — not a catalog total cap. 搜索或浏览全部创作能力；按目标类型与动作区分当前节点正文/工作区目录/历史版本/完整导出。",
+      "description": "Use targetType + action (e.g. clipNode + replaceImage, restructure, or role + create) for a tool and exampleArguments. Pass query alone to search all published Creator capabilities, or mode=browse to list them. Prefer target-type and action queries so current node body, workspace directory, history versions, and full export tools stay distinguishable. pageSize/cursor are single-page search capacities with continuation — not a catalog total cap. 搜索或浏览全部创作能力；按目标类型与动作区分当前节点正文/工作区目录/历史版本/完整导出。",
       "available": true,
       "discovery": {
         "summary": "Search or browse all published Creator capabilities · 能力发现 检索 查询 上下文",
@@ -4676,7 +4870,8 @@
           "capabilities.get",
           "capabilities.rules.get"
         ]
-      }
+      },
+      "batchReadOnly": true
     },
     {
       "id": "capabilities.rules.get",
@@ -4821,7 +5016,7 @@
       "requestPolicy": "businessWrite",
       "owner": "creator_tools::comfy_workflow_actions",
       "wave": "W7",
-      "description": "Prepare closed ComfyUI workflow actions (workflow.import, workflow.mapping.confirm, workflow.documentation.patch, workflow.variant.create, workflow.definitions.refresh, workflow.delete, workflow.library.clear, workflow.alias.set, workflow.order.set, workflow.defaults.set, workflow.binding.set, workflow.adapter.set, workflow.adapterPackage.install, workflow.adapterPackage.uninstall); executed by change.apply with the owner revision CAS. workflow.library.clear runs alone and clears the entire local library, including hidden entries and import history. Never installs software or submits a generation. Schema: definitions.changePrepareInput. Official workflow online actions: workflow.online.start, workflow.online.cancel, workflow.online.retryCleanup, workflow.online.autoRun. Online adapter actions: workflow.adapterPackage.onlineStart, workflow.adapterPackage.bindCredentials (saved account IDs only), workflow.adapterPackage.onlineConfigure (legacy pending install), workflow.adapterPackage.onlineCancel, workflow.adapterPackage.onlineRetryCleanup, workflow.adapterPackage.onlineStopOldTasks, workflow.adapterPackage.onlineAutoRun.",
+      "description": "Prepare closed ComfyUI workflow actions (workflow.import, workflow.mapping.confirm, workflow.documentation.patch, workflow.variant.create, workflow.definitions.refresh, workflow.delete, workflow.library.clear, workflow.alias.set, workflow.order.set, workflow.defaults.set, workflow.binding.set, workflow.adapter.set, workflow.adapterPackage.install, workflow.adapterPackage.uninstall); executed by change.apply with the owner revision CAS. workflow.library.clear runs alone and clears the entire local library, including hidden entries and import history. Never installs software or submits a generation. Schema: definitions.changePrepareInput. Official workflow online actions: workflow.online.start, workflow.online.cancel, workflow.online.retryCleanup, workflow.online.autoRun. Online adapter actions: workflow.adapterPackage.relay, workflow.adapterPackage.onlineStart, workflow.adapterPackage.bindCredentials (saved account IDs only), workflow.adapterPackage.onlineConfigure (legacy pending install), workflow.adapterPackage.onlineCancel, workflow.adapterPackage.onlineRetryCleanup, workflow.adapterPackage.onlineStopOldTasks, workflow.adapterPackage.onlineAutoRun.",
       "available": true,
       "discovery": {
         "summary": "Prepare ComfyUI workflow changes · ComfyUI 工作流 导入 映射 说明",
@@ -4902,7 +5097,7 @@
       "requestPolicy": "businessRead",
       "owner": "creator_tools::resource_registry",
       "wave": "ME21",
-      "description": "Locate an exact story/chapter/scene path, explicit ref or observed context. Return ambiguity instead of selecting the first match. Optional fieldId freezes authoritative text and CAS as a request fact (requires callContext.requestRef from request.open to record a sourceFactRef for text.edit.commit; for lightweight prompt edits without opening a request, use canvas.change.prepare node.prompt.patch or clip.workflow.change.prepare); fact locator resumes its bounded pages.",
+      "description": "For a storyProp use nextArgs with prop.search. An authorized card lookup can also return assetRef, expectedRevision and actions. Locate an exact story/chapter/scene path, explicit ref or observed context. Return ambiguity instead of selecting the first match. Optional fieldId freezes authoritative text and CAS as a request fact (requires callContext.requestRef from request.open to record a sourceFactRef for text.edit.commit; for lightweight prompt edits without opening a request, use canvas.change.prepare node.prompt.patch or clip.workflow.change.prepare); fact locator resumes its bounded pages.",
       "available": true,
       "discovery": {
         "summary": "Locate an exact story/chapter/scene path, explicit ref or observed context. Return ambiguity instead of selecting the first match. Optional fieldId freezes authoritative text and CAS as a request fact; fact locator resumes its bounded pages.",
@@ -5119,7 +5314,7 @@
       "requestPolicy": "businessRead",
       "owner": "creator_tools::motion_actions",
       "wave": "AM077",
-      "description": "List installed motion templates (paged, stable cursor): templateRef, enabled, selectable + machine-readable incompatibility reasons; no install paths",
+      "description": "List installed motion templates with stable pagination, selectionGuide, propsSchemaDocument, packagingProfile, automaticEligible and automaticBlocker. Eligibility grants no permission to write.",
       "available": true,
       "discovery": {
         "summary": "List installed motion templates (paged, stable cursor): templateRef, enabled, selectable + machine-readable incompatibility reasons; no install paths",
@@ -6049,13 +6244,17 @@
           "episode to clips",
           "clip video prompt",
           "剧集到片段",
-          "片段初稿"
+          "片段初稿",
+          "生成片段稿"
         ],
         "requiredRuleIds": [
-          "generation_concurrency"
+          "generation_concurrency",
+          "episode_cast"
         ],
         "relatedToolIds": [
-          "story.creation.run.get"
+          "story.creation.run.get",
+          "story.creation.entities.list",
+          "story.creation.entities.change"
         ]
       }
     },
@@ -6069,14 +6268,22 @@
       "requestPolicy": "businessRead",
       "owner": "creator_tools::clip_workflow_actions",
       "wave": "CLIP",
-      "description": "For a prompt edit read target.kind=node with fields promptText, promptState, startState, endState, estimatedSeconds or selfCheck. Copy promptState to expectedPromptState. Review an inclusive chapter clipRange or an arbitrary list of nodeIds in one read. Set fields to select exact clip keys such as nodeId, promptText, estimatedSeconds, references and selfCheck. When a clip's workbench is open, references reflects live mounted workbench order (mountedWorkbenchStatus=observed, with persistedReferences and selfCheck.workbenchOrderMismatch when unsaved order or exclusions differ from saved storage); when closed, references reflects saved workbench order including videoWorkbenchInputsV1 and adopted continuity/soundtrack. For exact model/intent-specific <Picture N>/<Audio N> submission slots, also check canvas.workbench.read. Search episode references via referenceQuery or build a read-only editPreview with CAS-protected prepareArgs. patchAuthoring commits text, duration, shots and boundary states together. Applied edits return referenceLabelChangesByNodeId and selfChecksByNodeId; pass refreshArgs to ui.view.refresh. For a compact node directory or node target, use fields such as [\"nodeId\",\"title\",\"mediaRel\"]; directory layout gives x/y/w/h/z/orderIdx or null for an unplaced node. The directory returns the layout surface, scope key and revision needed for geometry writes. Lightweight directory edges and entries follow their node page. Set directory=episodes to find any episode by ordinal/title and get its stable ID (including empty episodes). For 剧集画布 (episode canvas), pass chapterId, layoutSurface=chapterImages and layoutScopeKey=episode:<same chapterId>. Returns placed episode image, text and audio nodes and their placed groups. chapterId alone filters the lightweight clip directory, including videos. 查第几集、空剧集或指定集片段时先定位故事。 Scoped Clip workspace read (does not create). With an activeStoryId, set target.kind=story and target.storyId=activeStoryId to find its clip workspace. With a returned workspaceId, set target.kind=workspace and target.workspaceId to that ID. These directory reads return the graph overview — node ids, kinds, layout metadata — without dumping every node body. target.kind=node returns one current node; set includeBodies=true and/or fields to fetch that node's current body only. pageSize/maxBytes are optional single-page capacities. pageSize has no maximum and is never silently shortened. Omit both pageSize and maxBytes on includeBodies or projection baseline to receive every node in one page. When pageSize or maxBytes is set, follow hasMore/nextCursor until hasMore is false — intermediate pages contain that page's nodes, and the last page carries the complete edges, view, entries and episodes. For paged bodies merge the top-level nodes on every page; the terminal page supplies edges, view, placementOrder, workspace.revision and layoutRevision. Episode canvas directory pages also return layoutSurface, layoutScopeKey and layoutRevision. Follow nextCursor (or fact locator) to continue. Do not use this tool for version history (clip.workflow.history) or full package/MP4 export (delivery.export.* / media.export). Optional query on a story/workspace directory matches UI node title or stable ID, preserves duplicate-name candidates, and binds continuation to the same query; it never chooses a node or searches story content.",
+      "description": "For nodeIds, clipRange (start=end allowed) or clipSelectors (batch-locate by visible titleNumber, exact title, playPosition, localId or nodeId) read data.clips[]; single target.kind=node returns data.node. For a merge or split preview use editPreview with restructure (see capabilities.search targetType=clipNode action=merge or action=split). Multi-source single-draft merge omits splitMeta and passes sourceContext (storyId, chapterId, scriptMode=reread|draftsOnly, sourceRevision for reread, expectedPromptStates, playbackOrder) plus explicit replaceSource=true|false. For image references use target.kind=node and fields [promptText,promptState,references,activeMediaVersionRef]. For a prompt edit read target.kind=node with fields promptText, promptState, startState, endState, estimatedSeconds or selfCheck. Copy promptState to expectedPromptState. Review an inclusive chapter clipRange or an arbitrary list of nodeIds in one read. Set fields to select exact clip keys such as nodeId, promptText, estimatedSeconds, references and selfCheck. When a clip's workbench is open, references reflects live mounted workbench order (mountedWorkbenchStatus=observed, with persistedReferences and selfCheck.workbenchOrderMismatch when unsaved order or exclusions differ from saved storage); when closed, references reflects saved workbench order including videoWorkbenchInputsV1 and adopted continuity/soundtrack. For exact model/intent-specific <Picture N>/<Audio N> submission slots, also check canvas.workbench.read. Search episode references via referenceQuery or build a read-only editPreview with CAS-protected prepareArgs. patchAuthoring commits text, duration, shots and boundary states together. Applied edits return referenceLabelChangesByNodeId and selfChecksByNodeId; pass refreshArgs to ui.view.refresh. For a compact node directory or node target, use fields such as [\"nodeId\",\"title\",\"mediaRel\"]; directory layout gives x/y/w/h/z/orderIdx or null for an unplaced node. The directory returns the layout surface, scope key and revision needed for geometry writes. Lightweight directory edges and entries follow their node page. Set directory=episodes to find any episode by ordinal/title and get its stable ID (including empty episodes). For 剧集画布 (episode canvas), pass chapterId, layoutSurface=chapterImages and layoutScopeKey=episode:<same chapterId>. Returns placed episode image, text and audio nodes and their placed groups. chapterId alone filters the lightweight clip directory, including videos. 查第几集、空剧集或指定集片段时先定位故事。 Scoped Clip workspace read (does not create). With an activeStoryId, set target.kind=story and target.storyId=activeStoryId to find its clip workspace. With a returned workspaceId, set target.kind=workspace and target.workspaceId to that ID. These directory reads return the graph overview — node ids, kinds, layout metadata — without dumping every node body. target.kind=node returns one current node; set includeBodies=true and/or fields to fetch that node's current body only. pageSize/maxBytes are optional single-page capacities. pageSize has no maximum and is never silently shortened. Omit both pageSize and maxBytes on includeBodies or projection baseline to receive every node in one page. When pageSize or maxBytes is set, follow hasMore/nextCursor until hasMore is false — intermediate pages contain that page's nodes, and the last page carries the complete edges, view, entries and episodes. For paged bodies merge the top-level nodes on every page; the terminal page supplies edges, view, placementOrder, workspace.revision and layoutRevision. Episode canvas directory pages also return layoutSurface, layoutScopeKey and layoutRevision. Follow nextCursor (or fact locator) to continue. Do not use this tool for version history (clip.workflow.history) or full package/MP4 export (delivery.export.* / media.export). Optional query on a story/workspace directory matches UI node title or stable ID, preserves duplicate-name candidates, and binds continuation to the same query; it never chooses a node or searches story content. Read by stable ID even after a drag. Missing edges do not imply disconnection. Check scope.edgeCoverage and read node.references on the receiving video. For 1-50 known image nodes in one chapter, use target.kind=workspace, chapterId and imageNodeIds (one consistent transaction, default returns promptState and activeMediaVersionId; add fields [promptText,mediaRel,activeMediaVersionRef] as needed).",
       "available": true,
       "discovery": {
-        "summary": "Discover episodes, read the episode canvas or the current node · 剧集目录、剧集画布、按集读片段或读取节点正文",
+        "summary": "合并或拆分片段、按集定位剧集画布、批读片段或读取节点正文",
         "aliases": [
           "clip workflow read",
           "workspace directory",
           "episode directory",
+          "合并片段",
+          "片段合并",
+          "合到一起",
+          "合成一镜到底",
+          "merge clips",
+          "拆分片段",
+          "拆段",
+          "split clips",
           "剧集目录",
           "空剧集",
           "指定集片段",
@@ -6176,7 +6383,7 @@
       "requestPolicy": "businessWrite",
       "owner": "creator_tools::clip_workflow_actions",
       "wave": "CLIP",
-      "description": "For prompt-only or authoring-only edits use change.apply with mode=independentClips directly (use type=patch for image/text/audio nodes; patchAuthoring is video-clip only). To switch or delete a single clipNode media version, use clip.graph.change with mediaVersionSet or mediaVersionDelete (nodeId, versionId). For a video clip reference disconnect, write promptText using the pre-action labels. Apply updates surviving citations by source and rejects the whole change set if the text still cites a removed source. Set actions[i].promptReferenceLabelBasis to after only when the text already uses final labels. Assign or move an image/video node to an explicit episode with assignEpisode. 图片改挂后可按新归属出图；复用绑定的工作台配置。 Prepare explicit clip workspace changes. To bind ordinary reference materials, send one appendReferences change with targetNodeId and ordered sourceNodeIds, then apply once. The host allocates ports. Explicit connect is for callers that already know a real layout port or a frame-use contract. Media roles such as referenceImage are not ports. For geometry writes including create, delete and paste, copy layoutSurface and layoutScopeKey from the directory into actions[i].request, and put its layoutRevision into actions[i].request.expectedLayoutRevision. These three keys belong alongside changes and workspaceId. For episode canvas use chapterImages and episode:<chapterId>. The episode canvas accepts image, text, audio and group nodes. Prompt-only edits use the shared node identity and observed prompt state. Apply the returned changeSetId through change.apply.",
+      "description": "For prompt-only or authoring-only edits use change.apply with mode=independentClips directly (use type=patch for image/text/audio nodes; patchAuthoring is video-clip only). To switch or delete a single clipNode media version, use clip.graph.change with mediaVersionSet or mediaVersionDelete (nodeId, versionId). Patch image and video promptText in place with type=patch and expectedPromptState from data.node.promptState or exact expectedPromptText. Chain data.receipt.resultByActionId[actionId].workspaceRevision after apply. For reorderReferenceEdges use edgeId from saved references. Submit updated promptText in the same action to avoid REFERENCE_LABEL_STALE. For a video clip reference disconnect, write promptText using the pre-action labels. Apply updates surviving citations by source and rejects the whole change set if the text still cites a removed source. Set actions[i].promptReferenceLabelBasis to after only when the text already uses final labels. Assign or move an image/video node to an explicit episode with assignEpisode. 图片改挂后可按新归属出图；复用绑定的工作台配置。 Prepare explicit clip workspace changes. To bind ordinary reference materials, send one appendReferences change with targetNodeId and ordered sourceNodeIds, then apply once. The host allocates ports. Explicit connect is for callers that already know a real layout port or a frame-use contract. Media roles such as referenceImage are not ports. For geometry writes including create, delete and paste, copy layoutSurface and layoutScopeKey from the directory into actions[i].request, and put its layoutRevision into actions[i].request.expectedLayoutRevision. These three keys belong alongside changes and workspaceId. For episode canvas use chapterImages and episode:<chapterId>. The episode canvas accepts image, text, audio and group nodes. For patch, appendReferences and single delete use nodeId. Batch delete uses nodeIds. Copy promptState to expectedPromptState and send new promptText as a string. Apply the returned changeSetId through change.apply. Omit layout fields for text and reference edits. Create may relocate on apply (placements). For a single layout/view action pass original expectedLayouts/expectedView to guard the actual target. Atomic multi-node prompt edit: put all guarded patches inside ONE clip.graph.change action's request.changes array (never split guarded prompt patches across multiple actions). For partial-success edits without preview, use change.apply mode=independentClips.",
       "available": true,
       "discovery": {
         "summary": "Edit clip prompts by node ID after resolving the ordinal or title. Create nodes and update layout, references or media versions · 按片段序号或名称定位后修改提示词，编辑剧集画布图片",
@@ -6198,10 +6405,14 @@
           "创建节点",
           "切换图片版本"
         ],
-        "requiredRuleIds": [],
+        "requiredRuleIds": [
+          "episode_cast"
+        ],
         "relatedToolIds": [
           "clip.workflow.read",
-          "change.apply"
+          "change.apply",
+          "story.creation.entities.list",
+          "story.creation.entities.change"
         ]
       }
     },
@@ -6266,6 +6477,575 @@
         ],
         "requiredRuleIds": [],
         "relatedToolIds": []
+      }
+    },
+    {
+      "id": "speech.models.list",
+      "group": "canvas",
+      "effectClass": "read",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessRead",
+      "owner": "creator_tools::canvas_workbench",
+      "wave": "CLIP",
+      "description": "List configured native and installed speech operations. Pass selectionRef unchanged to speech.model.describe and generation.quote/submit input. Configuration does not guarantee runtime readiness.",
+      "available": true,
+      "discovery": {
+        "summary": "查找语音合成模型与音色能力",
+        "aliases": [
+          "配音",
+          "语音合成",
+          "参考音克隆",
+          "角色音色",
+          "TTS"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "speech.model.describe",
+          "generation.quote",
+          "generation.submit"
+        ]
+      }
+    },
+    {
+      "id": "speech.model.describe",
+      "group": "canvas",
+      "effectClass": "read",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessRead",
+      "owner": "creator_tools::canvas_workbench",
+      "wave": "CLIP",
+      "description": "Inspect a selectionRef, readiness, modes and per-field capabilities. Reuse the same input and prompt for speech.preflight, generation.quote and generation.submit.",
+      "available": true,
+      "discovery": {
+        "summary": "查看语音模型、参考稿和语速要求",
+        "aliases": [
+          "音色设计",
+          "参考稿",
+          "语速"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "speech.models.list",
+          "generation.quote",
+          "generation.submit"
+        ]
+      }
+    },
+    {
+      "id": "speech.audio.read",
+      "group": "canvas",
+      "effectClass": "read",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessRead",
+      "owner": "creator_tools::canvas_workbench",
+      "wave": "CLIP",
+      "description": "Read one immutable completed Creator audio artifact by taskId and sha256 for the same caller. Copy nextCursor until complete. Original bytes use MCP resource content only.",
+      "available": true,
+      "discovery": {
+        "summary": "分块取回已完成的配音原件",
+        "aliases": [
+          "下载配音",
+          "音频原件"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "task.get",
+          "task.wait"
+        ]
+      }
+    },
+    {
+      "id": "text.segment.plan",
+      "group": "canvas",
+      "effectClass": "read",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessRead",
+      "owner": "creator_tools::canvas_workbench",
+      "wave": "CLIP",
+      "description": "Split the supplied original text losslessly at sentence and clause boundaries for narration. Durations are estimates. No synthesis or canvas writes.",
+      "available": true,
+      "discovery": {
+        "summary": "按时长规划长文配音分段",
+        "aliases": [
+          "长文分段",
+          "旁白拆段",
+          "朗读分段"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "speech.models.list",
+          "generation.quote",
+          "generation.submit"
+        ]
+      }
+    },
+    {
+      "id": "speech.preflight",
+      "group": "canvas",
+      "effectClass": "read",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessRead",
+      "owner": "creator_tools::canvas_workbench",
+      "wave": "CLIP",
+      "description": "Check one kind=tts request before submission. Return all known conflicts, quote and host grant scope. No synthesis.",
+      "available": true,
+      "discovery": {
+        "summary": "预检配音参数和授权",
+        "aliases": [
+          "预检配音参数和授权"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "speech.models.list",
+          "speech.plan.prepare",
+          "speech.batch.submit",
+          "speech.plan.get"
+        ]
+      }
+    },
+    {
+      "id": "speech.voices.list",
+      "group": "canvas",
+      "effectClass": "read",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessRead",
+      "owner": "creator_tools::canvas_workbench",
+      "wave": "CLIP",
+      "description": "List accessible voice references. Local operators also see library items and enrolled provider voices. Match providerKind, targetModel and voiceId before preflight.",
+      "available": true,
+      "discovery": {
+        "summary": "查找已保存角色音色",
+        "aliases": [
+          "查找已保存角色音色"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "speech.models.list",
+          "speech.plan.prepare",
+          "speech.batch.submit",
+          "speech.plan.get"
+        ]
+      }
+    },
+    {
+      "id": "story.role.voice.get",
+      "group": "canvas",
+      "effectClass": "read",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessRead",
+      "owner": "creator_tools::canvas_workbench",
+      "wave": "CLIP",
+      "description": "Read one story role voice and revision by storyId and roleNodeId.",
+      "available": true,
+      "discovery": {
+        "summary": "读取故事角色定声",
+        "aliases": [
+          "读取故事角色定声"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "speech.voices.list",
+          "story.role.voice.bind"
+        ]
+      }
+    },
+    {
+      "id": "story.role.voice.bind",
+      "group": "canvas",
+      "effectClass": "task",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessWrite",
+      "owner": "creator_tools::canvas_workbench",
+      "wave": "CLIP",
+      "description": "Bind an enrolled reference version or unset the story role voice with expectedRevision and mutationId.",
+      "available": true,
+      "discovery": {
+        "summary": "设置故事角色定声",
+        "aliases": [
+          "设置故事角色定声"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "speech.voices.list",
+          "story.role.voice.get"
+        ]
+      }
+    },
+    {
+      "id": "speech.voice.get",
+      "group": "canvas",
+      "effectClass": "read",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessRead",
+      "owner": "creator_tools::canvas_workbench",
+      "wave": "CLIP",
+      "description": "Inspect one saved voice and its reference.",
+      "available": true,
+      "discovery": {
+        "summary": "读取角色音色版本",
+        "aliases": [
+          "读取角色音色版本"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "speech.models.list",
+          "speech.plan.prepare",
+          "speech.batch.submit",
+          "speech.plan.get"
+        ]
+      }
+    },
+    {
+      "id": "speech.voice.save",
+      "group": "canvas",
+      "effectClass": "task",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessWrite",
+      "owner": "creator_tools::canvas_workbench",
+      "wave": "CLIP",
+      "description": "Save a role voice using a selection and a preset, design or reference. Retain the returned revision.",
+      "available": true,
+      "discovery": {
+        "summary": "保存或修改角色音色",
+        "aliases": [
+          "保存或修改角色音色"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "speech.models.list",
+          "speech.plan.prepare",
+          "speech.batch.submit",
+          "speech.plan.get"
+        ]
+      }
+    },
+    {
+      "id": "speech.voice.remove",
+      "group": "canvas",
+      "effectClass": "task",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessWrite",
+      "owner": "creator_tools::canvas_workbench",
+      "wave": "CLIP",
+      "description": "Remove a saved voice after checking owner and expectedRevision.",
+      "available": true,
+      "discovery": {
+        "summary": "停用已保存音色",
+        "aliases": [
+          "停用已保存音色"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "speech.models.list",
+          "speech.plan.prepare",
+          "speech.batch.submit",
+          "speech.plan.get"
+        ]
+      }
+    },
+    {
+      "id": "speech.reference.prepare",
+      "group": "canvas",
+      "effectClass": "task",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessWrite",
+      "owner": "creator_tools::canvas_workbench",
+      "wave": "CLIP",
+      "description": "Prepare one authorized audio source, optional range, track and speaker. Use returned referenceRef for transcription and cloning.",
+      "available": true,
+      "discovery": {
+        "summary": "准备参考音选段和说话人",
+        "aliases": [
+          "准备参考音选段和说话人"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "speech.models.list",
+          "speech.plan.prepare",
+          "speech.batch.submit",
+          "speech.plan.get"
+        ]
+      }
+    },
+    {
+      "id": "text.source.search",
+      "group": "canvas",
+      "effectClass": "read",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessRead",
+      "owner": "creator_tools::canvas_workbench",
+      "wave": "CLIP",
+      "description": "Search Wikisource by author, title or query with allowNetwork=true. Optional edition is zh (default), en, fr or ja. Capture the candidate and verify completeness before reading.",
+      "available": true,
+      "discovery": {
+        "summary": "按作者篇名检索原文",
+        "aliases": [
+          "按作者篇名检索原文"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "speech.models.list",
+          "speech.plan.prepare",
+          "speech.batch.submit",
+          "speech.plan.get"
+        ]
+      }
+    },
+    {
+      "id": "text.source.capture",
+      "group": "canvas",
+      "effectClass": "task",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessWrite",
+      "owner": "creator_tools::canvas_workbench",
+      "wave": "CLIP",
+      "description": "Capture a supplied text, authorized file, canvas node or approved article. Returns immutable sourceRef.",
+      "available": true,
+      "discovery": {
+        "summary": "冻结可追溯的朗读正文",
+        "aliases": [
+          "冻结可追溯的朗读正文"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "speech.models.list",
+          "speech.plan.prepare",
+          "speech.batch.submit",
+          "speech.plan.get"
+        ]
+      }
+    },
+    {
+      "id": "text.source.get",
+      "group": "canvas",
+      "effectClass": "read",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessRead",
+      "owner": "creator_tools::canvas_workbench",
+      "wave": "CLIP",
+      "description": "Read one frozen source owned by this caller.",
+      "available": true,
+      "discovery": {
+        "summary": "按版本分页读取原文",
+        "aliases": [
+          "按版本分页读取原文"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "speech.models.list",
+          "speech.plan.prepare",
+          "speech.batch.submit",
+          "speech.plan.get"
+        ]
+      }
+    },
+    {
+      "id": "speech.plan.prepare",
+      "group": "canvas",
+      "effectClass": "task",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessWrite",
+      "owner": "creator_tools::canvas_workbench",
+      "wave": "CLIP",
+      "description": "Prepare a resumable narration draft. Use interaction=ask for questionDetails, defaults to skip optional preferences or audition for variants. Defaults to an audio artifact. Set target.kind=freeCanvas to place segments on a canvas. Never synthesizes.",
+      "available": true,
+      "discovery": {
+        "summary": "准备角色配音和长文画布计划",
+        "aliases": [
+          "准备角色配音和长文画布计划"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "speech.models.list",
+          "speech.batch.submit",
+          "speech.plan.get"
+        ]
+      }
+    },
+    {
+      "id": "speech.plan.get",
+      "group": "canvas",
+      "effectClass": "read",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessRead",
+      "owner": "creator_tools::canvas_workbench",
+      "wave": "CLIP",
+      "description": "Read a versioned plan, outstanding questions, segment range, tasks and versions.",
+      "available": true,
+      "discovery": {
+        "summary": "查看配音计划进度和待答问题",
+        "aliases": [
+          "查看配音计划进度和待答问题"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "speech.models.list",
+          "speech.plan.prepare",
+          "speech.batch.submit"
+        ]
+      }
+    },
+    {
+      "id": "speech.plan.revise",
+      "group": "canvas",
+      "effectClass": "task",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessWrite",
+      "owner": "creator_tools::canvas_workbench",
+      "wave": "CLIP",
+      "description": "Revise by planRef and expectedRevision. Pass defaultsArgs to accept remaining preferences. Select candidateRef with an empty patch to adopt the existing audition or supply new text to reuse its voice.",
+      "available": true,
+      "discovery": {
+        "summary": "回答问题或修订配音计划",
+        "aliases": [
+          "回答问题或修订配音计划"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "speech.models.list",
+          "speech.plan.prepare",
+          "speech.batch.submit",
+          "speech.plan.get"
+        ]
+      }
+    },
+    {
+      "id": "speech.batch.submit",
+      "group": "canvas",
+      "effectClass": "apply",
+      "billingClass": "remoteMetered",
+      "revisionRequired": false,
+      "undo": "externalIrreversible",
+      "requestPolicy": "businessWrite",
+      "owner": "creator_tools::canvas_workbench",
+      "wave": "CLIP",
+      "description": "Start or resume a frozen plan. Wait by taskId. Requests may run authorized online search and metered speech.",
+      "available": true,
+      "discovery": {
+        "summary": "执行长文分角色配音上画布",
+        "aliases": [
+          "执行长文分角色配音上画布"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "speech.models.list",
+          "speech.plan.prepare",
+          "speech.plan.get"
+        ]
+      }
+    },
+    {
+      "id": "speech.batch.revise",
+      "group": "canvas",
+      "effectClass": "task",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessWrite",
+      "owner": "creator_tools::canvas_workbench",
+      "wave": "CLIP",
+      "description": "Control one owned batch by revision. Completed versions remain accessible.",
+      "available": true,
+      "discovery": {
+        "summary": "暂停续跑重做或选择配音版本",
+        "aliases": [
+          "暂停续跑重做或选择配音版本"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "speech.models.list",
+          "speech.plan.prepare",
+          "speech.batch.submit",
+          "speech.plan.get"
+        ]
+      }
+    },
+    {
+      "id": "speech.batch.export",
+      "group": "canvas",
+      "effectClass": "task",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessWrite",
+      "owner": "creator_tools::canvas_workbench",
+      "wave": "CLIP",
+      "description": "Assemble selected immutable versions. Download the manifest and audio with speech.batch.read.",
+      "available": true,
+      "discovery": {
+        "summary": "拼接并生成配音交付清单",
+        "aliases": [
+          "拼接并生成配音交付清单"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "speech.models.list",
+          "speech.plan.prepare",
+          "speech.batch.submit",
+          "speech.plan.get"
+        ]
+      }
+    },
+    {
+      "id": "speech.batch.read",
+      "group": "canvas",
+      "effectClass": "read",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessRead",
+      "owner": "creator_tools::canvas_workbench",
+      "wave": "CLIP",
+      "description": "Read the exact selected audio version or joined audio as verified MCP resource chunks.",
+      "available": true,
+      "discovery": {
+        "summary": "读取批次原件或拼接成果",
+        "aliases": [
+          "读取批次原件或拼接成果"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "speech.models.list",
+          "speech.plan.prepare",
+          "speech.batch.submit",
+          "speech.plan.get"
+        ]
       }
     },
     {
@@ -6503,11 +7283,13 @@
       "requestPolicy": "businessRead",
       "owner": "creator_tools::canvas_workbench",
       "wave": "CLIP",
-      "description": "Use view=digest for the lightest refresh of configDigest, promptState, graphRevision, submissionViewCurrent and activeMediaVersion (with ref), or view=prompt to also include saved prompt and referenceConnections. Omit view for generation configuration, lastSubmissionModel, mediaVersions[].aiTaskId and missingRequirements. Historical model identity is read-only. A missing binding requires user choice before changing configuration. For a known canvas node, use this first to find its reference images, audio, and video before writing a prompt. When mountedWorkbenchStatus is observed, mountedWorkbench gives the live prompt, selected materials in their displayed category order, and model settings. When closed, defaultInputs lists inbound defaults and currentInputs lists saved selections. When unavailable, the saved data is not a live observation. Material rows include a display name and a version reference when resolvable. currentSubmission and configDigest describe the saved submission projection. For image aspect edits, use effectiveParameterFields.aspectRatio with the current revision and digest. preparedBatchItem is a read-only handoff to batch confirmation. For a saved clip prompt edit, pass promptState as patch.expectedPromptState and graphRevision as expectedRevision. For clips, verify each requested binding against referenceConnections and graphRevision. A currentInputs row alone does not verify a connection. An issue means the edge is not healthy. Only claim that the window now shows the links after the scoped refresh is acknowledged. Image full and digest reads include advisory concurrency for the saved submission (null when unresolved).",
+      "description": "Video reads distinguish saved and negotiated configuration. When videoSubmissionReady=false, inspect missingRequirements and do not submit. Use view=videoOptimization before video generation for formatStatus, askIfUnspecified, submitOption and originalOption. Use view=digest for the lightest refresh of configDigest, promptState, graphRevision, submissionViewCurrent and activeMediaVersion (with ref), or view=prompt to also include saved prompt and referenceConnections. Omit view for generation configuration, lastSubmissionModel, mediaVersions[].aiTaskId and missingRequirements. Historical model identity is read-only. A missing binding requires user choice before changing configuration. For a known canvas node, use this first to find its reference images, audio, and video before writing a prompt. When mountedWorkbenchStatus is observed, mountedWorkbench gives the live prompt, selected materials in their displayed category order, and model settings. When closed, defaultInputs lists inbound defaults and currentInputs lists saved selections. When unavailable, the saved data is not a live observation. Material rows include a display name and a version reference when resolvable. currentSubmission and configDigest describe the saved submission projection. For image aspect edits, use effectiveParameterFields.aspectRatio with the current revision and digest. preparedBatchItem is a read-only handoff to batch confirmation. For a saved clip prompt edit, pass promptState as patch.expectedPromptState and graphRevision as expectedRevision. For clips, verify each requested binding against referenceConnections and graphRevision. A currentInputs row alone does not verify a connection. An issue means the edge is not healthy. Only claim that the window now shows the links after the scoped refresh is acknowledged. Image full and digest reads include advisory concurrency for the saved submission (null when unresolved). Use view=summary with nodeIds (1-50 clip video or image nodes, workspaceKind=clips) for batch preflight; image rows return submissionReady, submissionViewCurrent, missingRequirements, imageModel{saved,effective}, aspectRatio and mountedWorkbenchStatus (unavailable when unmounted/unobserved).",
       "available": true,
       "discovery": {
-        "summary": "First read for node prompt writing, reference images/audio/video in workbench order, and the selected model and settings. Includes mountedWorkbench when observed and a separate saved submission projection. Image full and digest reads include advisory concurrency for the saved submission (null when unresolved).",
+        "summary": "Use view=videoOptimization before video generation for formatStatus, askIfUnspecified, submitOption and originalOption. First read for node prompt writing, reference images/audio/video in workbench order, and the selected model and settings. Includes mountedWorkbench when observed and a separate saved submission projection. Image full and digest reads include advisory concurrency for the saved submission (null when unresolved).",
         "aliases": [
+          "视频生成前检查提示词格式",
+          "是否需要优化后生成",
           "读取节点参考素材 图片参考 音频参考 视频参考 入边顺序 工作台模型参数",
           "按节点已有音频参考写提示词"
         ],
@@ -6530,10 +7312,10 @@
       "requestPolicy": "businessWrite",
       "owner": "creator_tools::canvas_workbench",
       "wave": "CLIP",
-      "description": "Submit one image node through the production image owner using its saved model, parameters, selected references and current prompt. To change choices, use canvas.configuration.change.prepare and change.apply first, then reread canvas.workbench.read and pass its current configDigest. For a rerun, inspect imageModelResolution and currentSubmission. Reuse the validated node binding or exact saved request binding regardless of categoryDefaults. If it is stale or changed, inspect the reason and confirm the intended replacement. On a new unconfigured node use a ready categoryDefaults entry. This submit call does not edit configuration or prompts. Returns the real asynchronous jobId; use task.get to follow that original task and read its resulting media. Never resubmit a paid task merely because polling or download failed. Read canvas.workbench.read concurrency before batching and use the returned laneRef and jobId.",
+      "description": "Submit one image node through the production image owner using its saved model, parameters, selected references and current prompt. To change choices, use canvas.configuration.change.prepare and change.apply first, then reread canvas.workbench.read and pass its current configDigest. For a rerun, inspect imageModelResolution and currentSubmission. Reuse the validated node binding or exact saved request binding regardless of categoryDefaults. If it is stale or changed, inspect the reason and confirm the intended replacement. On a new unconfigured node use a ready categoryDefaults entry. This submit call does not edit configuration or prompts. Returns the real asynchronous jobId; use task.get to follow that original task and read its resulting media. Never resubmit a paid task merely because polling or download failed. Read canvas.workbench.read concurrency before batching and use the returned laneRef and jobId. If the saved model is a BGXiong cloud managed model (bgx-*/text-relay/media-relay), this tool returns QUOTE_CONFIRMATION_REQUIRED and does not reserve credits or call upstream; confirm quote in the workbench first.",
       "available": true,
       "discovery": {
-        "summary": "Submit one image node through the production image owner using its saved model, parameters, selected references and current prompt. To change choices, use canvas.configuration.change.prepare and change.apply first, then reread canvas.workbench.read and pass its current configDigest. For a rerun, inspect imageModelResolution and currentSubmission. Reuse the validated node binding or exact saved request binding regardless of categoryDefaults. If it is stale or changed, inspect the reason and confirm the intended replacement. On a new unconfigured node use a ready categoryDefaults entry. This submit call does not edit configuration or prompts. Returns the real asynchronous jobId; use task.get to follow that original task and read its resulting media. Never resubmit a paid task merely because polling or download failed. Read canvas.workbench.read concurrency before batching and use the returned laneRef and jobId.",
+        "summary": "Submit one image node through the production image owner using its saved model, parameters, selected references and current prompt. To change choices, use canvas.configuration.change.prepare and change.apply first, then reread canvas.workbench.read and pass its current configDigest. For a rerun, inspect imageModelResolution and currentSubmission. Reuse the validated node binding or exact saved request binding regardless of categoryDefaults. If it is stale or changed, inspect the reason and confirm the intended replacement. On a new unconfigured node use a ready categoryDefaults entry. This submit call does not edit configuration or prompts. Returns the real asynchronous jobId; use task.get to follow that original task and read its resulting media. Never resubmit a paid task merely because polling or download failed. Read canvas.workbench.read concurrency before batching and use the returned laneRef and jobId. If the saved model is a BGXiong cloud managed model (bgx-*/text-relay/media-relay), this tool returns QUOTE_CONFIRMATION_REQUIRED and does not reserve credits or call upstream; confirm quote in the workbench first.",
         "aliases": [
           "按用户已保存工作台配置提交生图",
           "在这集画布生图"
@@ -6689,11 +7471,15 @@
       "requestPolicy": "businessWrite",
       "owner": "creator_tools::canvas_workbench",
       "wave": "CLIP",
-      "description": "Submit one video node through the production video owner using its resolved saved model, parameters, selected media and current prompt. Configure choices independently with canvas.configuration.change.prepare, apply, then read canvas.workbench.read and pass its current configDigest. No workbench modal is needed for explicit saved configuration. Optional durationSeconds, resolution or resolutionValue must satisfy the selected model declarations; other choices are edited with the configuration tool. Returns the real asynchronous jobId; follow the original task with task.get. Submission does not write prompts or decide story structure.",
+      "description": "Before generating video read canvas.workbench.read view=videoOptimization. If user has not chosen and askIfUnspecified is true, ask via request.checkpoint provideText and wait for request.resume. Offer optimize only if available, original or cancel. Copy submitOption for explicit optimization or originalOption for original to promptPreparation. No prompt edits, history or preference writes. Never silently retry without optimization. Submit one video node through the production video owner using its resolved saved model, parameters, selected media and current prompt. Configure choices independently with canvas.configuration.change.prepare, apply, then read canvas.workbench.read and pass its current configDigest. No workbench modal is needed for explicit saved configuration. Optional durationSeconds, resolution or resolutionValue must satisfy the selected model declarations; other choices are edited with the configuration tool. Returns the real asynchronous jobId; follow the original task with task.get. Submission does not write prompts or decide story structure. If the saved model is a BGXiong cloud managed model (bgx-*/text-relay/media-relay), this tool returns QUOTE_CONFIRMATION_REQUIRED and does not reserve credits or call upstream; confirm quote in the workbench first.",
       "available": true,
       "discovery": {
-        "summary": "Submit one video node through the production video owner using its resolved saved model, parameters, selected media and current prompt. Configure choices independently with canvas.configuration.change.prepare, apply, then read canvas.workbench.read and pass its current configDigest. No workbench modal is needed for explicit saved configuration. Optional durationSeconds, resolution or resolutionValue must satisfy the selected model declarations; other choices are edited with the configuration tool. Returns the real asynchronous jobId; follow the original task with task.get. Submission does not write prompts or decide story structure.",
+        "summary": "Before generating video read canvas.workbench.read view=videoOptimization. If user has not chosen and askIfUnspecified is true, ask via request.checkpoint provideText and wait for request.resume. Offer optimize only if available, original or cancel. Copy submitOption for explicit optimization or originalOption for original to promptPreparation. No prompt edits, history or preference writes. Never silently retry without optimization. Submit one video node through the production video owner using its resolved saved model, parameters, selected media and current prompt. Configure choices independently with canvas.configuration.change.prepare, apply, then read canvas.workbench.read and pass its current configDigest. No workbench modal is needed for explicit saved configuration. Optional durationSeconds, resolution or resolutionValue must satisfy the selected model declarations; other choices are edited with the configuration tool. Returns the real asynchronous jobId; follow the original task with task.get. Submission does not write prompts or decide story structure. If the saved model is a BGXiong cloud managed model (bgx-*/text-relay/media-relay), this tool returns QUOTE_CONFIRMATION_REQUIRED and does not reserve credits or call upstream; confirm quote in the workbench first.",
         "aliases": [
+          "优化后生成视频",
+          "先优化再生成",
+          "视频节点不存历史不记住",
+          "生成这个视频",
           "视频生成",
           "按工作台配置生成视频"
         ],
@@ -8376,6 +9162,548 @@
         "relatedToolIds": [
           "canvas.editor.read",
           "canvas.editor.save"
+        ]
+      }
+    },
+    {
+      "id": "text.richMarks.get",
+      "group": "discover",
+      "effectClass": "read",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessRead",
+      "owner": "creator_tools::text_rich_marks_actions",
+      "wave": "RICH",
+      "description": "Read saved bold and c1-c6 colors (live means current, even with canvas closed). Clip prompt example, replace clip-1 with nodeId: {\"owner\":{\"ownerKind\":\"clipNode\",\"ownerId\":\"clip-1\",\"fieldKey\":\"identity\"},\"fieldKey\":\"identity\"}. Returns plain, textFp, source, sourceFp and palette. Set includePlain and includeSource to false for fingerprints only. Pass {\"listFields\":true} alone for supported field keys by ownerKind (clipNode, fcNode, node, story, visualAsset, dialogueTrack, actor, voice).",
+      "available": true,
+      "discovery": {
+        "summary": "读取文字颜色和加粗，listFields 查询可标注字段",
+        "aliases": [
+          "标色",
+          "富文本",
+          "加粗"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "text.richMarks.change.prepare",
+          "change.apply"
+        ]
+      }
+    },
+    {
+      "id": "text.richMarks.change.prepare",
+      "group": "discover",
+      "effectClass": "prepare",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "token",
+      "requestPolicy": "businessWrite",
+      "owner": "creator_tools::text_rich_marks_actions",
+      "wave": "RICH",
+      "description": "Prepare bold and color changes for a live rich-text field. Actions are richMarks.applySpans, richMarks.putSource and richMarks.clear. expectedTextFp and expectedSourceFp must match text.richMarks.get. Apply with change.apply. The plain text is never modified.",
+      "available": true,
+      "discovery": {
+        "summary": "准备文字颜色和加粗",
+        "aliases": [
+          "标色",
+          "加粗",
+          "清除样式"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "text.richMarks.get",
+          "change.apply",
+          "change.undo",
+          "ui.view.refresh"
+        ]
+      }
+    },
+    {
+      "id": "motion.template.get",
+      "group": "motion",
+      "effectClass": "read",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessRead",
+      "owner": "creator_tools::motion_actions",
+      "wave": "AM077",
+      "description": "Read editable fields, layouts and examples by installed template digest. Use motion.library.list first.",
+      "available": true,
+      "discovery": {
+        "summary": "Read editable fields, layouts and examples by installed template digest. Use motion.library.list first.",
+        "aliases": [
+          "动态模板",
+          "template.get"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": []
+      }
+    },
+    {
+      "id": "motion.scene.list",
+      "group": "motion",
+      "effectClass": "read",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessRead",
+      "owner": "creator_tools::motion_actions",
+      "wave": "AM077",
+      "description": "List saved editable motion cards. Omit projectId for standalone cards.",
+      "available": true,
+      "discovery": {
+        "summary": "List saved editable motion cards. Omit projectId for standalone cards.",
+        "aliases": [
+          "动态模板",
+          "scene.list"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": []
+      }
+    },
+    {
+      "id": "motion.online.list",
+      "group": "motion",
+      "effectClass": "read",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessRead",
+      "owner": "creator_tools::motion_actions",
+      "wave": "AM077",
+      "description": "List online motion templates and local installation status.",
+      "available": true,
+      "discovery": {
+        "summary": "List online motion templates and local installation status.",
+        "aliases": [
+          "动态模板",
+          "online.list"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": []
+      }
+    },
+    {
+      "id": "motion.online.install",
+      "group": "motion",
+      "effectClass": "write",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessWrite",
+      "owner": "creator_tools::motion_write_actions",
+      "wave": "AM074",
+      "description": "Install one pinned motion template from the verified online catalog.",
+      "available": true,
+      "discovery": {
+        "summary": "Install one pinned motion template from the verified online catalog.",
+        "aliases": [
+          "动态模板",
+          "online.install"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": []
+      }
+    },
+    {
+      "id": "motion.runtime.probe",
+      "group": "motion",
+      "effectClass": "read",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessRead",
+      "owner": "creator_tools::motion_actions",
+      "wave": "AM077",
+      "description": "Probe dynamic template runtime readiness at level 1, 2 or 3.",
+      "available": true,
+      "discovery": {
+        "summary": "Probe dynamic template runtime readiness at level 1, 2 or 3.",
+        "aliases": [
+          "动态模板",
+          "runtime.probe"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": []
+      }
+    },
+    {
+      "id": "motion.runtime.install",
+      "group": "motion",
+      "effectClass": "task",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessWrite",
+      "owner": "creator_tools::motion_write_actions",
+      "wave": "AM074",
+      "description": "Install the verified motion runtime from the official catalog or a supplied archive.",
+      "available": true,
+      "discovery": {
+        "summary": "Install the verified motion runtime from the official catalog or a supplied archive.",
+        "aliases": [
+          "动态模板",
+          "runtime.install"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": []
+      }
+    },
+    {
+      "id": "motion.sample.list",
+      "group": "motion",
+      "effectClass": "read",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessRead",
+      "owner": "creator_tools::motion_actions",
+      "wave": "AM077",
+      "description": "List preview layouts and media for a frozen template.",
+      "available": true,
+      "discovery": {
+        "summary": "List preview layouts and media for a frozen template.",
+        "aliases": [
+          "动态模板",
+          "sample.list"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": []
+      }
+    },
+    {
+      "id": "motion.sample.get",
+      "group": "motion",
+      "effectClass": "read",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessRead",
+      "owner": "creator_tools::motion_actions",
+      "wave": "AM077",
+      "description": "Get a verified template poster or clip. Use sample.list first.",
+      "available": true,
+      "discovery": {
+        "summary": "Get a verified template poster or clip. Use sample.list first.",
+        "aliases": [
+          "动态模板",
+          "sample.get"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": []
+      }
+    },
+    {
+      "id": "motion.sample.cancel",
+      "group": "motion",
+      "effectClass": "write",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessWrite",
+      "owner": "creator_tools::motion_write_actions",
+      "wave": "AM074",
+      "description": "Stop the sample request identified by requestId.",
+      "available": true,
+      "discovery": {
+        "summary": "Stop the sample request identified by requestId.",
+        "aliases": [
+          "动态模板",
+          "sample.cancel"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": []
+      }
+    },
+    {
+      "id": "motion.resolve.context",
+      "group": "motion",
+      "effectClass": "read",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessRead",
+      "owner": "creator_tools::motion_actions",
+      "wave": "AM077",
+      "description": "Read the current Resolve timeline, time base and subtitle tracks without analyzing or editing.",
+      "available": true,
+      "discovery": {
+        "summary": "Read the current Resolve timeline, time base and subtitle tracks without analyzing or editing.",
+        "aliases": [
+          "动态模板",
+          "resolve.context"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": []
+      }
+    },
+    {
+      "id": "motion.resolve.action",
+      "group": "motion",
+      "effectClass": "write",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessWrite",
+      "owner": "creator_tools::motion_write_actions",
+      "wave": "AM074",
+      "description": "Seek one position, mark chosen ranges, remove matching marks, or open recognition when no subtitles. Times in relative milliseconds, end exclusive.",
+      "available": true,
+      "discovery": {
+        "summary": "Seek one position, mark chosen ranges, remove matching marks, or open recognition when no subtitles. Times in relative milliseconds, end exclusive.",
+        "aliases": [
+          "动态模板",
+          "resolve.action"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": []
+      }
+    },
+    {
+      "id": "motion.review.recommend",
+      "group": "motion",
+      "effectClass": "task",
+      "billingClass": "remoteMetered",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessWrite",
+      "owner": "creator_tools::motion_write_actions",
+      "wave": "AM074",
+      "description": "Recommend editable cards without placing them. Provide either resolveSource from motion.resolve.context or a .timing.json path. Uses selected text model.",
+      "available": true,
+      "discovery": {
+        "summary": "Recommend editable cards without placing them. Provide either resolveSource from motion.resolve.context or a .timing.json path. Uses selected text model.",
+        "aliases": [
+          "动态模板",
+          "review.recommend"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": []
+      }
+    },
+    {
+      "id": "motion.review.cancel",
+      "group": "motion",
+      "effectClass": "write",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessWrite",
+      "owner": "creator_tools::motion_write_actions",
+      "wave": "AM074",
+      "description": "Stop waiting for this recommendation. An already submitted model call may still be charged.",
+      "available": true,
+      "discovery": {
+        "summary": "Stop waiting for this recommendation. An already submitted model call may still be charged.",
+        "aliases": [
+          "动态模板",
+          "review.cancel"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": []
+      }
+    },
+    {
+      "id": "motion.review.render",
+      "group": "motion",
+      "effectClass": "task",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessWrite",
+      "owner": "creator_tools::motion_write_actions",
+      "wave": "AM074",
+      "description": "Render accepted candidates from review.recommend after verifying live Resolve source. Pass the session with edits and a unique UUID attemptId.",
+      "available": true,
+      "discovery": {
+        "summary": "Render accepted candidates from review.recommend after verifying live Resolve source. Pass the session with edits and a unique UUID attemptId.",
+        "aliases": [
+          "动态模板",
+          "review.render"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": []
+      }
+    },
+    {
+      "id": "motion.review.deliver",
+      "group": "motion",
+      "effectClass": "write",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessWrite",
+      "owner": "creator_tools::motion_write_actions",
+      "wave": "AM074",
+      "description": "Place a verified review render on a dedicated Resolve track and read back every clip.",
+      "available": true,
+      "discovery": {
+        "summary": "Place a verified review render on a dedicated Resolve track and read back every clip.",
+        "aliases": [
+          "动态模板",
+          "review.deliver"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": []
+      }
+    },
+    {
+      "id": "motion.packaging.start",
+      "group": "motion",
+      "effectClass": "task",
+      "billingClass": "remoteMetered",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessWrite",
+      "owner": "creator_tools::motion_write_actions",
+      "wave": "AM074",
+      "description": "Analyze, render and place on the chosen Resolve timeline. Only use when automatic placement was requested.",
+      "available": true,
+      "discovery": {
+        "summary": "Analyze, render and place on the chosen Resolve timeline. Only use when automatic placement was requested.",
+        "aliases": [
+          "动态模板",
+          "packaging.start"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": []
+      }
+    },
+    {
+      "id": "motion.packaging.control",
+      "group": "motion",
+      "effectClass": "write",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessWrite",
+      "owner": "creator_tools::motion_write_actions",
+      "wave": "AM074",
+      "description": "Check, stop or explicitly enable the local free-model session watcher. Only enable on explicit request.",
+      "available": true,
+      "discovery": {
+        "summary": "Check, stop or explicitly enable the local free-model session watcher. Only enable on explicit request.",
+        "aliases": [
+          "动态模板",
+          "packaging.control"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": []
+      }
+    },
+    {
+      "id": "referenceVideo.plan",
+      "group": "files",
+      "effectClass": "read",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessRead",
+      "owner": "creator_tools::reference_video_actions",
+      "wave": "RV25",
+      "description": "Read-only reference video breakdown and recreation planner. Validates mutually exclusive source refs, computes deterministic planDigest, and skips unnecessary steps per goal without side effects.",
+      "available": true,
+      "discovery": {
+        "summary": "Plan a reference video analysis, free-canvas storyboard, prompts-only, or deliverable video workflow (read-only).",
+        "aliases": [
+          "参考视频拉片计划",
+          "拉片规划",
+          "referenceVideo plan",
+          "拆镜计划"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "referenceVideo.run",
+          "referenceVideo.status",
+          "referenceVideo.revise"
+        ]
+      }
+    },
+    {
+      "id": "referenceVideo.run",
+      "group": "files",
+      "effectClass": "task",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessWrite",
+      "owner": "creator_tools::reference_video_actions",
+      "wave": "RV25",
+      "description": "Start an idempotent reference video breakdown/recreation run bound to actor, archive, requestId, and verified planDigest. Track or cancel via task.get / task.wait / task.cancel.",
+      "available": true,
+      "discovery": {
+        "summary": "Start an idempotent reference video breakdown or recreation run.",
+        "aliases": [
+          "开始拉片",
+          "照着参考视频做一条",
+          "referenceVideo run",
+          "参考视频再创作"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "referenceVideo.plan",
+          "referenceVideo.status",
+          "referenceVideo.revise",
+          "task.get",
+          "task.cancel"
+        ]
+      }
+    },
+    {
+      "id": "referenceVideo.status",
+      "group": "files",
+      "effectClass": "read",
+      "billingClass": "none",
+      "revisionRequired": false,
+      "undo": "none",
+      "requestPolicy": "businessRead",
+      "owner": "creator_tools::reference_video_actions",
+      "wave": "RV25",
+      "description": "Query actor-scoped status, shots, evidence frames, or delivery versions for a reference video run by runId or requestId with revision-bound pagination cursors.",
+      "available": true,
+      "discovery": {
+        "summary": "Query reference video run status, shots, evidence, or versions.",
+        "aliases": [
+          "拉片进度",
+          "查看拉片结果",
+          "referenceVideo status"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "referenceVideo.plan",
+          "referenceVideo.run",
+          "referenceVideo.revise"
+        ]
+      }
+    },
+    {
+      "id": "referenceVideo.revise",
+      "group": "files",
+      "effectClass": "task",
+      "billingClass": "none",
+      "revisionRequired": true,
+      "undo": "none",
+      "requestPolicy": "businessWrite",
+      "owner": "creator_tools::reference_video_actions",
+      "wave": "RV25",
+      "description": "Atomically revise a reference video run using baseRevision CAS. Computes affected shots/seams selectively, supports item replacement, version selection/rollback, and localized rework.",
+      "available": true,
+      "discovery": {
+        "summary": "Revise a reference video run with baseRevision conflict check and selective rework.",
+        "aliases": [
+          "修改拉片镜头",
+          "替换海报",
+          "局部返工",
+          "referenceVideo revise"
+        ],
+        "requiredRuleIds": [],
+        "relatedToolIds": [
+          "referenceVideo.status",
+          "referenceVideo.run",
+          "task.get",
+          "task.cancel"
         ]
       }
     }

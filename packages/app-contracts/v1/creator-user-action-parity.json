@@ -4391,7 +4391,7 @@
       "userTriggerOwners": [
         "MusicWorkbench"
       ],
-      "applicationPort": "TwinPort (AppTwinPort) -> the same UI command [tauri:submit_music_adapter_operation]",
+      "applicationPort": "TwinPort (AppTwinPort) -> the same UI command [tauri:submit_adapter_audio_operation]",
       "creatorToolId": "audio.change.prepare",
       "creatorActionType": "music.generate",
       "contextRequirements": [],
@@ -4403,7 +4403,7 @@
       "parityCategory": "generationTasks",
       "wave": "W7",
       "owner": "creator_tools::host_twin",
-      "evidence": "2026-09-25 W10 closure: local twin audio.change.prepare{type:music.generate} -> commands::music::music_generate (same fn as the workbench; same request validation; workbench default admission=window needs UI-held Music slot; admission=queue waits on shared FIFO with optional MontaDuo run guard); no host -> HOST_APP_UNAVAILABLE",
+      "evidence": "2026-09-25 W10 closure: local twin audio.change.prepare{type:music.generate} -> commands::music::music_generate (same fn as the workbench; same request validation; workbench default admission=window needs UI-held Music slot; admission=queue waits on shared FIFO with optional Manduo run guard); no host -> HOST_APP_UNAVAILABLE",
       "remaining": "W9 A908: live run needs the local ACE-Step music sidecar + GPU slot on the Windows host."
     },
     {
@@ -5619,31 +5619,6 @@
     },
     {
       "effectClass": "apply",
-      "billingClass": "remoteMetered",
-      "undoClass": "none",
-      "status": "implemented",
-      "actionId": "clips.generate.video",
-      "surface": "clips",
-      "userTriggerOwners": [
-        "ClipsWorkspace"
-      ],
-      "applicationPort": "generation.submit {kind:\"clips.generate.video\", input} -> Cost Gate -> TwinPort -> same UI command [tauri:clips_generate_video]",
-      "creatorToolId": "generation.submit",
-      "creatorActionType": "generation.submit:clips.generate.video",
-      "contextRequirements": [],
-      "schemaRef": "creator-twin-actions.schema.json",
-      "tests": [
-        "creator_tools::w5f_parity_tests::w5f_twin_every_row_parses_and_routes",
-        "creator_tools::w5f_parity_tests::w5f_remote_twin_cost_gate_strict_input_and_same_command_route"
-      ],
-      "parityCategory": "generationTasks",
-      "wave": "W5",
-      "owner": "creator_tools::host_twin + generation_actions",
-      "evidence": "2026-09-25 W5 remainder (Batch5): remote IPC twin via generation.submit (Cost Gate grant first; strict input; no fake success)",
-      "remaining": "W5 audit 20260925: code path calls the real command, but tests only cover parse/routing/Cost Gate; published needs host/live data-level evidence (W9 A908)."
-    },
-    {
-      "effectClass": "apply",
       "billingClass": "localFree",
       "undoClass": "none",
       "status": "implemented",
@@ -6706,29 +6681,6 @@
       "wave": "W0",
       "owner": "commands::dialogue_track_cmd (tts submit)",
       "evidence": "2026-10-05 S01 three-canvas host IPC inventory (scripts/gen-f1-mcp-host-ipc-inventory.mjs): UI IPC submit_dialogue_track_tts, submit_segment_dialogue_tts_batch",
-      "remaining": "docs/dev/plans/20261005-PLAN-F1与MCP三画布全能力统一开放-代码级原子开发计划.md S70: no Creator handler/schema for this host action family yet; not published, not live."
-    },
-    {
-      "effectClass": "task",
-      "billingClass": "remoteMetered",
-      "undoClass": "externalIrreversible",
-      "status": "inventory",
-      "actionId": "seg.video.generate",
-      "surface": "generation",
-      "userTriggerOwners": [
-        "ClipsCanvas",
-        "WorkbenchSubmit"
-      ],
-      "applicationPort": "commands::video::generate_segment_video + segment_video_batch",
-      "creatorToolId": "generation.submit",
-      "creatorActionType": "generation.submit:segment.video",
-      "contextRequirements": [],
-      "schemaRef": "creator-generation-actions.schema.json",
-      "tests": [],
-      "parityCategory": "generationTasks",
-      "wave": "W0",
-      "owner": "commands::video::generate_segment_video + segment_video_batch",
-      "evidence": "2026-10-05 S01 three-canvas host IPC inventory (scripts/gen-f1-mcp-host-ipc-inventory.mjs): UI IPC generate_segment_video, segment_video_batch_start, segment_video_batch_run",
       "remaining": "docs/dev/plans/20261005-PLAN-F1与MCP三画布全能力统一开放-代码级原子开发计划.md S70: no Creator handler/schema for this host action family yet; not published, not live."
     },
     {
@@ -10113,6 +10065,556 @@
       "billingClass": "none",
       "undoClass": "none",
       "status": "published",
+      "actionId": "tool.speech.models.list",
+      "surface": "resource",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "creator_tools::canvas_workbench",
+      "creatorToolId": "speech.models.list",
+      "creatorActionType": "speech.models.list",
+      "contextRequirements": [],
+      "schemaRef": "canonical:speech.models.list",
+      "tests": [
+        "creator_tools::module_registry::tests::s88_first_party_modules_assemble_and_cover_catalog"
+      ],
+      "parityCategory": "persistentData",
+      "wave": "CLIP",
+      "owner": "creator_tools::canvas_workbench",
+      "evidence": "Catalog, canonical schema and first-party registry assembly checked together. Live speech generation is accepted separately."
+    },
+    {
+      "effectClass": "read",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "published",
+      "actionId": "tool.speech.model.describe",
+      "surface": "resource",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "creator_tools::canvas_workbench",
+      "creatorToolId": "speech.model.describe",
+      "creatorActionType": "speech.model.describe",
+      "contextRequirements": [],
+      "schemaRef": "canonical:speech.model.describe",
+      "tests": [
+        "creator_tools::module_registry::tests::s88_first_party_modules_assemble_and_cover_catalog"
+      ],
+      "parityCategory": "persistentData",
+      "wave": "CLIP",
+      "owner": "creator_tools::canvas_workbench",
+      "evidence": "Catalog, canonical schema and first-party registry assembly checked together. Live speech generation is accepted separately."
+    },
+    {
+      "effectClass": "read",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "published",
+      "actionId": "tool.speech.audio.read",
+      "surface": "resource",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "creator_tools::canvas_workbench",
+      "creatorToolId": "speech.audio.read",
+      "creatorActionType": "speech.audio.read",
+      "contextRequirements": [],
+      "schemaRef": "canonical:speech.audio.read",
+      "tests": [
+        "creator_tools::module_registry::tests::s88_first_party_modules_assemble_and_cover_catalog"
+      ],
+      "parityCategory": "persistentData",
+      "wave": "CLIP",
+      "owner": "creator_tools::canvas_workbench",
+      "evidence": "Catalog, canonical schema and first-party registry assembly checked together. Live speech generation is accepted separately."
+    },
+    {
+      "effectClass": "read",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "published",
+      "actionId": "tool.text.segment.plan",
+      "surface": "resource",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "creator_tools::canvas_workbench",
+      "creatorToolId": "text.segment.plan",
+      "creatorActionType": "text.segment.plan",
+      "contextRequirements": [],
+      "schemaRef": "canonical:text.segment.plan",
+      "tests": [
+        "creator_tools::module_registry::tests::s88_first_party_modules_assemble_and_cover_catalog"
+      ],
+      "parityCategory": "persistentData",
+      "wave": "CLIP",
+      "owner": "creator_tools::canvas_workbench",
+      "evidence": "Catalog, canonical schema and first-party registry assembly checked together. Live speech generation is accepted separately."
+    },
+    {
+      "effectClass": "read",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "published",
+      "actionId": "tool.speech.preflight",
+      "surface": "resource",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "creator_tools::canvas_workbench",
+      "creatorToolId": "speech.preflight",
+      "creatorActionType": "speech.preflight",
+      "contextRequirements": [],
+      "schemaRef": "canonical:speech.preflight",
+      "tests": [
+        "creator_tools::module_registry::tests::s88_first_party_modules_assemble_and_cover_catalog"
+      ],
+      "parityCategory": "persistentData",
+      "wave": "CLIP",
+      "owner": "creator_tools::canvas_workbench",
+      "evidence": "Catalog, canonical schema and first-party registry assembly checked together. Live speech generation is accepted separately."
+    },
+    {
+      "effectClass": "read",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "published",
+      "actionId": "tool.speech.voices.list",
+      "surface": "resource",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "creator_tools::canvas_workbench",
+      "creatorToolId": "speech.voices.list",
+      "creatorActionType": "speech.voices.list",
+      "contextRequirements": [],
+      "schemaRef": "canonical:speech.voices.list",
+      "tests": [
+        "creator_tools::module_registry::tests::s88_first_party_modules_assemble_and_cover_catalog"
+      ],
+      "parityCategory": "persistentData",
+      "wave": "CLIP",
+      "owner": "creator_tools::canvas_workbench",
+      "evidence": "Catalog, canonical schema and first-party registry assembly checked together. Live speech generation is accepted separately."
+    },
+    {
+      "effectClass": "read",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "published",
+      "actionId": "tool.story.role.voice.get",
+      "surface": "resource",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "creator_tools::canvas_workbench",
+      "creatorToolId": "story.role.voice.get",
+      "creatorActionType": "story.role.voice.get",
+      "contextRequirements": [],
+      "schemaRef": "canonical:story.role.voice.get",
+      "tests": [
+        "creator_tools::module_registry::tests::s88_first_party_modules_assemble_and_cover_catalog"
+      ],
+      "parityCategory": "persistentData",
+      "wave": "CLIP",
+      "owner": "creator_tools::canvas_workbench",
+      "evidence": "Catalog, canonical schema and first-party registry assembly checked together. Live speech generation is accepted separately."
+    },
+    {
+      "effectClass": "read",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "published",
+      "actionId": "tool.speech.voice.get",
+      "surface": "resource",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "creator_tools::canvas_workbench",
+      "creatorToolId": "speech.voice.get",
+      "creatorActionType": "speech.voice.get",
+      "contextRequirements": [],
+      "schemaRef": "canonical:speech.voice.get",
+      "tests": [
+        "creator_tools::module_registry::tests::s88_first_party_modules_assemble_and_cover_catalog"
+      ],
+      "parityCategory": "persistentData",
+      "wave": "CLIP",
+      "owner": "creator_tools::canvas_workbench",
+      "evidence": "Catalog, canonical schema and first-party registry assembly checked together. Live speech generation is accepted separately."
+    },
+    {
+      "effectClass": "task",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "published",
+      "actionId": "tool.story.role.voice.bind",
+      "surface": "resource",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "creator_tools::canvas_workbench",
+      "creatorToolId": "story.role.voice.bind",
+      "creatorActionType": "story.role.voice.bind",
+      "contextRequirements": [],
+      "schemaRef": "canonical:story.role.voice.bind",
+      "tests": [
+        "creator_tools::module_registry::tests::s88_first_party_modules_assemble_and_cover_catalog"
+      ],
+      "parityCategory": "persistentData",
+      "wave": "CLIP",
+      "owner": "creator_tools::canvas_workbench",
+      "evidence": "Catalog, canonical schema and first-party registry assembly checked together. Live speech generation is accepted separately."
+    },
+    {
+      "effectClass": "task",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "published",
+      "actionId": "tool.speech.voice.save",
+      "surface": "resource",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "creator_tools::canvas_workbench",
+      "creatorToolId": "speech.voice.save",
+      "creatorActionType": "speech.voice.save",
+      "contextRequirements": [],
+      "schemaRef": "canonical:speech.voice.save",
+      "tests": [
+        "creator_tools::module_registry::tests::s88_first_party_modules_assemble_and_cover_catalog"
+      ],
+      "parityCategory": "persistentData",
+      "wave": "CLIP",
+      "owner": "creator_tools::canvas_workbench",
+      "evidence": "Catalog, canonical schema and first-party registry assembly checked together. Live speech generation is accepted separately."
+    },
+    {
+      "effectClass": "task",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "published",
+      "actionId": "tool.speech.voice.remove",
+      "surface": "resource",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "creator_tools::canvas_workbench",
+      "creatorToolId": "speech.voice.remove",
+      "creatorActionType": "speech.voice.remove",
+      "contextRequirements": [],
+      "schemaRef": "canonical:speech.voice.remove",
+      "tests": [
+        "creator_tools::module_registry::tests::s88_first_party_modules_assemble_and_cover_catalog"
+      ],
+      "parityCategory": "persistentData",
+      "wave": "CLIP",
+      "owner": "creator_tools::canvas_workbench",
+      "evidence": "Catalog, canonical schema and first-party registry assembly checked together. Live speech generation is accepted separately."
+    },
+    {
+      "effectClass": "task",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "published",
+      "actionId": "tool.speech.reference.prepare",
+      "surface": "resource",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "creator_tools::canvas_workbench",
+      "creatorToolId": "speech.reference.prepare",
+      "creatorActionType": "speech.reference.prepare",
+      "contextRequirements": [],
+      "schemaRef": "canonical:speech.reference.prepare",
+      "tests": [
+        "creator_tools::module_registry::tests::s88_first_party_modules_assemble_and_cover_catalog"
+      ],
+      "parityCategory": "persistentData",
+      "wave": "CLIP",
+      "owner": "creator_tools::canvas_workbench",
+      "evidence": "Catalog, canonical schema and first-party registry assembly checked together. Live speech generation is accepted separately."
+    },
+    {
+      "effectClass": "read",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "published",
+      "actionId": "tool.text.source.search",
+      "surface": "resource",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "creator_tools::canvas_workbench",
+      "creatorToolId": "text.source.search",
+      "creatorActionType": "text.source.search",
+      "contextRequirements": [],
+      "schemaRef": "canonical:text.source.search",
+      "tests": [
+        "creator_tools::module_registry::tests::s88_first_party_modules_assemble_and_cover_catalog"
+      ],
+      "parityCategory": "persistentData",
+      "wave": "CLIP",
+      "owner": "creator_tools::canvas_workbench",
+      "evidence": "Catalog, canonical schema and first-party registry assembly checked together. Live speech generation is accepted separately."
+    },
+    {
+      "effectClass": "task",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "published",
+      "actionId": "tool.text.source.capture",
+      "surface": "resource",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "creator_tools::canvas_workbench",
+      "creatorToolId": "text.source.capture",
+      "creatorActionType": "text.source.capture",
+      "contextRequirements": [],
+      "schemaRef": "canonical:text.source.capture",
+      "tests": [
+        "creator_tools::module_registry::tests::s88_first_party_modules_assemble_and_cover_catalog"
+      ],
+      "parityCategory": "persistentData",
+      "wave": "CLIP",
+      "owner": "creator_tools::canvas_workbench",
+      "evidence": "Catalog, canonical schema and first-party registry assembly checked together. Live speech generation is accepted separately."
+    },
+    {
+      "effectClass": "read",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "published",
+      "actionId": "tool.text.source.get",
+      "surface": "resource",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "creator_tools::canvas_workbench",
+      "creatorToolId": "text.source.get",
+      "creatorActionType": "text.source.get",
+      "contextRequirements": [],
+      "schemaRef": "canonical:text.source.get",
+      "tests": [
+        "creator_tools::module_registry::tests::s88_first_party_modules_assemble_and_cover_catalog"
+      ],
+      "parityCategory": "persistentData",
+      "wave": "CLIP",
+      "owner": "creator_tools::canvas_workbench",
+      "evidence": "Catalog, canonical schema and first-party registry assembly checked together. Live speech generation is accepted separately."
+    },
+    {
+      "effectClass": "task",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "published",
+      "actionId": "tool.speech.plan.prepare",
+      "surface": "resource",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "creator_tools::canvas_workbench",
+      "creatorToolId": "speech.plan.prepare",
+      "creatorActionType": "speech.plan.prepare",
+      "contextRequirements": [],
+      "schemaRef": "canonical:speech.plan.prepare",
+      "tests": [
+        "creator_tools::module_registry::tests::s88_first_party_modules_assemble_and_cover_catalog"
+      ],
+      "parityCategory": "persistentData",
+      "wave": "CLIP",
+      "owner": "creator_tools::canvas_workbench",
+      "evidence": "Catalog, canonical schema and first-party registry assembly checked together. Live speech generation is accepted separately."
+    },
+    {
+      "effectClass": "read",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "published",
+      "actionId": "tool.speech.plan.get",
+      "surface": "resource",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "creator_tools::canvas_workbench",
+      "creatorToolId": "speech.plan.get",
+      "creatorActionType": "speech.plan.get",
+      "contextRequirements": [],
+      "schemaRef": "canonical:speech.plan.get",
+      "tests": [
+        "creator_tools::module_registry::tests::s88_first_party_modules_assemble_and_cover_catalog"
+      ],
+      "parityCategory": "persistentData",
+      "wave": "CLIP",
+      "owner": "creator_tools::canvas_workbench",
+      "evidence": "Catalog, canonical schema and first-party registry assembly checked together. Live speech generation is accepted separately."
+    },
+    {
+      "effectClass": "task",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "published",
+      "actionId": "tool.speech.plan.revise",
+      "surface": "resource",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "creator_tools::canvas_workbench",
+      "creatorToolId": "speech.plan.revise",
+      "creatorActionType": "speech.plan.revise",
+      "contextRequirements": [],
+      "schemaRef": "canonical:speech.plan.revise",
+      "tests": [
+        "creator_tools::module_registry::tests::s88_first_party_modules_assemble_and_cover_catalog"
+      ],
+      "parityCategory": "persistentData",
+      "wave": "CLIP",
+      "owner": "creator_tools::canvas_workbench",
+      "evidence": "Catalog, canonical schema and first-party registry assembly checked together. Live speech generation is accepted separately."
+    },
+    {
+      "effectClass": "apply",
+      "billingClass": "remoteMetered",
+      "undoClass": "externalIrreversible",
+      "status": "published",
+      "actionId": "tool.speech.batch.submit",
+      "surface": "resource",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "creator_tools::canvas_workbench",
+      "creatorToolId": "speech.batch.submit",
+      "creatorActionType": "speech.batch.submit",
+      "contextRequirements": [],
+      "schemaRef": "canonical:speech.batch.submit",
+      "tests": [
+        "creator_tools::module_registry::tests::s88_first_party_modules_assemble_and_cover_catalog"
+      ],
+      "parityCategory": "persistentData",
+      "wave": "CLIP",
+      "owner": "creator_tools::canvas_workbench",
+      "evidence": "Catalog, canonical schema and first-party registry assembly checked together. Live speech generation is accepted separately."
+    },
+    {
+      "effectClass": "task",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "published",
+      "actionId": "tool.speech.batch.revise",
+      "surface": "resource",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "creator_tools::canvas_workbench",
+      "creatorToolId": "speech.batch.revise",
+      "creatorActionType": "speech.batch.revise",
+      "contextRequirements": [],
+      "schemaRef": "canonical:speech.batch.revise",
+      "tests": [
+        "creator_tools::module_registry::tests::s88_first_party_modules_assemble_and_cover_catalog"
+      ],
+      "parityCategory": "persistentData",
+      "wave": "CLIP",
+      "owner": "creator_tools::canvas_workbench",
+      "evidence": "Catalog, canonical schema and first-party registry assembly checked together. Live speech generation is accepted separately."
+    },
+    {
+      "effectClass": "task",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "published",
+      "actionId": "tool.speech.batch.export",
+      "surface": "resource",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "creator_tools::canvas_workbench",
+      "creatorToolId": "speech.batch.export",
+      "creatorActionType": "speech.batch.export",
+      "contextRequirements": [],
+      "schemaRef": "canonical:speech.batch.export",
+      "tests": [
+        "creator_tools::module_registry::tests::s88_first_party_modules_assemble_and_cover_catalog"
+      ],
+      "parityCategory": "persistentData",
+      "wave": "CLIP",
+      "owner": "creator_tools::canvas_workbench",
+      "evidence": "Catalog, canonical schema and first-party registry assembly checked together. Live speech generation is accepted separately."
+    },
+    {
+      "effectClass": "read",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "published",
+      "actionId": "tool.speech.batch.read",
+      "surface": "resource",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "creator_tools::canvas_workbench",
+      "creatorToolId": "speech.batch.read",
+      "creatorActionType": "speech.batch.read",
+      "contextRequirements": [],
+      "schemaRef": "canonical:speech.batch.read",
+      "tests": [
+        "creator_tools::module_registry::tests::s88_first_party_modules_assemble_and_cover_catalog"
+      ],
+      "parityCategory": "persistentData",
+      "wave": "CLIP",
+      "owner": "creator_tools::canvas_workbench",
+      "evidence": "Catalog, canonical schema and first-party registry assembly checked together. Live speech generation is accepted separately."
+    },
+    {
+      "effectClass": "read",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "published",
       "actionId": "tool.video.speech.capabilities.list",
       "surface": "resource",
       "userTriggerOwners": [
@@ -11742,6 +12244,448 @@
       "owner": "creator_tools::canvas_image_projection",
       "evidence": "GUI and Creator use editor_asset_transfer: scoped anonymous-file leases, chunk digest/order/replay, stream import and one document CAS. Only commit refreshes the canvas; runtime acceptance is recorded separately.",
       "remaining": "Development EXE and installed-release user-path verification are pending."
+    },
+    {
+      "effectClass": "read",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "implemented",
+      "actionId": "tool.motion.template.get",
+      "surface": "motionWorkbench",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "postproduction_decoration",
+      "creatorToolId": "motion.template.get",
+      "creatorActionType": "motion.template.get",
+      "contextRequirements": [],
+      "schemaRef": "creator-motion-actions.schema.json",
+      "tests": [
+        "creator_tools::motion_workbench::tests::registered_schemas_are_closed"
+      ],
+      "parityCategory": "filesDelivery",
+      "wave": "AM077",
+      "owner": "creator_tools::motion_actions",
+      "evidence": "M23: shared workbench contract and handlers",
+      "remaining": "Compile + live data-level evidence pending (branch feat/remotion-module, not compiled on the user machine)."
+    },
+    {
+      "effectClass": "read",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "implemented",
+      "actionId": "tool.motion.scene.list",
+      "surface": "motionWorkbench",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "postproduction_decoration",
+      "creatorToolId": "motion.scene.list",
+      "creatorActionType": "motion.scene.list",
+      "contextRequirements": [],
+      "schemaRef": "creator-motion-actions.schema.json",
+      "tests": [
+        "creator_tools::motion_workbench::tests::registered_schemas_are_closed"
+      ],
+      "parityCategory": "filesDelivery",
+      "wave": "AM077",
+      "owner": "creator_tools::motion_actions",
+      "evidence": "M23: shared workbench contract and handlers",
+      "remaining": "Compile + live data-level evidence pending (branch feat/remotion-module, not compiled on the user machine)."
+    },
+    {
+      "effectClass": "read",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "implemented",
+      "actionId": "tool.motion.online.list",
+      "surface": "motionWorkbench",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "postproduction_decoration",
+      "creatorToolId": "motion.online.list",
+      "creatorActionType": "motion.online.list",
+      "contextRequirements": [],
+      "schemaRef": "creator-motion-actions.schema.json",
+      "tests": [
+        "creator_tools::motion_workbench::tests::registered_schemas_are_closed"
+      ],
+      "parityCategory": "filesDelivery",
+      "wave": "AM077",
+      "owner": "creator_tools::motion_actions",
+      "evidence": "M23: shared workbench contract and handlers",
+      "remaining": "Compile + live data-level evidence pending (branch feat/remotion-module, not compiled on the user machine)."
+    },
+    {
+      "effectClass": "write",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "implemented",
+      "actionId": "tool.motion.online.install",
+      "surface": "motionWorkbench",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "postproduction_decoration",
+      "creatorToolId": "motion.online.install",
+      "creatorActionType": "motion.online.install",
+      "contextRequirements": [],
+      "schemaRef": "creator-motion-actions.schema.json",
+      "tests": [
+        "creator_tools::motion_workbench::tests::registered_schemas_are_closed"
+      ],
+      "parityCategory": "filesDelivery",
+      "wave": "AM074",
+      "owner": "creator_tools::motion_write_actions",
+      "evidence": "M23: shared workbench contract and handlers",
+      "remaining": "Compile + live evidence pending."
+    },
+    {
+      "effectClass": "read",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "implemented",
+      "actionId": "tool.motion.runtime.probe",
+      "surface": "motionWorkbench",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "postproduction_decoration",
+      "creatorToolId": "motion.runtime.probe",
+      "creatorActionType": "motion.runtime.probe",
+      "contextRequirements": [],
+      "schemaRef": "creator-motion-actions.schema.json",
+      "tests": [
+        "creator_tools::motion_workbench::tests::registered_schemas_are_closed"
+      ],
+      "parityCategory": "filesDelivery",
+      "wave": "AM077",
+      "owner": "creator_tools::motion_actions",
+      "evidence": "M23: shared workbench contract and handlers",
+      "remaining": "Compile + live data-level evidence pending (branch feat/remotion-module, not compiled on the user machine)."
+    },
+    {
+      "effectClass": "task",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "implemented",
+      "actionId": "tool.motion.runtime.install",
+      "surface": "motionWorkbench",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "postproduction_decoration",
+      "creatorToolId": "motion.runtime.install",
+      "creatorActionType": "motion.runtime.install",
+      "contextRequirements": [],
+      "schemaRef": "creator-motion-actions.schema.json",
+      "tests": [
+        "creator_tools::motion_workbench::tests::registered_schemas_are_closed"
+      ],
+      "parityCategory": "filesDelivery",
+      "wave": "AM074",
+      "owner": "creator_tools::motion_write_actions",
+      "evidence": "M23: shared workbench contract and handlers",
+      "remaining": "Compile + live evidence pending."
+    },
+    {
+      "effectClass": "read",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "implemented",
+      "actionId": "tool.motion.sample.list",
+      "surface": "motionWorkbench",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "postproduction_decoration",
+      "creatorToolId": "motion.sample.list",
+      "creatorActionType": "motion.sample.list",
+      "contextRequirements": [],
+      "schemaRef": "creator-motion-actions.schema.json",
+      "tests": [
+        "creator_tools::motion_workbench::tests::registered_schemas_are_closed"
+      ],
+      "parityCategory": "filesDelivery",
+      "wave": "AM077",
+      "owner": "creator_tools::motion_actions",
+      "evidence": "M23: shared workbench contract and handlers",
+      "remaining": "Compile + live data-level evidence pending (branch feat/remotion-module, not compiled on the user machine)."
+    },
+    {
+      "effectClass": "read",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "implemented",
+      "actionId": "tool.motion.sample.get",
+      "surface": "motionWorkbench",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "postproduction_decoration",
+      "creatorToolId": "motion.sample.get",
+      "creatorActionType": "motion.sample.get",
+      "contextRequirements": [],
+      "schemaRef": "creator-motion-actions.schema.json",
+      "tests": [
+        "creator_tools::motion_workbench::tests::registered_schemas_are_closed"
+      ],
+      "parityCategory": "filesDelivery",
+      "wave": "AM077",
+      "owner": "creator_tools::motion_actions",
+      "evidence": "M23: shared workbench contract and handlers",
+      "remaining": "Compile + live data-level evidence pending (branch feat/remotion-module, not compiled on the user machine)."
+    },
+    {
+      "effectClass": "write",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "implemented",
+      "actionId": "tool.motion.sample.cancel",
+      "surface": "motionWorkbench",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "postproduction_decoration",
+      "creatorToolId": "motion.sample.cancel",
+      "creatorActionType": "motion.sample.cancel",
+      "contextRequirements": [],
+      "schemaRef": "creator-motion-actions.schema.json",
+      "tests": [
+        "creator_tools::motion_workbench::tests::registered_schemas_are_closed"
+      ],
+      "parityCategory": "filesDelivery",
+      "wave": "AM074",
+      "owner": "creator_tools::motion_write_actions",
+      "evidence": "M23: shared workbench contract and handlers",
+      "remaining": "Compile + live evidence pending."
+    },
+    {
+      "effectClass": "read",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "implemented",
+      "actionId": "tool.motion.resolve.context",
+      "surface": "motionWorkbench",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "postproduction_decoration",
+      "creatorToolId": "motion.resolve.context",
+      "creatorActionType": "motion.resolve.context",
+      "contextRequirements": [],
+      "schemaRef": "creator-motion-actions.schema.json",
+      "tests": [
+        "creator_tools::motion_workbench::tests::registered_schemas_are_closed"
+      ],
+      "parityCategory": "filesDelivery",
+      "wave": "AM077",
+      "owner": "creator_tools::motion_actions",
+      "evidence": "M23: shared workbench contract and handlers",
+      "remaining": "Compile + live data-level evidence pending (branch feat/remotion-module, not compiled on the user machine)."
+    },
+    {
+      "effectClass": "write",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "implemented",
+      "actionId": "tool.motion.resolve.action",
+      "surface": "motionWorkbench",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "postproduction_decoration",
+      "creatorToolId": "motion.resolve.action",
+      "creatorActionType": "motion.resolve.action",
+      "contextRequirements": [],
+      "schemaRef": "creator-motion-actions.schema.json",
+      "tests": [
+        "creator_tools::motion_workbench::tests::registered_schemas_are_closed"
+      ],
+      "parityCategory": "filesDelivery",
+      "wave": "AM074",
+      "owner": "creator_tools::motion_write_actions",
+      "evidence": "M23: shared workbench contract and handlers",
+      "remaining": "Compile + live evidence pending."
+    },
+    {
+      "effectClass": "task",
+      "billingClass": "remoteMetered",
+      "undoClass": "none",
+      "status": "implemented",
+      "actionId": "tool.motion.review.recommend",
+      "surface": "motionWorkbench",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "postproduction_decoration",
+      "creatorToolId": "motion.review.recommend",
+      "creatorActionType": "motion.review.recommend",
+      "contextRequirements": [],
+      "schemaRef": "creator-motion-actions.schema.json",
+      "tests": [
+        "creator_tools::motion_workbench::tests::registered_schemas_are_closed"
+      ],
+      "parityCategory": "filesDelivery",
+      "wave": "AM074",
+      "owner": "creator_tools::motion_write_actions",
+      "evidence": "M23: shared workbench contract and handlers",
+      "remaining": "Compile + live evidence pending."
+    },
+    {
+      "effectClass": "write",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "implemented",
+      "actionId": "tool.motion.review.cancel",
+      "surface": "motionWorkbench",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "postproduction_decoration",
+      "creatorToolId": "motion.review.cancel",
+      "creatorActionType": "motion.review.cancel",
+      "contextRequirements": [],
+      "schemaRef": "creator-motion-actions.schema.json",
+      "tests": [
+        "creator_tools::motion_workbench::tests::registered_schemas_are_closed"
+      ],
+      "parityCategory": "filesDelivery",
+      "wave": "AM074",
+      "owner": "creator_tools::motion_write_actions",
+      "evidence": "M23: shared workbench contract and handlers",
+      "remaining": "Compile + live evidence pending."
+    },
+    {
+      "effectClass": "task",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "implemented",
+      "actionId": "tool.motion.review.render",
+      "surface": "motionWorkbench",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "postproduction_decoration",
+      "creatorToolId": "motion.review.render",
+      "creatorActionType": "motion.review.render",
+      "contextRequirements": [],
+      "schemaRef": "creator-motion-actions.schema.json",
+      "tests": [
+        "creator_tools::motion_workbench::tests::registered_schemas_are_closed"
+      ],
+      "parityCategory": "filesDelivery",
+      "wave": "AM074",
+      "owner": "creator_tools::motion_write_actions",
+      "evidence": "M23: shared workbench contract and handlers",
+      "remaining": "Compile + live evidence pending."
+    },
+    {
+      "effectClass": "write",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "implemented",
+      "actionId": "tool.motion.review.deliver",
+      "surface": "motionWorkbench",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "postproduction_decoration",
+      "creatorToolId": "motion.review.deliver",
+      "creatorActionType": "motion.review.deliver",
+      "contextRequirements": [],
+      "schemaRef": "creator-motion-actions.schema.json",
+      "tests": [
+        "creator_tools::motion_workbench::tests::registered_schemas_are_closed"
+      ],
+      "parityCategory": "filesDelivery",
+      "wave": "AM074",
+      "owner": "creator_tools::motion_write_actions",
+      "evidence": "M23: shared workbench contract and handlers",
+      "remaining": "Compile + live evidence pending."
+    },
+    {
+      "effectClass": "task",
+      "billingClass": "remoteMetered",
+      "undoClass": "none",
+      "status": "implemented",
+      "actionId": "tool.motion.packaging.start",
+      "surface": "motionWorkbench",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "postproduction_decoration",
+      "creatorToolId": "motion.packaging.start",
+      "creatorActionType": "motion.packaging.start",
+      "contextRequirements": [],
+      "schemaRef": "creator-motion-actions.schema.json",
+      "tests": [
+        "creator_tools::motion_workbench::tests::registered_schemas_are_closed"
+      ],
+      "parityCategory": "filesDelivery",
+      "wave": "AM074",
+      "owner": "creator_tools::motion_write_actions",
+      "evidence": "M23: shared workbench contract and handlers",
+      "remaining": "Compile + live evidence pending."
+    },
+    {
+      "effectClass": "write",
+      "billingClass": "none",
+      "undoClass": "none",
+      "status": "implemented",
+      "actionId": "tool.motion.packaging.control",
+      "surface": "motionWorkbench",
+      "userTriggerOwners": [
+        "CreatorKernel",
+        "McpCreator",
+        "F1Agent"
+      ],
+      "applicationPort": "postproduction_decoration",
+      "creatorToolId": "motion.packaging.control",
+      "creatorActionType": "motion.packaging.control",
+      "contextRequirements": [],
+      "schemaRef": "creator-motion-actions.schema.json",
+      "tests": [
+        "creator_tools::motion_workbench::tests::registered_schemas_are_closed"
+      ],
+      "parityCategory": "filesDelivery",
+      "wave": "AM074",
+      "owner": "creator_tools::motion_write_actions",
+      "evidence": "M23: shared workbench contract and handlers",
+      "remaining": "Compile + live evidence pending."
     }
   ]
 }
