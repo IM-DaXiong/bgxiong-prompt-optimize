@@ -78,12 +78,21 @@ fn references_dialogue_and_machine_timecodes_are_checked_independently() {
         assert_eq!(inspect(rules, prompt, media), status, "{prompt}");
     }
     assert_eq!(
-        submission_status(rules, "穿红衣的人沿街奔跑，三秒后转身。", media, false),
+        submission_status(
+            rules,
+            "穿红衣的人沿街奔跑，三秒后转身。",
+            media,
+            false,
+            None
+        ),
         Match
     );
-    assert_eq!(submission_status(rules, "改红。", media, false), Unknown);
     assert_eq!(
-        submission_status(rules, "<Picture 2>", media, false),
+        submission_status(rules, "改红。", media, false, None),
+        Unknown
+    );
+    assert_eq!(
+        submission_status(rules, "<Picture 2>", media, false, None),
         Suggest
     );
 }
@@ -151,7 +160,7 @@ fn three_sections(body: &str) -> String {
 }
 
 #[test]
-fn submission_asks_only_for_a_confirmed_format_error() {
+fn submission_without_language_policy_checks_only_structure() {
     let profile = draft_profile(
         &[
             "integrated_multimodal_description",
@@ -161,18 +170,25 @@ fn submission_asks_only_for_a_confirmed_format_error() {
         "secondsLabels",
     );
     let rules = profile.rules("reference").unwrap();
-    let one = MediaCounts { images: 1, ..Default::default() };
+    let one = MediaCounts {
+        images: 1,
+        ..Default::default()
+    };
     let spoken = three_sections(
         "The dancer in a 深海蓝色 coat sits and says <d>[Chinese] 她轻声说 [00:03] 再见</d>.",
     );
     assert_eq!(inspect(rules, &spoken, one), FormatStatus::Suggest);
-    assert_eq!(submission_status(rules, &spoken, one, true), FormatStatus::Match);
+    assert_eq!(
+        submission_status(rules, &spoken, one, true, None),
+        FormatStatus::Match
+    );
     assert_eq!(
         submission_status(
             rules,
             &three_sections("The dancer says “[00:03]” and then sits down in the blue chair."),
             one,
             true,
+            None,
         ),
         FormatStatus::Match
     );
@@ -182,36 +198,73 @@ fn submission_asks_only_for_a_confirmed_format_error() {
             &three_sections("[00:03] The dancer sits down in the blue chair."),
             one,
             true,
+            None,
         ),
         FormatStatus::Suggest
     );
     let quoted_title = "<d>integrated_multimodal_description: 她轻声说</d>\n<overall_soundscape>\nRain falls against the windows.\n</overall_soundscape>\n<non_diegetic_music>\nN/A\n</non_diegetic_music>";
-    assert_eq!(submission_status(rules, quoted_title, one, true), FormatStatus::Suggest);
-    let missing = spoken.replace("<overall_soundscape>\nRain falls against the windows.\n</overall_soundscape>\n", "");
-    assert_eq!(submission_status(rules, &missing, one, true), FormatStatus::Suggest);
+    assert_eq!(
+        submission_status(rules, quoted_title, one, true, None),
+        FormatStatus::Suggest
+    );
+    let missing = spoken.replace(
+        "<overall_soundscape>\nRain falls against the windows.\n</overall_soundscape>\n",
+        "",
+    );
+    assert_eq!(
+        submission_status(rules, &missing, one, true, None),
+        FormatStatus::Suggest
+    );
     let swapped = spoken.replace(
         "<overall_soundscape>\nRain falls against the windows.\n</overall_soundscape>\n<non_diegetic_music>\nN/A\n</non_diegetic_music>",
         "<non_diegetic_music>\nN/A\n</non_diegetic_music>\n<overall_soundscape>\nRain falls against the windows.\n</overall_soundscape>",
     );
-    assert_eq!(submission_status(rules, &swapped, one, true), FormatStatus::Suggest);
+    assert_eq!(
+        submission_status(rules, &swapped, one, true, None),
+        FormatStatus::Suggest
+    );
     let colon = "integrated_multimodal_description: The dancer sits and says <d>[Chinese] 再见</d>.\noverall_soundscape: Rain falls against the windows.\nnon_diegetic_music: N/A";
-    assert_eq!(submission_status(rules, colon, one, true), FormatStatus::Match);
+    assert_eq!(
+        submission_status(rules, colon, one, true, None),
+        FormatStatus::Match
+    );
     let inside = three_sections("Keep the actor in <d><Picture 2></d> and the room unchanged.");
-    assert_eq!(submission_status(rules, &inside, one, true), FormatStatus::Match);
-    assert_eq!(submission_status(rules, &inside, one, false), FormatStatus::Suggest);
+    assert_eq!(
+        submission_status(rules, &inside, one, true, None),
+        FormatStatus::Match
+    );
+    assert_eq!(
+        submission_status(rules, &inside, one, false, None),
+        FormatStatus::Suggest
+    );
     let broken = three_sections("The dancer says <d>[Chinese] 再见");
-    assert_eq!(submission_status(rules, &broken, one, true), FormatStatus::Suggest);
-    assert_eq!(submission_status(rules, &broken, one, false), FormatStatus::Match);
+    assert_eq!(
+        submission_status(rules, &broken, one, true, None),
+        FormatStatus::Suggest
+    );
+    assert_eq!(
+        submission_status(rules, &broken, one, false, None),
+        FormatStatus::Match
+    );
     let open_time = draft_profile(&[], "unrestricted");
     let open_rules = open_time.rules("reference").unwrap();
     assert_eq!(
-        submission_status(open_rules, "[00:03] The dancer sits down in the blue chair.", one, true),
+        submission_status(
+            open_rules,
+            "[00:03] The dancer sits down in the blue chair.",
+            one,
+            true,
+            None
+        ),
         FormatStatus::Match
     );
     let referenced = three_sections("The dancer from <Picture 1> sits down in the blue chair.");
-    assert_eq!(submission_status(rules, &referenced, one, true), FormatStatus::Match);
     assert_eq!(
-        submission_status(rules, &referenced, MediaCounts::default(), true),
+        submission_status(rules, &referenced, one, true, None),
+        FormatStatus::Match
+    );
+    assert_eq!(
+        submission_status(rules, &referenced, MediaCounts::default(), true, None),
         FormatStatus::Suggest
     );
 
@@ -235,5 +288,76 @@ detailed_description: She says <d>[Chinese] 她轻声说再见</d> and remains s
 overall_soundscape: Rain falls against the windows.
 non_diegetic_music: N/A";
     assert_eq!(inspect(six_rules, six_prompt, one), FormatStatus::Suggest);
-    assert_eq!(submission_status(six_rules, six_prompt, one, true), FormatStatus::Match);
+    assert_eq!(
+        submission_status(six_rules, six_prompt, one, true, None),
+        FormatStatus::Match
+    );
+}
+
+#[test]
+fn language_policy_boundaries_and_exemptions() {
+    use bgx_prompt_optimize::prompt_format::{submission_details, LanguagePolicy};
+    use FormatStatus::*;
+    let profile = draft_profile(&["summary", "sound"], "secondsLabels");
+    let rules = profile.rules("reference").unwrap();
+    let check =
+        json!({"modes":["reference"],"sections":["summary"],"minHan":12,"minHanPercent":40});
+    let parse = |checks| {
+        LanguagePolicy::parse(
+            &serde_json::to_vec(&json!({"schemaVersion":1,"profileId":"video","checks":checks}))
+                .unwrap(),
+            &profile,
+        )
+    };
+    assert!(parse(json!([])).unwrap().for_mode("reference").is_none());
+    assert!(parse(json!([check, check])).is_none());
+    for (k, v) in [
+        ("minHan", json!(true)),
+        ("minHan", json!(0)),
+        ("minHan", json!(4294967296u64)),
+        ("minHanPercent", json!(101)),
+        ("modes", json!([])),
+        ("sections", json!(["bad"])),
+        ("extra", json!(1)),
+    ] {
+        let mut bad = check.clone();
+        bad[k] = v;
+        assert!(parse(json!([bad])).is_none());
+    }
+    let policy = parse(json!([check])).unwrap();
+    let enabled = policy.for_mode("reference");
+    let media = MediaCounts {
+        images: 5,
+        ..Default::default()
+    };
+    for (h, l, expected) in [
+        (11, 20, Match),
+        (12, 31, Match),
+        (12, 30, Suggest),
+        (13, 30, Suggest),
+    ] {
+        let text=format!("summary: Shot 2 19s <Picture 5> @图1 {}{} <d>[Chinese] 中文</d> “台词”\nsound: 中文内容不参与计数", "中".repeat(h),"a".repeat(l-h));
+        assert_eq!(
+            submission_details(rules, &text, media, true, enabled),
+            (expected, Some((h as u64, l as u64)))
+        );
+        assert_eq!(submission_status(rules, &text, media, true, None), Match);
+    }
+    let open = "summary: 中文描述中文描述中文描述中文描述\nsound: Quiet “未闭合";
+    assert_eq!(submission_status(rules, open, media, true, enabled), Unknown);
+    assert_eq!(submission_status(rules, open, media, true, None), Unknown);
+    for (body, status) in [
+        ("中文描述中文描述中文描述中文描述", Suggest),
+        ("An actor 深海蓝色 <d>中文对白中文对白中文对白</d>", Match),
+        // An open quote before a required header hides that header. Structure still wins.
+        ("An actor “中文未闭合", Suggest),
+        ("Text <d>broken", Suggest),
+        ("<Picture 6>", Suggest),
+    ] {
+        let text = format!("<summary>\n{body}\n</summary>\n<sound>\nQuiet ambience.");
+        assert_eq!(
+            submission_status(rules, &text, media, true, enabled),
+            status
+        );
+    }
 }

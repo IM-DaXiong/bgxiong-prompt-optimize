@@ -25,7 +25,7 @@ pub fn select_format_resource_refs(
     }
     let picked: Vec<String> = projector_mode_refs
         .iter()
-        .filter(|path| has(path))
+        .filter(|path| path.as_str() != crate::prompt_format::LANGUAGE_RESOURCE && has(path))
         .cloned()
         .collect();
     if !picked.is_empty() {
