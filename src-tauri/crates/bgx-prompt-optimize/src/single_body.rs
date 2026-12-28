@@ -112,16 +112,16 @@ pub fn cite_templates(
 
 /// Compress only the host's lossless raw line split. Keep unit identities,
 /// scope and all divergent text (including normalized or span sources).
-pub(super) fn share_draft_lines(context: &mut Value) {
+pub(super) fn share_draft_lines(context: &mut Value) -> bool {
     let Some(draft) = context
         .pointer("/contentContext/currentDraft")
         .and_then(Value::as_str)
     else {
-        return;
+        return false;
     };
     let path = "/contentContext/frozenSource/sourceUnits";
     let Some(units) = context.pointer(path).and_then(Value::as_array) else {
-        return;
+        return false;
     };
     let mut lines = draft.split_inclusive('\n');
     if units.is_empty()
@@ -133,7 +133,7 @@ pub(super) fn share_draft_lines(context: &mut Value) {
         })
         || lines.next().is_some()
     {
-        return;
+        return false;
     }
     for (i, unit) in context
         .pointer_mut(path)
@@ -146,6 +146,71 @@ pub(super) fn share_draft_lines(context: &mut Value) {
         unit.as_object_mut().unwrap().remove("text");
         unit["currentDraftLine"] = json!(i + 1);
     }
+    true
+}
+
+const LINE_KEYS: [&str; 4] = ["kind", "origin", "shotId", "writeScope"];
+
+/// Only project the model's copy. The source ledger and its write permissions stay frozen.
+pub(super) fn compact_lines(context: &mut Value, notice_chars: usize) {
+    let content = &mut context["contentContext"];
+    let source = &content["frozenSource"];
+    let Some(rows) = source["sourceUnits"].as_array() else {
+        return;
+    };
+    let Some(first) = rows.first() else { return };
+    if rows.len() < 2
+        || rows.iter().any(|row| {
+            !row["unitId"].as_str().is_some_and(|id| !id.is_empty())
+                || LINE_KEYS
+                    .iter()
+                    .any(|key| row.get(*key).is_none() || row.get(*key) != first.get(*key))
+        })
+    {
+        return;
+    }
+    let mut defaults = json!({});
+    for key in LINE_KEYS {
+        defaults[key] = first[key].clone();
+    }
+    // Each row keeps unitId and currentDraftLine. Removing the four fields
+    // saves their JSON object size minus braces plus one comma.
+    let fields = defaults.to_string().chars().count() - 1;
+    let overhead = r#","sourceUnitDefaults":"#.len() + notice_chars + 2;
+    if rows.len() * fields <= fields + 1 + overhead {
+        return;
+    }
+    let same_policy = source["contentPolicy"].is_object()
+        && source["contentPolicy"] == content["skillPolicy"]["stagePolicy"];
+    let source = &mut content["frozenSource"];
+    source["sourceUnitDefaults"] = defaults;
+    for row in source["sourceUnits"].as_array_mut().unwrap() {
+        for key in LINE_KEYS {
+            row.as_object_mut().unwrap().remove(key);
+        }
+    }
+    if same_policy {
+        source.as_object_mut().unwrap().remove("contentPolicy");
+    }
+}
+
+pub(super) fn omit_host_fingerprints(context: &mut Value) {
+    if let Some(content) = context["contentContext"].as_object_mut() {
+        for key in [
+            "identityBindingFingerprint",
+            "referencePlanFingerprint",
+            "sourceLedgerFingerprint",
+            "subjectRegistryFingerprint",
+        ] {
+            if content
+                .get(key)
+                .and_then(Value::as_str)
+                .is_some_and(|s| s.len() == 64 && s.bytes().all(|c| c.is_ascii_hexdigit()))
+            {
+                content.remove(key);
+            }
+        }
+    }
 }
 
 pub(super) fn prepare(
@@ -154,7 +219,8 @@ pub(super) fn prepare(
     refs: &[VideoReferenceItem],
     ctx: &mut Value,
     content: &mut Option<Value>,
-) -> Result<(), OptimizeError> {
+) -> Result<bool, OptimizeError> {
+    let mut official_content = false;
     let skill = &request.format_method;
     let profile = format!("{}@{}", target.profile_id, target.profile_version);
     let decl = selected_declaration(skill, &profile, &request.method.selection_kind)?;
@@ -261,6 +327,10 @@ pub(super) fn prepare(
             {
                 method.remove("body");
                 if covered {
+                    official_content = matches!(request.method.selection_kind, VideoPromptSelectionKind::TargetDefault)
+                        && decl.is_some() && skill.stable_id.starts_with("builtin:")
+                        && c.stable_id.starts_with("builtin:")
+                        && method.get("stableId").and_then(Value::as_str) == Some(c.stable_id.as_str());
                     method.remove("resources");
                 }
             }
@@ -301,7 +371,7 @@ pub(super) fn prepare(
             }
         }
     }
-    Ok(())
+    Ok(official_content)
 }
 
 pub(super) fn relation_schema(schema: &mut Value) {

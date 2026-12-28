@@ -14,6 +14,7 @@
   ],
   "messagesWhenPresent": {
     "content-method": {"input": "taskContext", "pointer": "/contentContext"},
+    "source-unit-defaults": {"input": "taskContext", "pointer": "/contentContext/frozenSource/sourceUnitDefaults"},
     "capacity-method": {"input": "taskContext", "pointer": "/capacity"}
   },
   "adapterEffort": "medium"

@@ -1,0 +1,1 @@
+sourceUnitDefaults supplies kind, origin, shotId and writeScope for every sourceUnits row. Keep each unitId and currentDraftLine distinct. Identical content policies appear once under skillPolicy.stagePolicy.

@@ -801,7 +801,7 @@ fn external_round_contract_and_draft_are_sent_once() {
         .join("../bgx-internal-prompts/resources/internal-prompt-skills");
     let paths = [
         "video-optimize-round-v3/request.json", "video-optimize-round-v3/policy.json",
-        "video-optimize-round-v3/content.zh.md", "video-optimize-round-v3/round.zh.md", "video-optimize-round-v3/capacity.zh.md",
+        "video-optimize-round-v3/source-units.zh.md", "video-optimize-round-v3/content.zh.md", "video-optimize-round-v3/round.zh.md", "video-optimize-round-v3/capacity.zh.md",
         "shared/request-guidance.zh.md",
         "shared/context-heading.zh.md", "shared/output-heading.zh.md",
         "video-expression/SKILL.md", "video-content-optimize/SKILL.md",
@@ -823,6 +823,10 @@ fn external_round_contract_and_draft_are_sent_once() {
     assert_eq!(completer.calls.len(), 1);
     let call = &completer.calls[0];
     let outbound = call.contents.join("\n");
+    let declared = call.contents.last().unwrap().lines()
+        .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+        .filter(|v| Some(v) == call.schema.as_ref()).count();
+    assert_eq!(declared, 1);
     assert_eq!(outbound.matches(unique).count(), 1);
     assert_eq!(outbound.matches("\"required\":[\"body\",\"passed\",\"continue\",\"feedback\"]").count(), 1);
     assert_eq!(outbound.matches("# 本次请求的共同约定").count(), 1);
@@ -837,7 +841,7 @@ fn incomplete_first_round_json_retries_within_declared_budget() {
         .join("../bgx-internal-prompts/resources/internal-prompt-skills");
     let paths = [
         "video-optimize-round-v3/request.json", "video-optimize-round-v3/policy.json",
-        "video-optimize-round-v3/content.zh.md", "video-optimize-round-v3/round.zh.md", "video-optimize-round-v3/capacity.zh.md",
+        "video-optimize-round-v3/source-units.zh.md", "video-optimize-round-v3/content.zh.md", "video-optimize-round-v3/round.zh.md", "video-optimize-round-v3/capacity.zh.md",
         "shared/request-guidance.zh.md",
         "shared/context-heading.zh.md", "shared/output-heading.zh.md",
         "video-expression/SKILL.md", "video-content-optimize/SKILL.md",
@@ -872,7 +876,7 @@ fn single_body_across_every_target_and_mode() {
     let paths = [
         "video-optimize-round-v3/request.json",
         "video-optimize-round-v3/policy.json",
-        "video-optimize-round-v3/content.zh.md",
+        "video-optimize-round-v3/source-units.zh.md", "video-optimize-round-v3/content.zh.md",
         "video-optimize-round-v3/round.zh.md",
         "video-optimize-round-v3/capacity.zh.md",
         "shared/request-guidance.zh.md",
@@ -896,7 +900,7 @@ fn single_body_across_every_target_and_mode() {
     let old_task = "video-optimize-round-v2";
     let old_files = paths
         .into_iter()
-        .filter(|path| !path.ends_with("/content.zh.md"))
+        .filter(|path| !path.ends_with("/content.zh.md") && !path.ends_with("/source-units.zh.md"))
         .map(|path| {
             let path = path.replace(ROUND_TEMPLATE, old_task);
             let data = std::fs::read_to_string(root.join(&path)).unwrap();

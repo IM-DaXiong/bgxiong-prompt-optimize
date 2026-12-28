@@ -1,0 +1,1 @@
+sourceUnitDefaults 的 kind、origin、shotId、writeScope 适用于每一条 sourceUnits。各行保留自己的 unitId 和 currentDraftLine。相同的内容策略只在 skillPolicy.stagePolicy 给出一次。

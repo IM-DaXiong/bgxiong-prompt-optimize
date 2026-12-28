@@ -57,6 +57,8 @@ pub struct TextReply {
 
 #[derive(Clone, Copy)]
 pub struct OutputRoundOptions<'a> {
+    /// The v3 template emitted the complete contract. Native protocols still receive TextCall.schema.
+    pub video_v3_contract_rendered: bool,
     pub adapter_effort: Option<&'a str>,
 }
 

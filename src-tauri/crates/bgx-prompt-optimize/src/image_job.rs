@@ -344,6 +344,7 @@ impl ImageRoundTemplate {
 
     pub(crate) fn options(&self) -> crate::text_port::OutputRoundOptions<'_> {
         crate::text_port::OutputRoundOptions {
+            video_v3_contract_rendered: false,
             adapter_effort: self.policy.adapter_effort.as_deref(),
         }
     }

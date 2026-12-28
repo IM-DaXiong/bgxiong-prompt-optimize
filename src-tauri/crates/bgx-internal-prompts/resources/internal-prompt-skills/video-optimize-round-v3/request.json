@@ -46,6 +46,18 @@
       ]
     },
     {
+      "id": "source-unit-defaults",
+      "role": "system",
+      "parts": [
+        {
+          "fileByLanguage": {
+            "zh": "source-units.zh.md",
+            "en": "source-units.en.md"
+          }
+        }
+      ]
+    },
+    {
       "id": "capacity-method",
       "role": "system",
       "parts": [

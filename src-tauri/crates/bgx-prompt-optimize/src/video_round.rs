@@ -106,6 +106,7 @@ impl<'a, C: TextCompleter> RoundCompleter<'a, C> {
         task: &'static str,
         material: &FrozenSkillBytes,
         content: Option<Value>,
+        official_content: bool,
         expression: Value,
         capacity: Option<&CapacityContext>,
     ) -> Result<Self, OptimizeError> {
@@ -143,10 +144,39 @@ impl<'a, C: TextCompleter> RoundCompleter<'a, C> {
         let mut context = json!({"contentContext": content, "expressionContext": expression, "capacity": capacity});
         remove_equivalent_text(&mut context, &policy)?;
         // Older frozen rules have no line-reference convention.
-        if task == ROUND_TEMPLATE && template.files.keys().any(|path|
-            path == &format!("{task}/content.zh.md") || path == &format!("{task}/content.en.md")
-        ) {
-            super::single_body::share_draft_lines(&mut context);
+        if task == ROUND_TEMPLATE {
+            let supports_lines = template.files.contains_key(
+                &format!("{task}/content.{}.md", template.language.key()),
+            );
+            let matched = supports_lines && super::single_body::share_draft_lines(&mut context);
+            let id = "source-unit-defaults";
+            let pointer = "/contentContext/frozenSource/sourceUnitDefaults";
+            let guard = policy.messages_when_present.as_ref().and_then(|rules| rules.get(id));
+            let mut notices = declaration.messages.iter().filter(|message| message.id == id);
+            match (notices.next(), guard) {
+                (None, None) => {} // Frozen before shared fields were declared.
+                (Some(message), Some(rule)) if supports_lines && rule.input == "taskContext" && rule.pointer == pointer
+                    && message.role == "system" && notices.next().is_none() => {
+                    let [PartDecl::File(paths)] = &message.parts[..] else {
+                        return Err(invalid("invalid source unit declaration"));
+                    };
+                    let name = format!("source-units.{}.md", template.language.key());
+                    if paths.get(template.language.key()) != Some(&name) || context.pointer(pointer).is_some() {
+                        return Err(invalid("invalid or conflicting source unit defaults"));
+                    }
+                    let notice = frozen_file(&name)?;
+                    if notice.trim().is_empty() {
+                        return Err(invalid("empty source unit declaration"));
+                    }
+                    if matched {
+                        super::single_body::compact_lines(&mut context, notice.chars().count());
+                    }
+                    if official_content {
+                        super::single_body::omit_host_fingerprints(&mut context);
+                    }
+                }
+                _ => return Err(invalid("source unit declaration and condition must match")),
+            }
         }
         // Keep the input available for old frozen templates that name this slot.
         let capacity_instruction = match capacity {
@@ -205,6 +235,7 @@ impl<C: TextCompleter> TextCompleter for RoundCompleter<'_, C> {
             self.model.complete_once(call)?
         } else {
             self.model.complete_external_round(call, OutputRoundOptions {
+                video_v3_contract_rendered: self.task == ROUND_TEMPLATE,
                 adapter_effort: self.policy.adapter_effort.as_deref(),
             })?
         };
@@ -255,7 +286,7 @@ pub fn run_video_rewrite(
         "completePrompt": video.filter(|(capacity, _)| capacity.assess()).map(|(_, prompt)| prompt),
     });
     let capacity = video.map(|(capacity, _)| capacity);
-    let mut model = RoundCompleter::new(model, REWRITE_TEMPLATE, rules, None, expression, capacity)?;
+    let mut model = RoundCompleter::new(model, REWRITE_TEMPLATE, rules, None, false, expression, capacity)?;
     crate::capacity::execute(
         TextCall {
             messages: Vec::new(),
@@ -300,4 +331,238 @@ fn canvas_rewrite_uses_only_verified_body_and_cites() {
     skill.resources.remove("references/video-body.md");
     skill.package_digest = digest(&skill);
     assert!(super::single_body::rewrite_method(&skill).is_err());
+}
+
+#[cfg(test)]
+mod compact_tests {
+    use super::*;
+    use crate::template::{freeze_from_files, pack_rules, Language};
+
+    struct Capture;
+    impl TextCompleter for Capture {
+        fn complete(&mut self, _: TextCall) -> Result<TextReply, OptimizeError> {
+            panic!("unexpected dispatch")
+        }
+        fn complete_external_round(
+            &mut self,
+            call: TextCall,
+            opts: OutputRoundOptions<'_>,
+        ) -> Result<TextReply, OptimizeError> {
+            assert!(opts.video_v3_contract_rendered);
+            let messages = call
+                .messages
+                .iter()
+                .map(|m| m.content.as_str().unwrap())
+                .collect::<Vec<_>>();
+            assert_eq!(
+                messages
+                    .iter()
+                    .filter(|m| m.contains("sourceUnitDefaults"))
+                    .count(),
+                2
+            );
+            assert_eq!(
+                messages
+                    .last()
+                    .unwrap()
+                    .lines()
+                    .filter(|s| serde_json::from_str::<Value>(s).ok() == call.schema)
+                    .count(),
+                1
+            );
+            Ok(TextReply {
+                content: json!({"body":"OK"}).to_string(),
+                finish_reason: Some("stop".into()),
+                raw_json: None,
+            })
+        }
+    }
+
+    fn files(lang: Language) -> BTreeMap<String, String> {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../bgx-internal-prompts/resources/internal-prompt-skills");
+        let mut files = BTreeMap::new();
+        for dir in [ROUND_TEMPLATE, "shared"] {
+            for entry in std::fs::read_dir(root.join(dir)).unwrap() {
+                let file = entry.unwrap().path();
+                let key = file.file_name().unwrap().to_str().unwrap();
+                if key.ends_with(&format!(".{}.md", lang.key())) || key.ends_with(".json") {
+                    files.insert(format!("{dir}/{key}"), std::fs::read_to_string(file).unwrap());
+                }
+            }
+        }
+        files
+    }
+
+    fn content(n: usize) -> Value {
+        let mut draft = String::new();
+        let mut units = Vec::new();
+        for i in 0..n {
+            let text = if i % 3 == 0 {
+                "台词🎬\r\n"
+            } else if i % 3 == 1 {
+                "\n"
+            } else {
+                "台词🎬\n"
+            };
+            draft.push_str(text);
+            units.push(
+                json!({"unitId":format!("F{}", i*2+1),"text":text,"kind":"raw_source",
+                "shotId":null,"origin":"raw_user_input","writeScope":"writable","extra":i}),
+            );
+        }
+        json!({"currentDraft":draft,"sourceLedgerFingerprint":"a".repeat(64),"sourceFingerprint":"a".repeat(64),
+            "skillPolicy":{"stagePolicy":{"same":true}},"frozenSource":{"sourceUnits":units,"contentPolicy":{"same":true}}})
+    }
+
+    #[test]
+    fn both_languages_keep_exact_ids_lines_and_coverage() {
+        for lang in [Language::Zh, Language::En] {
+            let frozen = freeze_from_files(lang, &[ROUND_TEMPLATE], &files(lang)).unwrap();
+            let rules = pack_rules(&frozen).unwrap();
+            let mut model = Capture;
+            let mut round = RoundCompleter::new(
+                &mut model,
+                ROUND_TEMPLATE,
+                &rules,
+                Some(content(30)),
+                true,
+                json!({}),
+                None,
+            )
+            .unwrap();
+            let c = &round.context["contentContext"];
+            assert!(c.get("sourceLedgerFingerprint").is_none());
+            assert!(c.get("sourceFingerprint").is_some());
+            let source = &c["frozenSource"];
+            assert!(source.get("contentPolicy").is_none());
+            let mut rebuilt = source["sourceUnits"].clone();
+            let original = content(30);
+            let mut lines = original["currentDraft"].as_str().unwrap().split_inclusive('\n');
+            for (i, row) in rebuilt.as_array_mut().unwrap().iter_mut().enumerate() {
+                let obj = row.as_object_mut().unwrap();
+                assert_eq!(obj.remove("currentDraftLine"), Some(json!(i + 1)));
+                obj.extend(source["sourceUnitDefaults"].as_object().unwrap().clone());
+                obj.insert("text".into(), json!(lines.next().unwrap()));
+            }
+            assert_eq!(rebuilt, original["frozenSource"]["sourceUnits"]);
+            for _ in 0..2 {
+                round
+                    .complete(TextCall {
+                        messages: vec![],
+                        schema: Some(json!({"type":"object"})),
+                        json_mode: true,
+                        step_label: "video-optimize".into(),
+                        check_cancel: crate::text_port::no_cancel,
+                        image_count_policy: crate::TextImageCountPolicy::ModelCapability,
+                    })
+                    .unwrap();
+            }
+            for case in [
+                "short",
+                "scope",
+                "missing",
+                "text",
+                "differentPolicy",
+                "collision",
+            ] {
+                let mut input = content(if case == "short" { 1 } else { 30 });
+                let source = &mut input["frozenSource"];
+                match case {
+                    "scope" => source["sourceUnits"][1]["writeScope"] = json!("readOnly"),
+                    "missing" => {
+                        source["sourceUnits"][1].as_object_mut().unwrap().remove("shotId");
+                    }
+                    "text" => source["sourceUnits"][1]["text"] = json!("distinct"),
+                    "differentPolicy" => source["contentPolicy"]["same"] = json!(false),
+                    "collision" => source["sourceUnitDefaults"] = json!({}),
+                    _ => {}
+                }
+                let result = RoundCompleter::new(
+                    &mut model,
+                    ROUND_TEMPLATE,
+                    &rules,
+                    Some(input),
+                    false,
+                    json!({}),
+                    None,
+                );
+                if case == "collision" {
+                    assert!(result.is_err());
+                    continue;
+                }
+                let out = result.unwrap().context;
+                let content = &out["contentContext"];
+                assert!(content.get("sourceLedgerFingerprint").is_some());
+                let source = &content["frozenSource"];
+                assert_eq!(
+                    source.get("sourceUnitDefaults").is_some(),
+                    case == "differentPolicy"
+                );
+                assert!(source.get("contentPolicy").is_some());
+                if case == "text" {
+                    assert_eq!(source["sourceUnits"][1]["text"], "distinct");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn legacy_layout_and_invalid_guards_are_distinct() {
+        for mode in ["legacy", "guard", "duplicate", "missing", "conditional"] {
+            let mut files = files(Language::Zh);
+            let path = format!("{ROUND_TEMPLATE}/request.json");
+            let policy = format!("{ROUND_TEMPLATE}/policy.json");
+            let mut req: Value = serde_json::from_str(&files[&path]).unwrap();
+            let mut cfg: Value = serde_json::from_str(&files[&policy]).unwrap();
+            if mode == "legacy" || mode == "guard" {
+                cfg["messagesWhenPresent"]
+                    .as_object_mut()
+                    .unwrap()
+                    .remove("source-unit-defaults");
+            }
+            if mode == "legacy" {
+                req["messages"]
+                    .as_array_mut()
+                    .unwrap()
+                    .retain(|m| m["id"] != "source-unit-defaults");
+            }
+            if mode == "conditional" {
+                cfg["messagesWhenPresent"]["user"] =
+                    json!({"input":"taskContext","pointer":"/contentContext"});
+            }
+            let parts = req["messages"].as_array_mut().unwrap().last_mut().unwrap()["parts"]
+                .as_array_mut()
+                .unwrap();
+            if mode == "duplicate" {
+                parts.push(json!({"input":"outputContract","encoding":"json"}));
+            }
+            if mode == "missing" {
+                parts.retain(|p| p["input"] != "outputContract");
+            }
+            files.insert(path, req.to_string());
+            files.insert(policy, cfg.to_string());
+            let rules =
+                pack_rules(&freeze_from_files(Language::Zh, &[ROUND_TEMPLATE], &files).unwrap()).unwrap();
+            let mut model = Capture;
+            let result = RoundCompleter::new(
+                &mut model,
+                ROUND_TEMPLATE,
+                &rules,
+                Some(content(30)),
+                true,
+                json!({}),
+                None,
+            );
+            if mode == "legacy" {
+                let ctx = result.unwrap().context;
+                assert!(ctx
+                    .pointer("/contentContext/frozenSource/sourceUnitDefaults")
+                    .is_none());
+                assert!(ctx.pointer("/contentContext/sourceLedgerFingerprint").is_some());
+            } else {
+                assert!(result.is_err(), "{mode}");
+            }
+        }
+    }
 }

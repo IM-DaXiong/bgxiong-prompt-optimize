@@ -551,9 +551,9 @@ pub fn run_video_optimize<C: TextCompleter>(
     });
     let mut content_view = mother_context.as_ref().map(|(bind, _)|
         bgx_video_prompt_contract::project_mother_input(&bind.task_context));
-    if single {
-        single_body::prepare(&request, &target, &references, &mut expression_context, &mut content_view)?;
-    }
+    let official_content = single && single_body::prepare(
+        &request, &target, &references, &mut expression_context, &mut content_view,
+    )?;
     let configured = [ROUND_TEMPLATE, video_round::V2_ROUND_TEMPLATE, LEGACY_ROUND_TEMPLATE].into_iter()
         .find_map(|task| request.templates.get(task).map(|material| (task, material)))
         .map(|(task, material)| {
@@ -562,6 +562,7 @@ pub fn run_video_optimize<C: TextCompleter>(
             task,
             material,
             content_view,
+            official_content,
             expression_context.clone(),
             request.capacity.as_ref(),
         )
