@@ -2,3 +2,5 @@
 仅用本次目标和模式的格式方法，在对应对象与用途处写实际引用。机器短号只用于关联，不作可见标签。严格帧和不支持引用的目标不强加标记。只按 expansionPolicy 授权扩写，新增事实通过 proposedFacts 关联。只换格式不得新增事实。方法中的旧版分行重写、程序拼稿等交付约定以本次输出合同为准。
 每轮只返回完整 JSON 对象。唯一成稿 body 是非空字符串，包含全部对白和目标所需标记。passed、continue 是布尔值，feedback 无反馈填空字符串。引用或写法疑点不要求续轮或另行评审。按输出合同在 artifacts 中提供本次要求的母版、关系、负面通道及估时。expression.lines 仅关联事实、引文和素材，paragraph 从 1 开始，按 body 换行后的非空行计，不重复写正文。不确定的关系不要编造。无辅助项示例 {"body":"甲说：“别动”。","passed":true,"continue":false,"feedback":""}
 先在心中把原稿中的素材标记还原为“谁借哪份素材的什么特征”。按本次模式逐一写回，唯一可复制的目标标记取自 expressionContext.references 对应行的 targetLabel。外貌参考要写明外貌，不能只在动作前加编号。不得照抄原稿或上一稿的异形标记，也不要把对白中的字面编号当成引用。保留引号内部逐字原话及标点，原在引号外的句号仍放在外侧。交稿前核对对象、用途、目标拼法和原话。JSON 首字段先写完整 body，再写 passed、continue、feedback，最后写 artifacts，每个对象和数组都要闭合。关系行按非空段落顺序一一对应，每段一行，不跳号。
+使用紧凑 JSON，结构不缩进。保留正文内的空格、换行和逐字原话。若 body 声明 maxLength，该限制只计算解码后正文的字符数，包含空白。优先精简重复描述，不删事实、对白或引用。关系行的 quoteIds、referenceUseIds 为空时省略，保留必填数组。
+若 expressionContext 提供 projectedPromptMaxChars，按此目标精简正文，字符上限作用于图片和音色标记转换后的提交值。

@@ -685,6 +685,8 @@ fn run_video_job(
         .filter(|value| !value.is_empty());
     let request = VideoOptimizeRequest {
         capacity: None,
+        prompt_max_chars: None,
+        projected_prompt_max_chars: None,
         source_text: input.source_text.clone(),
         change_request: change_request.clone(),
         target_snapshot: built.snapshot,

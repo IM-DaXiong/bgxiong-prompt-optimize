@@ -26,6 +26,8 @@ fn run_video_optimize_authors_and_compiles_in_one_request() {
 
     let request = VideoOptimizeRequest {
         capacity: None,
+        prompt_max_chars: None,
+        projected_prompt_max_chars: None,
         source_text: "She walks.".into(),
         change_request: None,
         target_snapshot: target_value("generic", 1, "text_to_video"),
@@ -109,6 +111,8 @@ fn run_video_optimize_refuses_unregistered_projector_before_any_complete() {
     templates.insert(STAGE_EXPRESSION.to_owned(), expression_template());
     let request = VideoOptimizeRequest {
         capacity: None,
+        prompt_max_chars: None,
+        projected_prompt_max_chars: None,
         source_text: "She walks.".into(),
         change_request: None,
         target_snapshot: target_value("HappyHorse", 1, "text_to_video"),
@@ -196,6 +200,8 @@ fn optimize_case(
 ) -> VideoOptimizeRequest {
     VideoOptimizeRequest {
         capacity: None,
+        prompt_max_chars: None,
+        projected_prompt_max_chars: None,
         source_text: "She walks.".into(),
         change_request: None,
         target_snapshot: target_with(profile_id, profile_version, input_mode, ids),
@@ -736,6 +742,7 @@ fn capacity_is_decided_from_the_first_reply_across_content_methods() {
     });
     for (current,required,specified,expected,keep,level) in [
         (10.,9,false,"fits",0,""),(5.,10,false,"extend",10,""),
+        (15.,15,false,"fits",0,""),(15.,16,false,"split",16,"normal"),
         (10.,21,false,"split",21,"normal"),(20.,18,false,"split",20,"normal"),
         (10.,42,false,"split",30,"heavy"),(10.,25,true,"userSpecified",0,"")
     ] {
@@ -754,6 +761,11 @@ fn capacity_is_decided_from_the_first_reply_across_content_methods() {
             let mut reply=round_reply(MOTHER_AUTHOR_REPLY,VALID_EXPRESSION_REPLY).unwrap();
             let mut body:Value=serde_json::from_str(&reply.content).unwrap();
             body["artifacts"]["capacity"]=proposal.clone();
+            if expected != "split" {
+                let capacity = body["artifacts"]["capacity"].as_object_mut().unwrap();
+                capacity.remove("segments");
+                capacity.remove("handoffStates");
+            }
             body["artifacts"]["capacity"]["requiredSec"]=json!(required);
             body["artifacts"]["capacity"]["userSpecified"]=json!(specified);
             reply.content=body.to_string();
@@ -1310,4 +1322,213 @@ fn single_body_across_every_target_and_mode() {
     assert_eq!(cases, 45);
     assert_eq!(directions, 49);
     eprintln!("49 directions, rendered UTF-8 bytes (pasted / bound) v2 {baseline:?} v3 {bytes:?}");
+}
+
+mod video_output {
+    use super::*;
+    use bgx_prompt_optimize::capacity::CapacityContext;
+    use bgx_prompt_optimize::optimization::OptimizationInput;
+    use bgx_prompt_optimize::template::{freeze_from_files, pack_rules, Language};
+    use bgx_prompt_optimize::video_run::{run_video_rewrite, REWRITE_TEMPLATE, ROUND_TEMPLATE};
+    use serde_json::{json, Value};
+
+    fn rules(lang: Language, task: &str) -> FrozenSkillBytes {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../bgx-internal-prompts/resources/internal-prompt-skills");
+        let mut files = BTreeMap::new();
+        for dir in [task, "shared", "video-optimize-round-v2"] {
+            for entry in std::fs::read_dir(root.join(dir)).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_file() {
+                    let name = path.file_name().unwrap().to_str().unwrap();
+                    files.insert(format!("{dir}/{name}"), std::fs::read_to_string(path).unwrap());
+                }
+            }
+        }
+        pack_rules(&freeze_from_files(lang, &[task], &files).unwrap()).unwrap()
+    }
+
+    fn assert_wire(call: &common::CapturedCall, limit: Option<u64>) {
+        let schema = call.schema.as_ref().unwrap();
+        let body = &schema["properties"]["body"];
+        assert_eq!(body["type"], "string");
+        assert_eq!(body.get("maxLength"), limit.map(Value::from).as_ref());
+        let messages = call.contents.join("\n");
+        assert_eq!(messages.matches(&schema.to_string()).count(), 1);
+        assert!(messages.contains("maxLength"));
+        assert!(schema.pointer("/properties/artifacts/properties/body").is_none());
+    }
+
+    #[test]
+    fn rewrite_applies_the_operation_limit_each_round_without_truncating_or_retrying() {
+        let skill = format_method();
+        for lang in [Language::Zh, Language::En] {
+            let template = rules(lang, REWRITE_TEMPLATE);
+            for (limit, count) in [(None, 9052), (Some(8000), 7999), (Some(8000), 8000),
+                                   (Some(8000), 8001), (Some(8000), 8946), (Some(37), 38)] {
+                let mut body = String::from("  🐻中e\u{301}\r\n");
+                body.push_str(&"a".repeat(count - body.chars().count() - 1));
+                body.push(' ');
+                let replies = [true, false].map(|again| ok_reply(&json!({
+                    "body": body, "passed": !again, "continue": again, "feedback": ""
+                }).to_string(), "stop"));
+                let mut model = RecordingCompleter::new(replies.into());
+                let result = run_video_rewrite(
+                    OptimizationInput { source: "New draft", instruction: "", target: None, skill: Some(&skill) },
+                    &template, true, None, limit, &mut model,
+                ).unwrap();
+                assert_eq!(result.body, body);
+                assert_eq!(model.calls.len(), 2);
+                for call in &model.calls {
+                    assert_wire(call, limit);
+                    assert!(call.schema.as_ref().unwrap()["properties"].get("artifacts").is_none());
+                }
+            }
+        }
+    }
+
+    fn h3_request(lang: Language) -> VideoOptimizeRequest {
+        let ids = (1..=10).map(|i| format!("asset-{i}")).collect::<Vec<_>>();
+        let keys = ids.iter().map(String::as_str).collect::<Vec<_>>();
+        let rows = ids.iter().enumerate().map(|(i, id)| {
+            let mut row = image_row(id, i as u32 + 1);
+            if i < 2 {
+                row.label = "same actor".into();
+            }
+            row
+        }).collect();
+        let mut request = optimize_case("h3", 1, "multi_image_to_video", &keys, rows);
+        request.templates.insert(ROUND_TEMPLATE.into(), rules(lang, ROUND_TEMPLATE));
+        request.capacity = Some(CapacityContext {
+            current_sec: 15., split_sec: 15, heavy_sec: 30, decision_of_task_id: None, segment: None,
+        });
+        request.prompt_max_chars = Some(8000);
+        request.source_text = "15s. The guide from <Picture 1> and <Picture 2> says “出发！”".into();
+        request.mother_author.as_mut().unwrap().task_context = json!({"currentDraft":request.source_text});
+        request
+    }
+
+    fn h3_reply() -> Value {
+        let mut facts = Vec::new();
+        let mut lines = Vec::new();
+        let mut paragraphs = Vec::new();
+        for i in 1..=32 {
+            let text = match i {
+                1 => "  The guide from <Picture 1> and <Picture 2> says “出发！”  ".to_owned(),
+                3..=10 => format!("Pass <Picture {i}>."),
+                _ => "Continue walking.".to_owned(),
+            };
+            paragraphs.push(text.clone());
+            let mut ids = vec![format!("f{i}")];
+            if i <= 16 {
+                ids.push(format!("f{}", i + 32));
+            }
+            for id in &ids {
+                facts.push(json!({"factId":id,"kind":"action","text":text,"sourceUnitIds":["u1"]}));
+            }
+            let mut line = json!({"paragraph":i,"shotId":"s1","factIds":ids});
+            if i == 1 {
+                line["referenceUseIds"] = json!(["image1","image2"]);
+            } else if (3..=10).contains(&i) {
+                line["referenceUseIds"] = json!([format!("image{i}")]);
+            }
+            lines.push(line);
+        }
+        json!({
+            "body": paragraphs.join("\r\n\r\n"), "passed":true,"continue":false,"feedback":"",
+            "artifacts":{
+                "capacity":{"userSpecified":true,"requiredSec":15,"reason":"User specified."},
+                "mother":{"shots":[{"shotId":"s1","facts":facts}]},
+                "expression":{"lines":lines,"conflicts":[]}
+            }
+        })
+    }
+
+    #[test]
+    fn compact_h3_response_keeps_all_facts_and_relations() {
+        for lang in [Language::Zh, Language::En] {
+            let reply = h3_reply();
+            let mut first = reply.clone();
+            first["continue"] = true.into();
+            let mut model = RecordingCompleter::new(vec![
+                ok_reply(&first.to_string(), "stop"),
+                ok_reply(&reply.to_string(), "stop"),
+            ]);
+            let result = run_video_optimize(h3_request(lang), &mut model).unwrap();
+            assert_eq!(result.final_prompt.as_deref(), reply["body"].as_str());
+            assert_eq!(result.optimization.capacity.unwrap()["verdict"], "userSpecified");
+            assert_eq!(result.mother.unwrap().shots[0].facts.len(), 48);
+            let draft = result.draft.unwrap();
+            assert_eq!(draft.lines.len(), 32);
+            assert_eq!(draft.lines[0].reference_use_ids, ["asset-1", "asset-2"]);
+            assert_eq!(draft.lines.iter().flat_map(|line| &line.fact_ids).count(), 48);
+            assert_eq!(draft.lines.iter().flat_map(|line| &line.reference_use_ids).count(), 10);
+            assert!(draft.lines.iter().all(|line| line.quote_ids.is_empty()));
+            assert_eq!(model.calls.len(), 2);
+            for call in &model.calls {
+                assert_wire(call, Some(8000));
+                let messages = call.contents.join("\n");
+                for marker in ["userSpecified", "handoffStates", "quoteIds", "f1"] {
+                    assert!(messages.contains(marker), "{marker}");
+                }
+            }
+            assert!(model.calls[1].contents.join("\n").contains("previousBody"));
+        }
+    }
+
+    #[test]
+    fn misplaced_artifacts_or_invalid_relations_keep_only_the_editable_body() {
+        for case in ["proposedFacts", "speakerVoiceBindings", "paragraph", "missing"] {
+            let mut reply = h3_reply();
+            match case {
+                "paragraph" => reply["artifacts"]["expression"]["lines"][0]["paragraph"] = 2.into(),
+                "missing" => reply["artifacts"]["mother"] = Value::Null,
+                extra => reply["artifacts"][extra] = json!([]),
+            }
+            let mut model = RecordingCompleter::new(vec![ok_reply(&reply.to_string(), "stop")]);
+            let result = run_video_optimize(h3_request(Language::Zh), &mut model).unwrap();
+            assert_eq!(result.final_prompt.as_deref(), reply["body"].as_str());
+            assert!(result.mother.is_none() && result.draft.is_none(), "{case}");
+            assert_eq!(model.calls.len(), 1);
+        }
+    }
+
+    #[test]
+    fn only_projected_prompt_has_a_limit_when_markers_change_the_final_length() {
+        for lang in [Language::Zh, Language::En] {
+            let mut request = h3_request(lang);
+            request.prompt_max_chars = None;
+            request.projected_prompt_max_chars = Some(207);
+            let mut model = RecordingCompleter::new(vec![ok_reply(&h3_reply().to_string(), "stop")]);
+            let result = run_video_optimize(request, &mut model).unwrap();
+            assert!(result.final_prompt.unwrap().chars().count() > 207);
+            assert_eq!(model.calls.len(), 1);
+            assert_wire(&model.calls[0], None);
+            let context = model.calls[0].contents.last().unwrap().lines()
+                .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+                .find(|v| v.get("expressionContext").is_some()).unwrap();
+            assert_eq!(context["expressionContext"]["projectedPromptMaxChars"], 207);
+        }
+
+        let mut request = h3_request(Language::Zh);
+        request.projected_prompt_max_chars = Some(123);
+        let mut model = RecordingCompleter::new(vec![]);
+        assert!(run_video_optimize(request, &mut model).is_err());
+        assert!(model.calls.is_empty());
+    }
+
+    #[test]
+    fn zero_limit_is_distinct_from_an_unbounded_operation() {
+        let mut model = RecordingCompleter::new(vec![]);
+        let mut request = h3_request(Language::Zh);
+        request.prompt_max_chars = Some(0);
+        assert!(run_video_optimize(request, &mut model).is_err());
+        assert!(model.calls.is_empty());
+
+        let mut request = h3_request(Language::En);
+        request.prompt_max_chars = None;
+        let mut model = RecordingCompleter::new(vec![ok_reply(&h3_reply().to_string(), "stop")]);
+        run_video_optimize(request, &mut model).unwrap();
+        assert_wire(&model.calls[0], None);
+    }
 }

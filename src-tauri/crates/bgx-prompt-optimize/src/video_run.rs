@@ -116,6 +116,10 @@ pub struct MotherSourceUnitScope {
 /// Host/shell snapshot plus already-collected bytes. No storyId, DbState, or AppHandle.
 pub struct VideoOptimizeRequest {
     pub capacity: Option<crate::capacity::CapacityContext>,
+    /// Frozen operation limit in Unicode scalars, only when body is the submitted field.
+    pub prompt_max_chars: Option<u64>,
+    /// For operations that expand/contract markers, only the projected text has this limit.
+    pub projected_prompt_max_chars: Option<u64>,
     pub source_text: String,
     pub change_request: Option<String>,
     pub target_snapshot: serde_json::Value,
@@ -459,6 +463,12 @@ pub fn run_video_optimize<C: TextCompleter>(
         })?;
     // Refuse an unregistered or unsupported projector before any model call.
     ensure_registered_projector(&target)?;
+    if request.prompt_max_chars.is_some() && request.projected_prompt_max_chars.is_some() {
+        return Err(OptimizeError::new(
+            error_codes::INTERNAL_PROMPT_CONFIG,
+            "Video prompt limits must refer to either the body or the projected text",
+        ));
+    }
 
     let mother_context = if request.existing_mother.is_none() {
         let bind = request.mother_author.as_ref().ok_or_else(|| {
@@ -549,6 +559,9 @@ pub fn run_video_optimize<C: TextCompleter>(
         "expansionPolicy": request.expansion_policy,
         "negativeContext": request.negative_context,
     });
+    if let Some(max_chars) = request.projected_prompt_max_chars {
+        expression_context["projectedPromptMaxChars"] = json!(max_chars);
+    }
     let mut content_view = mother_context.as_ref().map(|(bind, _)|
         bgx_video_prompt_contract::project_mother_input(&bind.task_context));
     let official_content = single && single_body::prepare(
@@ -565,11 +578,18 @@ pub fn run_video_optimize<C: TextCompleter>(
             official_content,
             expression_context.clone(),
             request.capacity.as_ref(),
+            request.prompt_max_chars,
         )
     }).transpose()?;
     let messages = if configured.is_some() {
         Vec::new()
     } else {
+        if request.prompt_max_chars.is_some() {
+            return Err(OptimizeError::new(
+                error_codes::INTERNAL_PROMPT_CONFIG,
+                "A bounded video prompt requires a frozen output contract template",
+            ));
+        }
         let mut messages = Vec::new();
         if let Some((bind, _)) = &mother_context {
             messages.extend(render_stage(
@@ -608,6 +628,14 @@ pub fn run_video_optimize<C: TextCompleter>(
     }
     let raw: Value = serde_json::from_str(&round.reply.content)
         .map_err(|error| OptimizeError::new(error_codes::IMAGE_PROMPT_OUTPUT_INVALID, error.to_string()))?;
+    // A usable body survives malformed auxiliaries. Do not certify a projection
+    // if the model misplaced fields outside the declared artifact objects.
+    if single {
+        let allowed = &response_schema["properties"]["artifacts"]["properties"];
+        if raw["artifacts"].as_object().is_some_and(|rows| rows.keys().any(|key| allowed.get(key).is_none())) {
+            return Ok(body_only_video_result(round.body, round.optimization));
+        }
+    }
     let mother = if let Some(existing) = request.existing_mother.clone() {
         existing
     } else if let Some((mother_author, mother_schema)) = &mother_context {

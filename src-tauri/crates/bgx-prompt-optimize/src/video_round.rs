@@ -44,6 +44,7 @@ pub(super) struct RoundCompleter<'a, C> {
     template: FrozenRuleSet,
     context: Value,
     policy: Policy,
+    prompt_max_chars: Option<u64>,
     capacity_instruction: &'static str,
     round: u8,
     minimum: u8,
@@ -109,7 +110,14 @@ impl<'a, C: TextCompleter> RoundCompleter<'a, C> {
         official_content: bool,
         expression: Value,
         capacity: Option<&CapacityContext>,
+        prompt_max_chars: Option<u64>,
     ) -> Result<Self, OptimizeError> {
+        if prompt_max_chars == Some(0) {
+            return Err(OptimizeError::new(
+                error_codes::INTERNAL_PROMPT_CONFIG,
+                "当前视频操作不接受非空提示词，请选择其他操作。",
+            ));
+        }
         let template = unpack_rules(material)?;
         let frozen_file = |name: &str| template.files.get(&format!("{task}/{name}"))
             .ok_or_else(|| invalid(format!("missing {name}")));
@@ -186,7 +194,7 @@ impl<'a, C: TextCompleter> RoundCompleter<'a, C> {
         };
         Ok(Self {
             model, task, template, context,
-            policy, capacity_instruction, round: 0, minimum: 0, limit: 0, previous: None,
+            policy, prompt_max_chars, capacity_instruction, round: 0, minimum: 0, limit: 0, previous: None,
         })
     }
 }
@@ -204,7 +212,15 @@ impl<C: TextCompleter> TextCompleter for RoundCompleter<'_, C> {
     }
 
     fn complete(&mut self, mut call: TextCall) -> Result<TextReply, OptimizeError> {
-        let schema = call.schema.as_ref().ok_or_else(|| invalid("round output contract absent"))?;
+        // execute_until gives each round a fresh root schema. Render and dispatch
+        // the same one; capacity and relation schemas belong under artifacts.
+        let schema = call.schema.as_mut().ok_or_else(|| invalid("round output contract absent"))?;
+        if let Some(limit) = self.prompt_max_chars {
+            let body = schema.pointer_mut("/properties/body")
+                .filter(|body| body["type"] == "string")
+                .ok_or_else(|| invalid("missing string body in video output contract"))?;
+            body["maxLength"] = json!(limit);
+        }
         let round_state = if self.task == LEGACY_ROUND_TEMPLATE {
             json!({"round": self.round, "maxRounds": self.limit})
         } else {
@@ -272,6 +288,7 @@ pub fn run_video_rewrite(
     rules: &FrozenSkillBytes,
     automatic: bool,
     video: Option<(&CapacityContext, &str)>,
+    prompt_max_chars: Option<u64>,
     model: &mut impl TextCompleter,
 ) -> Result<crate::optimization::OptimizationResult, OptimizeError> {
     let method = input.skill.map(super::single_body::rewrite_method).transpose()?;
@@ -286,7 +303,9 @@ pub fn run_video_rewrite(
         "completePrompt": video.filter(|(capacity, _)| capacity.assess()).map(|(_, prompt)| prompt),
     });
     let capacity = video.map(|(capacity, _)| capacity);
-    let mut model = RoundCompleter::new(model, REWRITE_TEMPLATE, rules, None, false, expression, capacity)?;
+    let mut model = RoundCompleter::new(
+        model, REWRITE_TEMPLATE, rules, None, false, expression, capacity, prompt_max_chars,
+    )?;
     crate::capacity::execute(
         TextCall {
             messages: Vec::new(),
@@ -429,6 +448,7 @@ mod compact_tests {
                 true,
                 json!({}),
                 None,
+                None,
             )
             .unwrap();
             let c = &round.context["contentContext"];
@@ -485,6 +505,7 @@ mod compact_tests {
                     Some(input),
                     false,
                     json!({}),
+                    None,
                     None,
                 );
                 if case == "collision" {
@@ -552,6 +573,7 @@ mod compact_tests {
                 Some(content(30)),
                 true,
                 json!({}),
+                None,
                 None,
             );
             if mode == "legacy" {

@@ -255,6 +255,8 @@ fn video_request(
     .collect::<Result<_, _>>()?;
     Ok(VideoOptimizeRequest {
         capacity: None,
+        prompt_max_chars: None,
+        projected_prompt_max_chars: None,
         source_text: source.clone(),
         change_request: None,
         target_snapshot: snapshot,

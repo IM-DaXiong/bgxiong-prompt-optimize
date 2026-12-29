@@ -128,8 +128,11 @@ def main():
     parser.add_argument("--source", type=Path)
     parser.add_argument("--revision", default="HEAD")
     parser.add_argument("--bootstrap", action="store_true")
-    parser.add_argument("--contracts-only", nargs="+", metavar="NAME",
+    selective = parser.add_mutually_exclusive_group()
+    selective.add_argument("--contracts-only", nargs="+", metavar="NAME",
                         help="Refresh selected contract JSON files at --revision without changing the pinned core or prompts")
+    selective.add_argument("--video-output-only", action="store_true",
+                           help="Pin only the bilingual v3 writing and rewrite instructions at --revision")
     parser.add_argument("--video-rules-revision",
                         help="Import the video round resources separately from the standalone host inputs")
     parser.add_argument("--text-rules-revision",
@@ -150,23 +153,35 @@ def main():
     if args.source is None:
         parser.error("--source is required to import inputs")
     commit = git(args.source, "rev-parse", f"{args.revision}^{{commit}}").decode().strip()
-    if args.contracts_only:
+    if args.contracts_only or args.video_output_only:
         if args.bootstrap or not previous:
-            parser.error("Selective contract sync requires a verified previous snapshot")
+            parser.error("Selective sync requires a verified previous snapshot")
         verify(previous)
-        names = set(args.contracts_only)
-        if not all(re.fullmatch(r"[a-z0-9.-]+[.]json", n) for n in names):
-            parser.error("Expected contract filenames")
-        paths = sorted(f"packages/app-contracts/v1/{name}" for name in names)
+        if args.video_output_only:
+            # Keep the standalone request layout and its pinned shared includes together.
+            source_key = "videoOutputSourceCommits"
+            paths = [f"{CRATES}/bgx-internal-prompts/resources/internal-prompt-skills/{task}/{part}.{lang}.md"
+                     for task, parts in (("video-optimize-round-v3", ("round", "content", "capacity")),
+                                         ("video-rewrite-round", ("round",)))
+                     for part in parts for lang in ("zh", "en")]
+        else:
+            source_key = "contractSourceCommits"
+            names = set(args.contracts_only)
+            if not all(re.fullmatch(r"[a-z0-9.-]+[.]json", n) for n in names):
+                parser.error("Expected contract filenames")
+            paths = sorted(f"packages/app-contracts/v1/{name}" for name in names)
         blobs = read_tree(args.source, commit, paths)
         if set(blobs) != set(paths) or not set(paths).issubset(previous["files"]):
-            parser.error("Expected existing contract inputs at both revisions")
+            parser.error("Expected existing inputs at both revisions")
         for name, data in blobs.items():
-            json.loads(data)
+            if args.contracts_only:
+                json.loads(data)
+            elif not data.decode("utf-8").strip():
+                parser.error(f"Empty video instructions: {name}")
         for name, data in blobs.items():
             safe_path(name).write_bytes(data)
             previous["files"][name] = digest(data)
-            previous.setdefault("contractSourceCommits", {})[name] = commit
+            previous.setdefault(source_key, {})[name] = commit
         previous["treeSha256"] = tree_digest(previous["files"])
         LOCK.write_text(json.dumps(previous, indent=2) + "\n", encoding="utf-8", newline="\n")
         verify(previous)
