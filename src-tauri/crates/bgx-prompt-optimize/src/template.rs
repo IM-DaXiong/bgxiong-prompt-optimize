@@ -629,11 +629,11 @@ pub fn freeze_from_files(
         tasks.insert(task.clone(), declaration.kind);
         files.insert(declaration_name, raw.clone());
         for name in files_for(&declaration, Some(language))? {
-            if !files.contains_key(&name) {
+            if let std::collections::btree_map::Entry::Vacant(slot) = files.entry(name) {
                 let text = available
-                    .get(&name)
-                    .ok_or_else(|| config_error("missing-resource", name.clone()))?;
-                files.insert(name, text.clone());
+                    .get(slot.key())
+                    .ok_or_else(|| config_error("missing-resource", slot.key().clone()))?;
+                slot.insert(text.clone());
             }
         }
     }

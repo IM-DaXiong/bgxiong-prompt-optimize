@@ -101,17 +101,23 @@ fn remove_equivalent_text(context: &mut Value, policy: &Policy) -> Result<(), Op
     Ok(())
 }
 
+/// Input context and limits for one video prompt optimization round.
+pub(super) struct RoundCompleterContext<'a> {
+    pub(super) content: Option<Value>,
+    pub(super) official_content: bool,
+    pub(super) expression: Value,
+    pub(super) capacity: Option<&'a CapacityContext>,
+    pub(super) prompt_max_chars: Option<u64>,
+}
+
 impl<'a, C: TextCompleter> RoundCompleter<'a, C> {
     pub(super) fn new(
         model: &'a mut C,
         task: &'static str,
         material: &FrozenSkillBytes,
-        content: Option<Value>,
-        official_content: bool,
-        expression: Value,
-        capacity: Option<&CapacityContext>,
-        prompt_max_chars: Option<u64>,
+        round_context: RoundCompleterContext<'_>,
     ) -> Result<Self, OptimizeError> {
+        let RoundCompleterContext { content, official_content, expression, capacity, prompt_max_chars } = round_context;
         if prompt_max_chars == Some(0) {
             return Err(OptimizeError::new(
                 error_codes::INTERNAL_PROMPT_CONFIG,
@@ -304,7 +310,16 @@ pub fn run_video_rewrite(
     });
     let capacity = video.map(|(capacity, _)| capacity);
     let mut model = RoundCompleter::new(
-        model, REWRITE_TEMPLATE, rules, None, false, expression, capacity, prompt_max_chars,
+        model,
+        REWRITE_TEMPLATE,
+        rules,
+        RoundCompleterContext {
+            content: None,
+            official_content: false,
+            expression,
+            capacity,
+            prompt_max_chars,
+        },
     )?;
     crate::capacity::execute(
         TextCall {
@@ -444,11 +459,13 @@ mod compact_tests {
                 &mut model,
                 ROUND_TEMPLATE,
                 &rules,
-                Some(content(30)),
-                true,
-                json!({}),
-                None,
-                None,
+                RoundCompleterContext {
+                    content: Some(content(30)),
+                    official_content: true,
+                    expression: json!({}),
+                    capacity: None,
+                    prompt_max_chars: None,
+                },
             )
             .unwrap();
             let c = &round.context["contentContext"];
@@ -502,11 +519,13 @@ mod compact_tests {
                     &mut model,
                     ROUND_TEMPLATE,
                     &rules,
-                    Some(input),
-                    false,
-                    json!({}),
-                    None,
-                    None,
+                    RoundCompleterContext {
+                        content: Some(input),
+                        official_content: false,
+                        expression: json!({}),
+                        capacity: None,
+                        prompt_max_chars: None,
+                    },
                 );
                 if case == "collision" {
                     assert!(result.is_err());
@@ -570,11 +589,13 @@ mod compact_tests {
                 &mut model,
                 ROUND_TEMPLATE,
                 &rules,
-                Some(content(30)),
-                true,
-                json!({}),
-                None,
-                None,
+                RoundCompleterContext {
+                    content: Some(content(30)),
+                    official_content: true,
+                    expression: json!({}),
+                    capacity: None,
+                    prompt_max_chars: None,
+                },
             );
             if mode == "legacy" {
                 let ctx = result.unwrap().context;

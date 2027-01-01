@@ -3,7 +3,7 @@
 
 use std::env;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 fn main() {
     let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
@@ -165,7 +165,7 @@ fn generate_h3_usage(raw: &str) -> String {
 /// Port of `src-tauri/build.rs` `emit_minimax_h3_cir_field_keys`.
 /// Writes into *this crate's* OUT_DIR so `projectors/h3/compile.rs` does not
 /// read the host package's generated file.
-fn emit_minimax_h3_cir_field_keys(repo: &PathBuf, out_dir: &PathBuf) {
+fn emit_minimax_h3_cir_field_keys(repo: &Path, out_dir: &Path) {
     let path = repo.join("packages/app-contracts/v1/minimax-h3-cir-field-keys.json");
     println!("cargo:rerun-if-changed={}", path.display());
     let raw = fs::read_to_string(&path)

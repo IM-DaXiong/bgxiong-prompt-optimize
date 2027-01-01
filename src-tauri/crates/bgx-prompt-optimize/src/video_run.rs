@@ -429,7 +429,7 @@ fn expression_language_wire(
 mod video_round;
 
 pub use video_round::{run_video_rewrite, LEGACY_ROUND_TEMPLATE, REWRITE_TEMPLATE, ROUND_TEMPLATE};
-use video_round::RoundCompleter;
+use video_round::{RoundCompleter, RoundCompleterContext};
 
 fn format_resource_include(
     request: &VideoOptimizeRequest,
@@ -574,11 +574,13 @@ pub fn run_video_optimize<C: TextCompleter>(
             completer,
             task,
             material,
-            content_view,
-            official_content,
-            expression_context.clone(),
-            request.capacity.as_ref(),
-            request.prompt_max_chars,
+            RoundCompleterContext {
+                content: content_view,
+                official_content,
+                expression: expression_context.clone(),
+                capacity: request.capacity.as_ref(),
+                prompt_max_chars: request.prompt_max_chars,
+            },
         )
     }).transpose()?;
     let messages = if configured.is_some() {

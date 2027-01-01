@@ -15,15 +15,18 @@ pub fn is_soundtrack_copy_usage(raw: Option<&str>) -> bool {
     parse_h3_reference_audio_usage(raw) == H3_REFERENCE_AUDIO_USAGE_SOUNDTRACK_COPY
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InvalidH3ReferenceAudioUsage;
+
 /// Empty stays the closed-set default. A non-empty value outside the two-value set is an error.
-pub fn parse_explicit_h3_reference_audio_usage(raw: Option<&str>) -> Result<&'static str, ()> {
+pub fn parse_explicit_h3_reference_audio_usage(raw: Option<&str>) -> Result<&'static str, InvalidH3ReferenceAudioUsage> {
     match raw.map(str::trim).filter(|s| !s.is_empty()) {
         None => Ok(H3_REFERENCE_AUDIO_USAGE_DEFAULT),
         Some(H3_REFERENCE_AUDIO_USAGE_SOUNDTRACK_COPY) => {
             Ok(H3_REFERENCE_AUDIO_USAGE_SOUNDTRACK_COPY)
         }
         Some(H3_REFERENCE_AUDIO_USAGE_VOICE_TIMBRE) => Ok(H3_REFERENCE_AUDIO_USAGE_VOICE_TIMBRE),
-        Some(_) => Err(()),
+        Some(_) => Err(InvalidH3ReferenceAudioUsage),
     }
 }
 
